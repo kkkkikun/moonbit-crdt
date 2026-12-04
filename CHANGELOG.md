@@ -79,6 +79,12 @@ of the update record.
   fallback in another, runs `moon test`, and requires each covering test to go
   red by name. Measured: baseline 61/61, verdict `2/2 sync faults detected`.
   Wired into CI after the consistency-gate self-test.
+- Stress-harness correction: a sync reply is computed against the requester's
+  progress, so the stale-reply replay now targets only the original requester.
+  Delivering a reply to another replica advanced its watermark past changes it
+  never received and produced a false "resurrected delete". After the fix a
+  scratch campaign of 40 seeds x 300 steps passes with concrete LWW/deletion
+  assertions and byte-identical snapshots.
 
 ### Still open in B
 

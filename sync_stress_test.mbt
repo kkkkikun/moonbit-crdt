@@ -73,7 +73,10 @@ test "C02 stress: three replicas with restarts and stale replies keep concrete f
   let column_win : Map[String, (Int64, String, String)] = Map([])
   let tagged : Map[String, Bool] = Map([])
   let deleted : Map[String, Bool] = Map([])
-  let stale : Array[String] = []
+  // A reply is computed against the requester's progress.  Replaying it to a
+  // different replica would advance that replica's watermark past changes it
+  // never received, so every stale reply is delivered only to its requester.
+  let stale : Array[(String, Int)] = []
   let rng = StressRng::new(20261204L)
   let mut step = 0
   while step < 150 {
@@ -118,12 +121,12 @@ test "C02 stress: three replicas with restarts and stale replies keep concrete f
       let request_ji = sessions[i].sync_request()
       let reply_ji = sessions[j].answer_sync(request_ji)
       assert_true(sessions[i].apply_sync_reply(reply_ji).is_ok())
-      stale.push(reply_ij)
-      stale.push(reply_ji)
+      stale.push((reply_ij, j))
+      stale.push((reply_ji, i))
     } else if stale.length() > 0 {
       // Re-deliver an old reply, possibly after newer state was merged.
-      let reply = stale[rng.below(stale.length())]
-      let _ = sessions[i].apply_sync_reply(reply)
+      let picked = stale[rng.below(stale.length())]
+      let _ = sessions[picked.1].apply_sync_reply(picked.0)
     } else {
       let record = match @moonbit-crdt.decode_local(sessions[i].save_local()).record() {
         Some(r) => r
