@@ -37,7 +37,7 @@
   - 进展（2026-12-04）：本地材料完成，任务保持未勾选，等待负责人录制并观看三分钟录像、决定是否公开发布。
     - 候选包：`bash tools/make_candidate.sh` 生成 `dist/moonbit-crdt-0.1.0-candidate.tar.gz` + `.sha256`（git-ignore）；`bash tools/candidate_install_smoke.sh` 在空目录解压并校验，独立消费者输出 `todo\tA@1\tCandidate v2\ttrial`、`snapshots equal: true`，包内 `moon run cmd/trace` 输出预期字段。最近一次运行（2026-12-04，含 C02/D01/同步故障注入）归档 SHA-256 `41f87bba…`（重新打包会变，以 `.sha256` 为准）。
     - 文档：`docs/QUICKSTART.md`（中文快速入门，含空目录接入、浏览器、轨迹）、`docs/CANDIDATE.md`（本地 vs 公开状态、安装、双端入口、限制、自检清单）、`docs/DEMO_SCRIPT.md`（三分钟分镜与旁白）、`docs/TRIAL.md`（试用步骤、反馈问题、邀请草稿）。
-    - 本地已运行：61/61 测试、一致性门禁与自测、200 例轨迹差分 0 不一致、`consumer_smoke.sh`、`candidate_install_smoke.sh`、`moon run cmd/sync`、浏览器 B01–B04 烟测（C02/D01 后重跑通过，输出 `[ok] web smoke` / `[ok] transport smoke` / `[ok] trace smoke`）。
+    - 本地已运行：61/61 测试、一致性门禁与自测、200 例轨迹差分 0 不一致、`consumer_smoke.sh`、`candidate_install_smoke.sh`、`moon run cmd/sync`、浏览器 B01–B04 烟测（C02/D01 后重跑通过，输出 `[ok] web smoke` / `[ok] transport smoke` / `[ok] trace smoke`）。另在 `/tmp/ci-sim` 干净副本（去掉 `.git`/`_build`/`dist`）按 CI 步骤全流程重跑通过：check、61/61、门禁自测、同步故障注入 2/2、指纹自测 36 files、bench 4/4、1200 例差分 0 不一致、轨迹样例+30 例种子差分、覆盖率全分支、原语故障注入 2/2、`cmd/main`/`cmd/board`、独立消费者。
     - 未发生（依赖负责人/账户）：registry 发布、赛事提交、三分钟录像的实际录制与观看、外部邀请。`docs/CANDIDATE.md` §1 已逐项记录。
   - 完成条件：负责人录屏并按 `DEMO_SCRIPT.md` 检查表观看；确认公开发布/赛事提交状态；将结果回填 `CANDIDATE.md`。
 - [ ] **B06 外部试用**（依赖 B05，和 C01 可并行）。负责人邀请两位开发者，目标一位独立跑通；实施者根据真实反馈修复首个接入障碍，复测并记录耗时。等待反馈期间推进 C01。
@@ -77,6 +77,6 @@ python3 tools/fuzz_diff.py --cases 300 --seed 20261124 --max-ops 12 --moon-cmd "
 ## 接续记录
 
 - 当前：A 组（v0.2）、B01–B04、C01、C02 已完成；D01 本地兼容矩阵完成，等待真实发布样本；C04 演示与瓶颈选项已备好，等待 C03 与规划者决定；B05 本地材料完成，等待负责人录屏/确认公开状态；B06 待邀请。
-- 最近验收：C02 增量同步——同文档进度交换、按卡合并的缺失变更传输与历史断档的全量回退。单卡变更回复 338 B/应用 66 µs（2,000 卡看板；全量 122,653 B/42,833 µs）；长离线大面积变更的增量交换 145,164 B/321 ms，高于两份全量快照，边界记录在 `docs/BASELINE.md`。D01 本地三例已加入 `upgrade_test.mbt`，另加固定种子三副本压力测试（61/61 测试），矩阵见 `docs/UPGRADE.md`；`tools/sync_fault_injection.py` 实测 2/2 同步缺陷被测试捕获。C04 准备材料：`moon run cmd/sync` 与 `docs/PHASE_C.md`。
+- 最近验收：C02 增量同步——同文档进度交换、按卡合并的缺失变更传输与历史断档的全量回退。单卡变更回复 338 B/应用 66 µs（2,000 卡看板；全量 122,653 B/42,833 µs）；长离线大面积变更的增量交换 145,164 B/321 ms，高于两份全量快照，边界记录在 `docs/BASELINE.md`。D01 本地三例已加入 `upgrade_test.mbt`，另加固定种子三副本压力测试（61/61 测试），矩阵见 `docs/UPGRADE.md`；`tools/sync_fault_injection.py` 实测 2/2 同步缺陷被测试捕获。2026-12-04 另在 `/tmp/ci-sim` 干净副本按 CI 全流程重跑通过（check、61/61、两项门禁自测、同步故障注入 2/2、bench、差分/轨迹/覆盖率、原语故障注入 2/2、演示与独立消费者）。C04 准备材料：`moon run cmd/sync` 与 `docs/PHASE_C.md`。
 - 下一步：C03 下游接入依赖负责人邀请的真实下游（B06）；C04 需在下游负载上复测并等规划者确认年度优化范围（建议 P1：按变更卡占比选择全量/增量）。D01 的真实发布行依赖 B05 发布；发布或邀请到达后归档每版快照、扩充 D01 测试并推进 C03/C04。B05 录像/公开发布与 B06 邀请依赖负责人，收到结果后回填 `CANDIDATE.md`/`TRIAL.md`。
 - 外部依赖：三分钟录像需要负责人实际录屏并观看；registry 发布与赛事提交需要账户、网络和负责人决定；B06 需要负责人邀请两位开发者。浏览器测试使用本机 Chrome（headless）与 WSL 静态服务，已实测。
