@@ -80,7 +80,7 @@ test "C02 stress: three replicas with restarts and stale replies keep concrete f
   let rng = StressRng::new(20261204L)
   let mut step = 0
   while step < 150 {
-    let op = rng.below(10)
+    let op = rng.below(11)
     let i = rng.below(3)
     if ids.length() == 0 || op < 2 {
       let column = columns[rng.below(3)]
@@ -123,16 +123,16 @@ test "C02 stress: three replicas with restarts and stale replies keep concrete f
       assert_true(sessions[i].apply_sync_reply(reply_ji).is_ok())
       stale.push((reply_ij, j))
       stale.push((reply_ji, i))
-    } else if stale.length() > 0 {
-      // Re-deliver an old reply, possibly after newer state was merged.
-      let picked = stale[rng.below(stale.length())]
-      let _ = sessions[picked.1].apply_sync_reply(picked.0)
-    } else {
+    } else if op == 9 {
       let record = match @moonbit-crdt.decode_local(sessions[i].save_local()).record() {
         Some(r) => r
         None => panic()
       }
       sessions[i] = @moonbit-crdt.Session::restore(record)
+    } else if stale.length() > 0 {
+      // Re-deliver an old reply, possibly after newer state was merged.
+      let picked = stale[rng.below(stale.length())]
+      let _ = sessions[picked.1].apply_sync_reply(picked.0)
     }
     step = step + 1
   }

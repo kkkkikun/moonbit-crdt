@@ -82,9 +82,11 @@ of the update record.
 - Stress-harness correction: a sync reply is computed against the requester's
   progress, so the stale-reply replay now targets only the original requester.
   Delivering a reply to another replica advanced its watermark past changes it
-  never received and produced a false "resurrected delete". After the fix a
-  scratch campaign of 40 seeds x 300 steps passes with concrete LWW/deletion
-  assertions and byte-identical snapshots.
+  never received and produced a false "resurrected delete". The restart branch
+  was also unreachable once replies existed; it now has its own operation.
+  After both fixes a scratch campaign of 40 seeds x 400 steps with real
+  restarts passes, asserting concrete LWW/deletion data and byte-identical
+  snapshots.
 
 ### Still open in B
 
