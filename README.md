@@ -260,8 +260,9 @@ total** (37 unit, 10 property, 14 regression).  `crdt_test.mbt` covers the four
 primitives; `board_test.mbt` covers the v0.2 session, card merge, tags,
 deletion, snapshot v1, restart and clone paths (A02–A06) plus the B04
 application trace replay; `sync_test.mbt` covers C02 incremental sync
-(single-card payload, delete tombstone, duplicate/out-of-order replies,
-restart-gap fallback and rejected messages); `upgrade_test.mbt` reads the
+(single-card payload, delete tombstone, tag add/removal including a concurrent
+add-wins case, duplicate/out-of-order replies, restart-gap fallback and
+rejected messages); `upgrade_test.mbt` reads the
 fixed v1 legacy snapshot and local record, catches up after a restart, and
 covers the dropped-history fallback (D01 local matrix); `sync_stress_test.mbt`
 runs a fixed-seed three-replica stress with restarts and stale replies,
@@ -772,10 +773,10 @@ application, because a merge happens on every sync.
 
 | Benchmark | Time (mean ± σ) |
 |---|---|
-| `gcounter merge` (1000 entries) | **79.11 µs ± 3.88 µs** |
-| `orset merge` (1000 elements) | **212.17 µs ± 14.75 µs** |
-| `orset add` (1000 sequential adds) | **8.73 ms ± 1.07 ms** |
-| `lwwregister merge` (1000 keys) | **93.02 µs ± 5.76 µs** |
+| `gcounter merge` (1000 entries) | **81.46 µs ± 4.34 µs** |
+| `orset merge` (1000 elements) | **210.05 µs ± 12.35 µs** |
+| `orset add` (1000 sequential adds) | **8.80 ms ± 1.07 ms** |
+| `lwwregister merge` (1000 keys) | **93.54 µs ± 3.40 µs** |
 
 The benchmark names above are the ones `moon bench` prints. "1000 entries" means 1000
 distinct replica keys (one increment each) — a counter with a single key would make the
@@ -789,7 +790,7 @@ verbatim from `evidence/bench.log`; regenerate them with `bash tools/regenerate_
 > fingerprint, so a log can always be traced to the tree that produced it.
 >
 > The load the machine was under during this particular run is recorded in
-> `evidence/environment.txt` as `load-average`; this run was taken at **0.74**
+> `evidence/environment.txt` as `load-average`; this run was taken at **0.21**
 > on a 16-core WSL2 host. Earlier recorded runs on a shared 32-core server at a
 > load average around 120 were roughly twice as slow for the same code, so the
 > absolute numbers are only comparable within one log. **If you re-run

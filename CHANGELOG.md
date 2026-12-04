@@ -55,7 +55,9 @@ of the update record.
   2,000-card board replies 338 B and applies in 66 µs (full snapshot 122,653 B
   / 42,833 µs); for 1,000 scattered offline edits per replica the coalesced
   exchange is 145,164 B / 321 ms, larger than two full snapshots — the
-  documented boundary is in `docs/BASELINE.md`.
+  documented boundary is in `docs/BASELINE.md`. The single-card test also
+  drives tag add/removal and a concurrent add-wins case through incremental
+  replies, asserting both user-visible tags and byte-identical snapshots.
 - D01 (local matrix): `samples/local_v1.txt` is a fixed v1 recovery record;
   `upgrade_test.mbt` reads it and `samples/snapshot_v1.txt` with a new engine,
   resumes the clock (`N@3`/`N@4`, `L@4`), catches up across a restart via

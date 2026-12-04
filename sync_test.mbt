@@ -55,6 +55,52 @@ test "C02: one incremental reply carries only the changed card" {
   assert_true(b.apply_sync_reply(reply).is_ok())
   assert_eq(a.export_snapshot(), b.export_snapshot())
   assert_eq(b.history_length(), 0)
+  // Tags are part of the per-card change, so they travel incrementally too.
+  assert_true(a.add_tag(ids[1], "hot"))
+  let tag_reply = a.answer_sync(b.sync_request())
+  assert_true(tag_reply.contains("fallback 0"))
+  assert_true(b.apply_sync_reply(tag_reply).is_ok())
+  match b.view().find(ids[1]) {
+    Some(card) => assert_true(card.has_tag("hot"))
+    None => panic()
+  }
+  assert_eq(a.export_snapshot(), b.export_snapshot())
+  assert_true(a.remove_tag(ids[1], "hot"))
+  let untag_reply = a.answer_sync(b.sync_request())
+  assert_true(untag_reply.contains("fallback 0"))
+  assert_true(b.apply_sync_reply(untag_reply).is_ok())
+  match b.view().find(ids[1]) {
+    Some(card) => assert_false(card.has_tag("hot"))
+    None => panic()
+  }
+  assert_eq(a.export_snapshot(), b.export_snapshot())
+  // A concurrent fresh add survives A's removal of the dot it observed.
+  assert_true(a.add_tag(ids[1], "hot"))
+  assert_true(@moonbit-crdt.sync_pair(a, b))
+  assert_true(a.remove_tag(ids[1], "hot"))
+  assert_true(b.add_tag(ids[1], "hot"))
+  assert_true(@moonbit-crdt.sync_pair(a, b))
+  let mut s = 0
+  while s < 2 {
+    let session = if s == 0 {
+      a
+    } else {
+      b
+    }
+    match session.view().find(ids[1]) {
+      Some(card) => assert_true(card.has_tag("hot"))
+      None => panic()
+    }
+    s = s + 1
+  }
+  assert_eq(a.export_snapshot(), b.export_snapshot())
+  assert_true(a.remove_tag(ids[1], "hot"))
+  assert_true(@moonbit-crdt.sync_pair(a, b))
+  match b.view().find(ids[1]) {
+    Some(card) => assert_false(card.has_tag("hot"))
+    None => panic()
+  }
+  assert_eq(a.export_snapshot(), b.export_snapshot())
 }
 
 ///|
