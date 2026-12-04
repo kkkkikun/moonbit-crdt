@@ -18,7 +18,7 @@
 | 0:55–1:25 | 浏览器两个窗口 | `bash tools/build_web.sh`；`python3 -m http.server 8765 --directory web`；打开 `?writer=demo-a&sync=1` 与 `?writer=demo-b&sync=1` | 两端各自 Add 后互相同步；取消 `transport online`，各加一张（另一侧不变）；重新勾选或刷新后收敛；刷新后 writer 与卡片保留。 | 强调 IndexedDB 单事务保存文档+时钟；断线期间编辑不丢，重连用全量快照收敛。 |
 | 1:25–1:55 | 浏览器 + 终端 | 点击 `Download operations & delivery trace`；把下载文件交给 CLI；`python3 tools/reference_board.py --trace <文件>` | 页面预期视图、`moon run cmd/trace -- "$(cat <文件>)"`、Python 输出逐字节相同。 | 同一轨迹三方一致：浏览器、MoonBit CLI、独立 Python 模型；失败会打印种子与最小案例。 |
 | 1:55–2:30 | 终端 | `moon test`；`python3 tools/check_consistency.py`；`bash tools/candidate_install_smoke.sh` | 61 个测试通过；门禁输出 `(README agrees)`；空目录安装消费者输出 `snapshots equal: true`。 | 说明验证链：单元/属性/回归、差分、门禁、空目录安装；数字来自真实运行。 |
-| 2:30–3:00 | 限制页 | — | 限制清单 | registry 未发布、跨设备传输与增量同步未实现、列内无拖拽排序；邀请两位开发者试用。 |
+| 2:30–3:00 | 限制页 | — | 限制清单 | registry 未发布；浏览器宿主尚未接入库的增量同步（库已提供，见 QUICKSTART §8）、跨设备传输未实现、列内无拖拽排序；邀请两位开发者试用。 |
 
 ## 录制后检查
 
