@@ -6,7 +6,7 @@
 
 | 项目 | 本地状态 | 实际公开状态 | 证据 |
 |---|---|---|---|
-| 候选源码包 | 已完成：`bash tools/make_candidate.sh` 生成 `dist/moonbit-crdt-0.1.0-candidate.tar.gz` + `.sha256` | 未上传 | 本次运行 SHA-256 `edebdd20…`（重新打包会变，以同目录 `.sha256` 为准） |
+| 候选源码包 | 已完成：`bash tools/make_candidate.sh` 生成 `dist/moonbit-crdt-0.1.0-candidate.tar.gz` + `.sha256` | 未上传 | 最近运行 SHA-256 `dc8f500d…`（重新打包会变，以同目录 `.sha256` 为准） |
 | 空目录安装 | 已完成：`bash tools/candidate_install_smoke.sh` | 不适用（本地） | 解压、校验、独立消费者输出 `todo	A@1	Candidate v2	trial` 与 `snapshots equal: true`；包内 `cmd/trace` 重放固定样例 |
 | 中文快速入门 | 已完成：[QUICKSTART.md](QUICKSTART.md) | 随仓库公开 | 命令均在本机执行过 |
 | 双端演示入口 | 已完成：CLI（`cmd/main`、`cmd/board`、`cmd/trace`）与浏览器（`web/`） | 随仓库公开 | 见 §3；浏览器验收脚本见 §5 |
