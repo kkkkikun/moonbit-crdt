@@ -1,0 +1,321 @@
+///|
+/// # Offline board document
+///
+/// A board is a set of cards.  Each card has three independent CRDT fields so
+/// that concurrent edits to different fields are both preserved:
+///
+/// * `title`  — LWW-Register keyed `"title"`  (one write wins per timestamp);
+/// * `column` — LWW-Register keyed `"column"` (moving a card is a write);
+/// * `tags`   — OR-Set of tag names (add-wins, observed-remove).
+///
+/// Card identity is the map key.  Deleting a card records the id in
+/// `deleted`; that tombstone is monotonic (it is merged by union), so a stale
+/// snapshot that still contains the card — or a late field update that arrives
+/// after the deletion — can never make the card visible again.  Creating a
+/// new card with the same title produces a new id, so it is unaffected.
+///
+/// The `clock_hint` is the greatest logical write time the document has seen.
+/// A replica session raises its clock to this value before the next write, so
+/// receiving a snapshot with a later time makes the next local write strictly
+/// later.
+pub struct Card {
+  title : LWWRegister
+  column : LWWRegister
+  tags : ORSet
+}
+
+///|
+pub fn Card::new(title : String, column : String, wall : Int64, node : String) -> Card {
+  Card::{
+    title: LWWRegister::new().set(node, "title", title, wall, 0L),
+    column: LWWRegister::new().set(node, "column", column, wall, 0L),
+    tags: ORSet::new(),
+  }
+}
+
+///|
+pub fn Card::title(self : Card) -> String {
+  match self.title.get("title") {
+    Some(v) => v
+    None => ""
+  }
+}
+
+///|
+pub fn Card::column(self : Card) -> String {
+  match self.column.get("column") {
+    Some(v) => v
+    None => ""
+  }
+}
+
+///|
+pub fn Card::with_title(self : Card, title : String, wall : Int64, node : String) -> Card {
+  Card::{
+    title: self.title.set(node, "title", title, wall, 0L),
+    column: self.column,
+    tags: self.tags,
+  }
+}
+
+///|
+pub fn Card::with_column(self : Card, column : String, wall : Int64, node : String) -> Card {
+  Card::{
+    title: self.title,
+    column: self.column.set(node, "column", column, wall, 0L),
+    tags: self.tags,
+  }
+}
+
+///|
+pub fn Card::with_tag_added(self : Card, node : String, tag : String) -> Card {
+  Card::{ title: self.title, column: self.column, tags: self.tags.add(node, tag) }
+}
+
+///|
+pub fn Card::with_tag_removed(self : Card, tag : String) -> Card {
+  Card::{ title: self.title, column: self.column, tags: self.tags.remove(tag) }
+}
+
+///|
+pub fn Card::merge(a : Card, b : Card) -> Card {
+  Card::{
+    title: LWWRegister::merge(a.title, b.title),
+    column: LWWRegister::merge(a.column, b.column),
+    tags: ORSet::merge(a.tags, b.tags),
+  }
+}
+
+///|
+pub struct Board {
+  doc_id : String
+  clock_hint : Int64
+  cards : Map[String, Card]
+  deleted : Map[String, Bool]
+}
+
+///|
+pub fn Board::new(doc_id : String) -> Board {
+  Board::{
+    doc_id: doc_id,
+    clock_hint: 0L,
+    cards: Map([]),
+    deleted: Map([]),
+  }
+}
+
+///|
+pub fn Board::doc_id(self : Board) -> String {
+  self.doc_id
+}
+
+///|
+pub fn Board::clock_hint(self : Board) -> Int64 {
+  self.clock_hint
+}
+
+///|
+pub fn Board::with_clock_hint(self : Board, hint : Int64) -> Board {
+  Board::{
+    doc_id: self.doc_id,
+    clock_hint: hint,
+    cards: self.cards,
+    deleted: self.deleted,
+  }
+}
+
+///|
+pub fn Board::card(self : Board, id : String) -> Card? {
+  self.cards.get(id)
+}
+
+///|
+pub fn Board::has_card(self : Board, id : String) -> Bool {
+  match self.cards.get(id) {
+    Some(_) => true
+    None => false
+  }
+}
+
+///|
+pub fn Board::is_deleted(self : Board, id : String) -> Bool {
+  match self.deleted.get(id) {
+    Some(_) => true
+    None => false
+  }
+}
+
+///|
+pub fn Board::with_card(self : Board, id : String, card : Card) -> Board {
+  let cards = self.cards.copy()
+  cards.set(id, card)
+  Board::{
+    doc_id: self.doc_id,
+    clock_hint: self.clock_hint,
+    cards: cards,
+    deleted: self.deleted,
+  }
+}
+
+///|
+pub fn Board::with_deleted(self : Board, id : String) -> Board {
+  let deleted = self.deleted.copy()
+  deleted.set(id, true)
+  Board::{
+    doc_id: self.doc_id,
+    clock_hint: self.clock_hint,
+    cards: self.cards,
+    deleted: deleted,
+  }
+}
+
+///|
+/// Full-state merge.  Documents with different ids are never merged; the
+/// session layer reports that as an error before calling this function.
+pub fn Board::merge(a : Board, b : Board) -> Board {
+  if a.doc_id != b.doc_id {
+    return a
+  }
+  let cards = a.cards.copy()
+  for (id, other) in b.cards.iter() {
+    match cards.get(id) {
+      Some(mine) => cards.set(id, Card::merge(mine, other))
+      None => cards.set(id, other)
+    }
+  }
+  let deleted = a.deleted.copy()
+  for (id, _) in b.deleted.iter() {
+    deleted.set(id, true)
+  }
+  let hint = if b.clock_hint > a.clock_hint {
+    b.clock_hint
+  } else {
+    a.clock_hint
+  }
+  Board::{
+    doc_id: a.doc_id,
+    clock_hint: hint,
+    cards: cards,
+    deleted: deleted,
+  }
+}
+
+///|
+/// A card as the user sees it: the two register values plus the live tags.
+pub struct CardView {
+  id : String
+  title : String
+  column : String
+  tags : Array[String]
+}
+
+///|
+pub fn CardView::id(self : CardView) -> String {
+  self.id
+}
+
+///|
+pub fn CardView::title(self : CardView) -> String {
+  self.title
+}
+
+///|
+pub fn CardView::column(self : CardView) -> String {
+  self.column
+}
+
+///|
+pub fn CardView::tags(self : CardView) -> Array[String] {
+  self.tags.copy()
+}
+
+///|
+pub fn CardView::has_tag(self : CardView, tag : String) -> Bool {
+  self.tags.contains(tag)
+}
+
+///|
+/// The visible board, sorted by `(column, card id)`.  This is the stable order
+/// promised for v0.2; precise drag-and-drop ordering is deliberately not part
+/// of this version.
+pub struct BoardView {
+  cards : Array[CardView]
+}
+
+///|
+pub fn BoardView::cards(self : BoardView) -> Array[CardView] {
+  self.cards.copy()
+}
+
+///|
+pub fn BoardView::length(self : BoardView) -> Int {
+  self.cards.length()
+}
+
+///|
+pub fn BoardView::find(self : BoardView, id : String) -> CardView? {
+  for card in self.cards.iter() {
+    if card.id == id {
+      return Some(card)
+    }
+  }
+  None
+}
+
+///|
+/// One line per visible card: `column<TAB>id<TAB>title<TAB>tag,tag`.
+/// This is a display rendering (it keeps spaces and punctuation readable);
+/// convergence is checked on `Board::encode_snapshot`, which is injective.
+pub fn BoardView::render(self : BoardView) -> String {
+  let mut out = ""
+  let mut first = true
+  for card in self.cards.iter() {
+    if first {
+      first = false
+    } else {
+      out = out + "\n"
+    }
+    out = out + card.column + "\t" + card.id + "\t" + card.title + "\t"
+    let mut first_tag = true
+    for tag in card.tags.iter() {
+      if first_tag {
+        first_tag = false
+      } else {
+        out = out + ","
+      }
+      out = out + tag
+    }
+  }
+  out
+}
+
+///|
+pub fn Board::view(self : Board) -> BoardView {
+  let order = []
+  for (id, card) in self.cards.iter() {
+    if !self.is_deleted(id) {
+      order.push((card.column(), id))
+    }
+  }
+  order.sort_by(fn(a : (String, String), b : (String, String)) -> Int32 {
+    let by_column = lexical_cmp(a.0, b.0)
+    if by_column != 0 {
+      by_column
+    } else {
+      lexical_cmp(a.1, b.1)
+    }
+  })
+  let cards = []
+  for (column, id) in order.iter() {
+    match self.cards.get(id) {
+      Some(card) => cards.push(CardView::{
+        id: id,
+        title: card.title(),
+        column: column,
+        tags: card.tags.elements(),
+      })
+      None => ()
+    }
+  }
+  BoardView::{ cards: cards }
+}

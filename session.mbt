@@ -1,0 +1,255 @@
+///|
+/// # Replica session
+///
+/// A session is the application-facing handle on one board document.  It owns
+/// the local writer identity and the logical write clock, and it exposes the
+/// operations a board UI needs:
+///
+/// * create a card, rename it, move it between columns, tag / untag it,
+///   delete it;
+/// * render the stable user view;
+/// * export an exchangeable snapshot, save / restore a local recovery record;
+/// * receive a remote snapshot and merge it with the local state.
+///
+/// ## Identity and clocks
+///
+/// The identity is injected (`ReplicaIdentity`), which makes tests
+/// deterministic and lets a host choose a random id for a new device.  Two
+/// replicas must use different writers; card ids and LWW tie-breaks rely on
+/// it.
+///
+/// Every local write takes the next logical time (`max(local clock, document
+/// clock hint) + 1`), so:
+/// * a restarting replica resumes its persisted clock and never reuses a
+///   time — or a card id, which embeds the time;
+/// * receiving a remote snapshot with a later time raises the hint, and the
+///   next local write is strictly later than the remote one.
+///
+/// Restoring a *local record* resumes both the document and the identity.
+/// Importing an *exchangeable snapshot* into a fresh session with a new
+/// identity keeps that new identity, so a copied data directory cannot produce
+/// two writers with the same id.
+pub struct ReplicaIdentity {
+  writer : String
+  clock : Int64
+}
+
+///|
+pub fn ReplicaIdentity::new(writer : String, clock : Int64) -> ReplicaIdentity {
+  ReplicaIdentity::{ writer: writer, clock: clock }
+}
+
+///|
+pub fn ReplicaIdentity::writer(self : ReplicaIdentity) -> String {
+  self.writer
+}
+
+///|
+pub fn ReplicaIdentity::clock(self : ReplicaIdentity) -> Int64 {
+  self.clock
+}
+
+///|
+pub enum ReceiveResult {
+  Merged
+  Rejected(SnapshotError)
+}
+
+///|
+pub fn ReceiveResult::is_ok(self : ReceiveResult) -> Bool {
+  match self {
+    ReceiveResult::Merged => true
+    ReceiveResult::Rejected(_) => false
+  }
+}
+
+///|
+pub fn ReceiveResult::error_message(self : ReceiveResult) -> String {
+  match self {
+    ReceiveResult::Merged => ""
+    ReceiveResult::Rejected(e) => e.message()
+  }
+}
+
+///|
+pub struct Session {
+  mut board : Board
+  writer : String
+  mut clock : Int64
+}
+
+///|
+pub fn Session::start(board : Board, identity : ReplicaIdentity) -> Session {
+  let hint = board.clock_hint
+  let clock = if identity.clock > hint {
+    identity.clock
+  } else {
+    hint
+  }
+  Session::{ board: board, writer: identity.writer, clock: clock }
+}
+
+///|
+/// Restores a session from a local recovery record, keeping both the document
+/// and the writer progress.
+pub fn Session::restore(record : LocalRecord) -> Session {
+  Session::start(record.board, ReplicaIdentity::new(record.writer, record.clock))
+}
+
+///|
+pub fn Session::writer(self : Session) -> String {
+  self.writer
+}
+
+///|
+pub fn Session::clock(self : Session) -> Int64 {
+  self.clock
+}
+
+///|
+pub fn Session::board(self : Session) -> Board {
+  self.board
+}
+
+///|
+/// Reserves the next logical write time and records it in the document's
+/// clock hint.
+fn Session::reserve_time(self : Session) -> Int64 {
+  let hint = self.board.clock_hint
+  let base = if self.clock > hint {
+    self.clock
+  } else {
+    hint
+  }
+  let next = base + 1L
+  self.clock = next
+  self.board = self.board.with_clock_hint(next)
+  next
+}
+
+///|
+/// Creates a card and returns its stable id (`writer@time`).
+pub fn Session::create_card(self : Session, title : String, column : String) -> String {
+  let time = self.reserve_time()
+  let id = self.writer + "@" + "\{time}"
+  let card = Card::new(title, column, time, self.writer)
+  self.board = self.board.with_card(id, card)
+  id
+}
+
+///|
+pub fn Session::rename_card(self : Session, id : String, title : String) -> Bool {
+  if self.board.is_deleted(id) {
+    return false
+  }
+  match self.board.card(id) {
+    Some(card) => {
+      let time = self.reserve_time()
+      self.board = self.board.with_card(id, card.with_title(title, time, self.writer))
+      true
+    }
+    None => false
+  }
+}
+
+///|
+pub fn Session::move_card(self : Session, id : String, column : String) -> Bool {
+  if self.board.is_deleted(id) {
+    return false
+  }
+  match self.board.card(id) {
+    Some(card) => {
+      let time = self.reserve_time()
+      self.board = self.board.with_card(id, card.with_column(column, time, self.writer))
+      true
+    }
+    None => false
+  }
+}
+
+///|
+pub fn Session::add_tag(self : Session, id : String, tag : String) -> Bool {
+  if self.board.is_deleted(id) {
+    return false
+  }
+  match self.board.card(id) {
+    Some(card) => {
+      let _ = self.reserve_time()
+      self.board = self.board.with_card(id, card.with_tag_added(self.writer, tag))
+      true
+    }
+    None => false
+  }
+}
+
+///|
+pub fn Session::remove_tag(self : Session, id : String, tag : String) -> Bool {
+  if self.board.is_deleted(id) {
+    return false
+  }
+  match self.board.card(id) {
+    Some(card) => {
+      let _ = self.reserve_time()
+      self.board = self.board.with_card(id, card.with_tag_removed(tag))
+      true
+    }
+    None => false
+  }
+}
+
+///|
+/// Permanently hides a card.  The tombstone is part of the merged state, so
+/// later merges cannot bring the card back.
+pub fn Session::delete_card(self : Session, id : String) -> Bool {
+  if self.board.is_deleted(id) {
+    return true
+  }
+  match self.board.card(id) {
+    Some(_) => {
+      let _ = self.reserve_time()
+      self.board = self.board.with_deleted(id)
+      true
+    }
+    None => false
+  }
+}
+
+///|
+pub fn Session::view(self : Session) -> BoardView {
+  self.board.view()
+}
+
+///|
+pub fn Session::export_snapshot(self : Session) -> String {
+  self.board.encode_snapshot()
+}
+
+///|
+pub fn Session::save_local(self : Session) -> String {
+  encode_local(self.board, self.writer, self.clock)
+}
+
+///|
+/// Merges a full remote board.  Documents with different ids are never
+/// merged; that is reported as `WrongDocument`.
+pub fn Session::merge_board(self : Session, remote : Board) -> ReceiveResult {
+  if remote.doc_id != self.board.doc_id {
+    return ReceiveResult::Rejected(SnapshotError::WrongDocument(remote.doc_id))
+  }
+  self.board = Board::merge(self.board, remote)
+  let hint = self.board.clock_hint
+  if hint > self.clock {
+    self.clock = hint
+  }
+  ReceiveResult::Merged
+}
+
+///|
+/// Decodes and merges an exchangeable snapshot.  A failed decode leaves the
+/// local document untouched.
+pub fn Session::receive_snapshot(self : Session, text : String) -> ReceiveResult {
+  match decode_snapshot_for(text, self.board.doc_id) {
+    SnapshotResult::Decoded(remote) => self.merge_board(remote)
+    SnapshotResult::Failed(e) => ReceiveResult::Rejected(e)
+  }
+}

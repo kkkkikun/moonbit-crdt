@@ -1,5 +1,5 @@
 # demo
-# code fingerprint: 1f45b4c258b1e15d4420971e40a11e3b26cda54b8830436068efd5d8d6afe390
+# code fingerprint: bcd87094b909790a34f0aa4ce3a9c794177be418f9365cd7c0e6e0c55dfde8e9
 $ moon run cmd/main
 === moonbit-crdt ===
 

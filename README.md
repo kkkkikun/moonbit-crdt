@@ -23,6 +23,13 @@
 | `ORSet` | a replicated set where an element can be added *and* removed concurrently | **union of dots** + **union of tombstones**, minus every tombstoned dot + point-wise max of dot counters |
 | `LWWRegister` | a replicated key/value map | keep the entry with the greater `(wall, counter, node)` |
 
+The same package now also contains the v0.2 **offline board** built on these
+primitives: `Board` (cards, columns, tags, deletion tombstones), `Session`
+(injected writer identity, monotonic write clock, restart/restore), and a
+versioned snapshot format with separate exchangeable and local-recovery
+records.  `moon run cmd/board` walks the restart-and-exchange path; the
+reproducible commands are in [docs/QUICKSTART.md](docs/QUICKSTART.md).
+
 All four provide the three algebraic laws that make a CRDT usable:
 
 * **commutative** — `merge(a, b) == merge(b, a)`
@@ -54,10 +61,11 @@ injection, and a coverage report.
 curl -fsSL https://cli.moonbitlang.com/install/unix.sh | bash
 export PATH="$HOME/.moon/bin:$PATH"
 
-# 2. run the demo
+# 2. run the demos
 moon run cmd/main
+moon run cmd/board
 
-# 3. run the test suite (37 tests: 16 unit + 10 property + 11 regression)
+# 3. run the test suite (49 tests: 28 unit + 10 property + 11 regression)
 moon test
 
 # 4. run the benchmarks
@@ -217,7 +225,7 @@ Total tests: 33, passed: 33, failed: 0.
 ```
 
 (That run predates the three regression tests added by the fourth review —
-**33 was the count at that time**; the current suite has **37**, and the number
+**33 was the count at that time**; the current suite has **49**, and the number
 in `evidence/moon_test.log` is the one that describes the current tree.)
 
 The last two lines matter more than the first one: the coverage report and the
@@ -237,8 +245,10 @@ drift from this document.
 
 ### 4.1 Unit tests — `crdt_test.mbt`
 
-Concrete semantics of every operation, pinned down one by one — **37 tests in
-total** (16 unit, 10 property, 11 regression).
+Concrete semantics of every operation, pinned down one by one — **49 tests in
+total** (28 unit, 10 property, 11 regression).  `crdt_test.mbt` covers the four
+primitives; `board_test.mbt` covers the v0.2 session, card merge, tags,
+deletion, snapshot v1, restart and clone paths (A02–A06).
 
 ### 4.2 Property tests — `crdt_test.mbt` (QuickCheck)
 
@@ -572,7 +582,7 @@ The summary line is therefore the only reliable signal, and a suite that
 exactly what this README declares:
 
 ```
-    [assert] moon test: 37 tests, 37 passed, 0 failed (README agrees)
+    [assert] moon test: 49 tests, 49 passed, 0 failed (README agrees)
 ```
 
 It also fails if this README itself mentions a different count, so the document
@@ -582,7 +592,7 @@ different numbers — and the failure mode is a readable diagnostic, not a bare
 non-zero exit:
 
 ```
-error: 'moon test': total=37 passed=36 failed=1
+error: 'moon test': total=49 passed=48 failed=1
        The suite did not pass — see the log for the failing test.
 ```
 
@@ -649,8 +659,8 @@ A triple whose category names are **outside** the whitelist
 sentence it happens to sit in:
 
 * **sum == the declared count → it is a compliant statement, not an error.**
-  "The 37 tests are organised as 12 unit suites, 14 property suites and 11
-  regression suites." adds up to 37, so the gate leaves it alone even though
+  "The 49 tests are organised as 28 unit suites, 10 property suites and 11
+  regression suites." adds up to 49, so the gate leaves it alone even though
   the category names are not on the whitelist;
 * **sum ≠ the declared count → it is a contradicting breakdown, and it is
   reported.** The scope of that rule is stated exactly, because it is bounded:
@@ -722,16 +732,16 @@ change is still seen.
 
 ## 5. Benchmarks
 
-`moon bench` (MoonBit 0.1.20261119, x86-64 server, `wasm-gc` backend) measures
+`moon bench` (MoonBit 0.1.20261126, WSL2 x86-64, `wasm-gc` backend) measures
 the merge paths — the operations that dominate the cost of a replicated
 application, because a merge happens on every sync.
 
 | Benchmark | Time (mean ± σ) |
 |---|---|
-| `gcounter merge` (1000 entries) | **128.29 µs ± 9.10 µs** |
-| `orset merge` (1000 elements) | **301.04 µs ± 25.00 µs** |
-| `orset add` (1000 sequential adds) | **16.04 ms ± 1.46 ms** |
-| `lwwregister merge` (1000 keys) | **137.82 µs ± 21.99 µs** |
+| `gcounter merge` (1000 entries) | **88.96 µs ± 9.58 µs** |
+| `orset merge` (1000 elements) | **221.19 µs ± 20.70 µs** |
+| `orset add` (1000 sequential adds) | **9.58 ms ± 1.55 ms** |
+| `lwwregister merge` (1000 keys) | **95.50 µs ± 5.14 µs** |
 
 The benchmark names above are the ones `moon bench` prints. "1000 entries" means 1000
 distinct replica keys (one increment each) — a counter with a single key would make the
@@ -745,10 +755,10 @@ verbatim from `evidence/bench.log`; regenerate them with `bash tools/regenerate_
 > fingerprint, so a log can always be traced to the tree that produced it.
 >
 > The load the machine was under during this particular run is recorded in
-> `evidence/environment.txt` as `load-average`. The server is shared with
-> other people's work; this run was taken while its load average was around
-> **120**, and the same code measured on the same tree at a load average around
-> 51 came out roughly twice as fast. **If you re-run
+> `evidence/environment.txt` as `load-average`; this run was taken at **0.14**
+> on a 16-core WSL2 host. Earlier recorded runs on a shared 32-core server at a
+> load average around 120 were roughly twice as slow for the same code, so the
+> absolute numbers are only comparable within one log. **If you re-run
 > `bash tools/regenerate_evidence.sh`, update these four numbers in the same
 > commit**, or the README will no longer match `evidence/bench.log` — the
 > consistency gate in `tools/check_consistency.py` now checks exactly that.
@@ -854,10 +864,17 @@ moonbit-crdt/
 ├── lwwregister.mbt              last-writer-wins register
 ├── canonical.mbt                canonical (order-independent) rendering
 ├── world.mbt                    replica-world model + operation grammar
+├── board.mbt                    v0.2 board document, cards, view, full-state merge
+├── session.mbt                  writer identity, write clock, restart/restore
+├── snapshot.mbt                 snapshot v1 + local recovery record (encode/decode)
 ├── crdt_test.mbt                unit + property + regression tests
+├── board_test.mbt               board/session/snapshot integration tests (A02–A06)
 ├── crdt_bench_test.mbt          benchmarks
-├── cmd/main/                    runnable demonstration
+├── cmd/main/                    runnable demonstration of the four primitives
+├── cmd/board/                   offline-board demo: edit, save, restart, exchange
 ├── cmd/replay/                  replay engine used by the differential harness
+├── docs/QUICKSTART.md           reproducible v0.2 quick start and consumer check
+├── samples/snapshot_v1.txt      fixed v1 snapshot sample used by the compatibility test
 ├── .github/workflows/ci.yml     CI: check / test / bench / differential / coverage / fault injection
 ├── CHANGELOG.md                 the update record: what changed in which version
 ├── tools/

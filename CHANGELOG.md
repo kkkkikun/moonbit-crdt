@@ -8,6 +8,40 @@ The project is **not published to the MoonBit registry yet** (see `README.md`
 made at — the commit history, the issues and the pull requests carry the rest
 of the update record.
 
+## Unreleased — v0.2 offline board engine (2026-12-04)
+
+The first application-level deliverable: two offline board replicas keep their
+edits across a restart and a full-snapshot exchange.  The four v0.1 primitives
+and the `cmd/replay` operation grammar are unchanged, so old replay inputs and
+the differential harness keep working.
+
+### Added
+
+- `Board` / `Card` (`board.mbt`): cards with a stable id, per-field
+  `LWWRegister` title/column, OR-Set tags, monotonic deletion tombstones and a
+  deterministic `(column, card id)` view.
+- `Session` (`session.mbt`): injected `ReplicaIdentity`, a logical write clock
+  that never reuses a time after restart, create/rename/move/tag/delete, a
+  full-state merge that raises the clock to the remote hint, and the rule that
+  importing an exchangeable snapshot keeps the local writer id.
+- Snapshot v1 (`snapshot.mbt`): separate exchangeable document snapshots and
+  local recovery records, deterministic percent-encoded line format, explicit
+  `SnapshotError` results for unknown versions, truncation and wrong documents.
+  Fixed sample: `samples/snapshot_v1.txt`.
+- `cmd/board`: offline edit → save → restart → exchange → edit-again demo.
+- `docs/QUICKSTART.md` and `tools/consumer_smoke.sh`: a separate MoonBit module
+  in a temporary workspace imports the local package and restores a session.
+- 12 new integration tests in `board_test.mbt` (A02–A06); the suite is now
+  **49 tests** (28 unit + 10 property + 11 regression).  `moon test` on the
+  recorded tree: 49 passed, 0 failed.
+
+### Compatibility
+
+- No existing public primitive signature changed; `GCounter`, `PNCounter`,
+  `ORSet` and `LWWRegister` tests still pass.
+- Snapshot format v1 is the first version, so there is no older format to
+  upgrade from yet; the fixed sample is now part of the compatibility test.
+
 ## Unreleased — the sixteenth-review fixes (2026-11-26)
 
 Fixes for the **three m-level** findings of the **fourteenth** independent

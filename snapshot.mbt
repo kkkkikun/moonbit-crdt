@@ -1,0 +1,652 @@
+///|
+/// # Snapshot and local-record formats (v1)
+///
+/// Two different artifacts are defined here on purpose:
+///
+/// * an **exchangeable document snapshot** (`Board::encode_snapshot`), which
+///   contains only replicated document state and can be sent to another
+///   replica or imported on a new device;
+/// * a **local recovery record** (`encode_local`), which additionally stores
+///   the local writer identity and its write clock.  Copying this record to a
+///   new device would copy the identity, so it is explicitly *not* the format
+///   to share.
+///
+/// Both are line oriented, versioned and deterministic.  Fields are
+/// percent-encoded for the structural characters, so values may contain
+/// spaces, tabs, newlines, `;`, `=`, `|`, `,` or `%` without breaking the
+/// format.
+
+const SNAPSHOT_HEADER : String = "moonbit-crdt-board-snapshot"
+
+///|
+const SNAPSHOT_VERSION : String = "1"
+
+///|
+const LOCAL_HEADER : String = "moonbit-crdt-board-local"
+
+///|
+pub enum SnapshotError {
+  NotSnapshot
+  UnknownVersion(String)
+  Truncated
+  WrongDocument(String)
+  NotLocalRecord
+}
+
+///|
+pub fn SnapshotError::message(self : SnapshotError) -> String {
+  match self {
+    SnapshotError::NotSnapshot => "not a board snapshot"
+    SnapshotError::UnknownVersion(v) => "unknown snapshot version: " + v
+    SnapshotError::Truncated => "snapshot is truncated or malformed"
+    SnapshotError::WrongDocument(doc) => "snapshot belongs to another document: " + doc
+    SnapshotError::NotLocalRecord => "not a local recovery record"
+  }
+}
+
+///|
+pub enum SnapshotResult {
+  Decoded(Board)
+  Failed(SnapshotError)
+}
+
+///|
+pub enum LocalResult {
+  Restored(LocalRecord)
+  LocalFailed(SnapshotError)
+}
+
+///|
+pub fn SnapshotResult::board(self : SnapshotResult) -> Board? {
+  match self {
+    SnapshotResult::Decoded(board) => Some(board)
+    SnapshotResult::Failed(_) => None
+  }
+}
+
+///|
+pub fn SnapshotResult::error_message(self : SnapshotResult) -> String {
+  match self {
+    SnapshotResult::Decoded(_) => ""
+    SnapshotResult::Failed(e) => e.message()
+  }
+}
+
+///|
+pub fn SnapshotResult::is_failed(self : SnapshotResult) -> Bool {
+  match self {
+    SnapshotResult::Decoded(_) => false
+    SnapshotResult::Failed(_) => true
+  }
+}
+
+///|
+pub fn LocalResult::record(self : LocalResult) -> LocalRecord? {
+  match self {
+    LocalResult::Restored(record) => Some(record)
+    LocalResult::LocalFailed(_) => None
+  }
+}
+
+///|
+pub fn LocalResult::error_message(self : LocalResult) -> String {
+  match self {
+    LocalResult::Restored(_) => ""
+    LocalResult::LocalFailed(e) => e.message()
+  }
+}
+
+///|
+/// The result of decoding a local recovery record.
+pub struct LocalRecord {
+  writer : String
+  clock : Int64
+  board : Board
+}
+
+///|
+pub fn LocalRecord::writer(self : LocalRecord) -> String {
+  self.writer
+}
+
+///|
+pub fn LocalRecord::clock(self : LocalRecord) -> Int64 {
+  self.clock
+}
+
+///|
+pub fn LocalRecord::board(self : LocalRecord) -> Board {
+  self.board
+}
+
+///|
+fn hex_digit(ch : Char) -> Int32? {
+  let v = ch.to_int()
+  if v >= 48 && v <= 57 {
+    Some(v - 48)
+  } else if v >= 65 && v <= 70 {
+    Some(v - 55)
+  } else if v >= 97 && v <= 102 {
+    Some(v - 87)
+  } else {
+    None
+  }
+}
+
+///|
+fn escape_char(ch : Char) -> String {
+  if ch == '%' {
+    "%25"
+  } else if ch == ' ' {
+    "%20"
+  } else if ch == '\t' {
+    "%09"
+  } else if ch == '\n' {
+    "%0A"
+  } else if ch == '\r' {
+    "%0D"
+  } else if ch == ';' {
+    "%3B"
+  } else if ch == '=' {
+    "%3D"
+  } else if ch == '|' {
+    "%7C"
+  } else if ch == ',' {
+    "%2C"
+  } else {
+    ch.to_string()
+  }
+}
+
+///|
+/// Percent-encodes every character that is structural in the snapshot and
+/// local-record formats.  Unescaped `%` is encoded first, so decoding is
+/// unambiguous.
+pub fn escape_field(s : String) -> String {
+  let mut out = ""
+  for ch in s.iter() {
+    out = out + escape_char(ch)
+  }
+  out
+}
+
+///|
+/// Inverse of `escape_field`.  Only the characters that `escape_field` can
+/// produce are accepted; any other escape makes the input malformed.
+pub fn unescape_field(s : String) -> String? {
+  let chars = []
+  for ch in s.iter() {
+    chars.push(ch)
+  }
+  let mut out = ""
+  let mut i = 0
+  while i < chars.length() {
+    let ch = chars[i]
+    if ch == '%' {
+      if i + 2 >= chars.length() {
+        return None
+      }
+      let hi = match hex_digit(chars[i + 1]) {
+        Some(v) => v
+        None => return None
+      }
+      let lo = match hex_digit(chars[i + 2]) {
+        Some(v) => v
+        None => return None
+      }
+      let code = hi * 16 + lo
+      if code == 37 {
+        out = out + "%"
+      } else if code == 32 {
+        out = out + " "
+      } else if code == 9 {
+        out = out + "\t"
+      } else if code == 10 {
+        out = out + "\n"
+      } else if code == 13 {
+        out = out + "\r"
+      } else if code == 59 {
+        out = out + ";"
+      } else if code == 61 {
+        out = out + "="
+      } else if code == 124 {
+        out = out + "|"
+      } else if code == 44 {
+        out = out + ","
+      } else {
+        return None
+      }
+      i = i + 3
+    } else {
+      out = out + ch.to_string()
+      i = i + 1
+    }
+  }
+  Some(out)
+}
+
+///|
+fn split_fields(line : String) -> Array[String] {
+  let out = []
+  for part in line.split(" ").iter() {
+    out.push(part.to_owned())
+  }
+  out
+}
+
+///|
+fn parse_i64(s : String) -> Int64? {
+  let units = s.code_units()
+  if units.length() == 0 {
+    return None
+  }
+  let mut i = 0
+  let mut negative = false
+  if units[0] == 45 {
+    negative = true
+    i = 1
+  }
+  if i >= units.length() {
+    return None
+  }
+  let mut value = 0L
+  while i < units.length() {
+    let d = units[i]
+    if d < 48 || d > 57 {
+      return None
+    }
+    value = value * 10L + (d.to_int64() - 48L)
+    i = i + 1
+  }
+  if negative {
+    Some(-value)
+  } else {
+    Some(value)
+  }
+}
+
+///|
+fn join_from(lines : Array[String], start : Int, sep : String) -> String {
+  let mut out = ""
+  let mut first = true
+  let mut i = start
+  while i < lines.length() {
+    if first {
+      first = false
+    } else {
+      out = out + sep
+    }
+    out = out + lines[i]
+    i = i + 1
+  }
+  out
+}
+
+///|
+fn snapshot_lines_of(text : String) -> Array[String] {
+  let lines = []
+  for line in text.split("\n").iter() {
+    lines.push(line.to_owned())
+  }
+  lines
+}
+
+///|
+fn emit_card(lines : Array[String], id : String, card : Card) -> Unit {
+  lines.push("card " + escape_field(id))
+  match card.title.entries.get("title") {
+    Some(ts) => lines.push(
+      "title " + "\{ts.0}" + " " + "\{ts.1}" + " " + escape_field(ts.2) + " " +
+      escape_field(ts.3),
+    )
+    None => ()
+  }
+  match card.column.entries.get("column") {
+    Some(ts) => lines.push(
+      "column " + "\{ts.0}" + " " + "\{ts.1}" + " " + escape_field(ts.2) + " " +
+      escape_field(ts.3),
+    )
+    None => ()
+  }
+  let elems = []
+  for (elem, _) in card.tags.elems.iter() {
+    elems.push(elem)
+  }
+  for elem in sort_strings(elems).iter() {
+    let dots = match card.tags.elems.get(elem) {
+      Some(d) => d
+      None => []
+    }
+    if dots.length() > 0 {
+      let parts = ["taglive", escape_field(elem)]
+      for dot in sort_strings(dots).iter() {
+        parts.push(escape_field(dot))
+      }
+      lines.push(join_with(parts, " "))
+    }
+  }
+  let dead_elems = []
+  for (elem, _) in card.tags.tombstones.iter() {
+    dead_elems.push(elem)
+  }
+  for elem in sort_strings(dead_elems).iter() {
+    let dots = match card.tags.tombstones.get(elem) {
+      Some(d) => d
+      None => []
+    }
+    if dots.length() > 0 {
+      let parts = ["tagdead", escape_field(elem)]
+      for dot in sort_strings(dots).iter() {
+        parts.push(escape_field(dot))
+      }
+      lines.push(join_with(parts, " "))
+    }
+  }
+  let replicas = []
+  for (replica, _) in card.tags.counters.iter() {
+    replicas.push(replica)
+  }
+  for replica in sort_strings(replicas).iter() {
+    let n = match card.tags.counters.get(replica) {
+      Some(v) => v
+      None => 0L
+    }
+    lines.push("tagcount " + escape_field(replica) + " " + "\{n}")
+  }
+}
+
+///|
+/// Encodes the exchangeable document snapshot.  The output is deterministic:
+/// cards, deleted ids, live elements, tombstones, dots and counters are all
+/// emitted in sorted order.
+pub fn Board::encode_snapshot(self : Board) -> String {
+  let lines = []
+  lines.push(SNAPSHOT_HEADER)
+  lines.push("version " + SNAPSHOT_VERSION)
+  lines.push("doc " + escape_field(self.doc_id))
+  lines.push("clock " + "\{self.clock_hint}")
+  let deleted_ids = []
+  for (id, _) in self.deleted.iter() {
+    deleted_ids.push(id)
+  }
+  for id in sort_strings(deleted_ids).iter() {
+    lines.push("del " + escape_field(id))
+  }
+  let card_ids = []
+  for (id, _) in self.cards.iter() {
+    card_ids.push(id)
+  }
+  for id in sort_strings(card_ids).iter() {
+    match self.cards.get(id) {
+      Some(card) => emit_card(lines, id, card)
+      None => ()
+    }
+  }
+  lines.push("end")
+  join_with(lines, "\n") + "\n"
+}
+
+///|
+/// Decodes an exchangeable document snapshot.  Unknown versions, truncated
+/// input and malformed fields are reported as errors; the function never
+/// mutates existing state.
+pub fn decode_snapshot(text : String) -> SnapshotResult {
+  let lines = snapshot_lines_of(text)
+  if lines.length() < 2 {
+    return SnapshotResult::Failed(SnapshotError::Truncated)
+  }
+  if lines[0] != SNAPSHOT_HEADER {
+    return SnapshotResult::Failed(SnapshotError::NotSnapshot)
+  }
+  let version_fields = split_fields(lines[1])
+  if version_fields.length() != 2 || version_fields[0] != "version" {
+    return SnapshotResult::Failed(SnapshotError::Truncated)
+  }
+  if version_fields[1] != SNAPSHOT_VERSION {
+    return SnapshotResult::Failed(SnapshotError::UnknownVersion(version_fields[1]))
+  }
+  if lines.length() < 4 {
+    return SnapshotResult::Failed(SnapshotError::Truncated)
+  }
+  let doc_fields = split_fields(lines[2])
+  if doc_fields.length() != 2 || doc_fields[0] != "doc" {
+    return SnapshotResult::Failed(SnapshotError::Truncated)
+  }
+  let doc_id = match unescape_field(doc_fields[1]) {
+    Some(v) => v
+    None => return SnapshotResult::Failed(SnapshotError::Truncated)
+  }
+  let clock_fields = split_fields(lines[3])
+  if clock_fields.length() != 2 || clock_fields[0] != "clock" {
+    return SnapshotResult::Failed(SnapshotError::Truncated)
+  }
+  let clock_hint = match parse_i64(clock_fields[1]) {
+    Some(v) => v
+    None => return SnapshotResult::Failed(SnapshotError::Truncated)
+  }
+  let mut board = Board::new(doc_id).with_clock_hint(clock_hint)
+  let mut i = 4
+  let mut saw_end = false
+  while i < lines.length() {
+    let line = lines[i]
+    if line.length() == 0 {
+      i = i + 1
+      continue
+    }
+    if line == "end" {
+      saw_end = true
+      i = i + 1
+      break
+    }
+    let fields = split_fields(line)
+    if fields.length() == 0 {
+      return SnapshotResult::Failed(SnapshotError::Truncated)
+    }
+    if fields[0] == "del" {
+      if fields.length() != 2 {
+        return SnapshotResult::Failed(SnapshotError::Truncated)
+      }
+      let id = match unescape_field(fields[1]) {
+        Some(v) => v
+        None => return SnapshotResult::Failed(SnapshotError::Truncated)
+      }
+      board = board.with_deleted(id)
+      i = i + 1
+    } else if fields[0] == "card" {
+      if fields.length() != 2 {
+        return SnapshotResult::Failed(SnapshotError::Truncated)
+      }
+      let id = match unescape_field(fields[1]) {
+        Some(v) => v
+        None => return SnapshotResult::Failed(SnapshotError::Truncated)
+      }
+      i = i + 1
+      if i >= lines.length() {
+        return SnapshotResult::Failed(SnapshotError::Truncated)
+      }
+      let title_fields = split_fields(lines[i])
+      if title_fields.length() != 5 || title_fields[0] != "title" {
+        return SnapshotResult::Failed(SnapshotError::Truncated)
+      }
+      let tw = match parse_i64(title_fields[1]) {
+        Some(v) => v
+        None => return SnapshotResult::Failed(SnapshotError::Truncated)
+      }
+      let tc = match parse_i64(title_fields[2]) {
+        Some(v) => v
+        None => return SnapshotResult::Failed(SnapshotError::Truncated)
+      }
+      let tn = match unescape_field(title_fields[3]) {
+        Some(v) => v
+        None => return SnapshotResult::Failed(SnapshotError::Truncated)
+      }
+      let tv = match unescape_field(title_fields[4]) {
+        Some(v) => v
+        None => return SnapshotResult::Failed(SnapshotError::Truncated)
+      }
+      i = i + 1
+      if i >= lines.length() {
+        return SnapshotResult::Failed(SnapshotError::Truncated)
+      }
+      let column_fields = split_fields(lines[i])
+      if column_fields.length() != 5 || column_fields[0] != "column" {
+        return SnapshotResult::Failed(SnapshotError::Truncated)
+      }
+      let cw = match parse_i64(column_fields[1]) {
+        Some(v) => v
+        None => return SnapshotResult::Failed(SnapshotError::Truncated)
+      }
+      let cc = match parse_i64(column_fields[2]) {
+        Some(v) => v
+        None => return SnapshotResult::Failed(SnapshotError::Truncated)
+      }
+      let cn = match unescape_field(column_fields[3]) {
+        Some(v) => v
+        None => return SnapshotResult::Failed(SnapshotError::Truncated)
+      }
+      let cv = match unescape_field(column_fields[4]) {
+        Some(v) => v
+        None => return SnapshotResult::Failed(SnapshotError::Truncated)
+      }
+      i = i + 1
+      let live : Array[(String, Array[String])] = []
+      let dead : Array[(String, Array[String])] = []
+      let counters : Array[(String, Int64)] = []
+      while i < lines.length() {
+        let tag_fields = split_fields(lines[i])
+        if tag_fields.length() == 0 ||
+          (tag_fields[0] != "taglive" && tag_fields[0] != "tagdead" &&
+          tag_fields[0] != "tagcount") {
+          break
+        }
+        if tag_fields[0] == "taglive" || tag_fields[0] == "tagdead" {
+          if tag_fields.length() < 3 {
+            return SnapshotResult::Failed(SnapshotError::Truncated)
+          }
+          let elem = match unescape_field(tag_fields[1]) {
+            Some(v) => v
+            None => return SnapshotResult::Failed(SnapshotError::Truncated)
+          }
+          let dots = []
+          let mut j = 2
+          while j < tag_fields.length() {
+            match unescape_field(tag_fields[j]) {
+              Some(v) => dots.push(v)
+              None => return SnapshotResult::Failed(SnapshotError::Truncated)
+            }
+            j = j + 1
+          }
+          if tag_fields[0] == "taglive" {
+            live.push((elem, dots))
+          } else {
+            dead.push((elem, dots))
+          }
+        } else {
+          if tag_fields.length() != 3 {
+            return SnapshotResult::Failed(SnapshotError::Truncated)
+          }
+          let replica = match unescape_field(tag_fields[1]) {
+            Some(v) => v
+            None => return SnapshotResult::Failed(SnapshotError::Truncated)
+          }
+          let n = match parse_i64(tag_fields[2]) {
+            Some(v) => v
+            None => return SnapshotResult::Failed(SnapshotError::Truncated)
+          }
+          counters.push((replica, n))
+        }
+        i = i + 1
+      }
+      let card = Card::{
+        title: LWWRegister::{ entries: Map([("title", (tw, tc, tn, tv))]) },
+        column: LWWRegister::{ entries: Map([("column", (cw, cc, cn, cv))]) },
+        tags: ORSet::{ elems: Map(live), counters: Map(counters), tombstones: Map(dead) },
+      }
+      board = board.with_card(id, card)
+    } else {
+      return SnapshotResult::Failed(SnapshotError::Truncated)
+    }
+  }
+  if !saw_end {
+    return SnapshotResult::Failed(SnapshotError::Truncated)
+  }
+  while i < lines.length() {
+    if lines[i].length() != 0 {
+      return SnapshotResult::Failed(SnapshotError::Truncated)
+    }
+    i = i + 1
+  }
+  SnapshotResult::Decoded(board)
+}
+
+///|
+/// Decodes a snapshot and additionally checks that it belongs to
+/// `expected_doc`.
+pub fn decode_snapshot_for(text : String, expected_doc : String) -> SnapshotResult {
+  match decode_snapshot(text) {
+    SnapshotResult::Decoded(board) => if board.doc_id == expected_doc {
+      SnapshotResult::Decoded(board)
+    } else {
+      SnapshotResult::Failed(SnapshotError::WrongDocument(board.doc_id))
+    }
+    SnapshotResult::Failed(e) => SnapshotResult::Failed(e)
+  }
+}
+
+///|
+/// Encodes the local recovery record: the document snapshot plus the local
+/// writer identity and its next-write clock.
+pub fn encode_local(board : Board, writer : String, clock : Int64) -> String {
+  let mut out = LOCAL_HEADER + "\n"
+  out = out + "version " + SNAPSHOT_VERSION + "\n"
+  out = out + "writer " + escape_field(writer) + "\n"
+  out = out + "clock " + "\{clock}" + "\n"
+  out = out + "snapshot\n"
+  out + board.encode_snapshot()
+}
+
+///|
+pub fn decode_local(text : String) -> LocalResult {
+  let lines = snapshot_lines_of(text)
+  if lines.length() < 6 {
+    return LocalResult::LocalFailed(SnapshotError::Truncated)
+  }
+  if lines[0] != LOCAL_HEADER {
+    return LocalResult::LocalFailed(SnapshotError::NotLocalRecord)
+  }
+  let version_fields = split_fields(lines[1])
+  if version_fields.length() != 2 || version_fields[0] != "version" {
+    return LocalResult::LocalFailed(SnapshotError::Truncated)
+  }
+  if version_fields[1] != SNAPSHOT_VERSION {
+    return LocalResult::LocalFailed(SnapshotError::UnknownVersion(version_fields[1]))
+  }
+  let writer_fields = split_fields(lines[2])
+  if writer_fields.length() != 2 || writer_fields[0] != "writer" {
+    return LocalResult::LocalFailed(SnapshotError::Truncated)
+  }
+  let writer = match unescape_field(writer_fields[1]) {
+    Some(v) => v
+    None => return LocalResult::LocalFailed(SnapshotError::Truncated)
+  }
+  let clock_fields = split_fields(lines[3])
+  if clock_fields.length() != 2 || clock_fields[0] != "clock" {
+    return LocalResult::LocalFailed(SnapshotError::Truncated)
+  }
+  let clock = match parse_i64(clock_fields[1]) {
+    Some(v) => v
+    None => return LocalResult::LocalFailed(SnapshotError::Truncated)
+  }
+  if lines[4] != "snapshot" {
+    return LocalResult::LocalFailed(SnapshotError::Truncated)
+  }
+  let embedded = join_from(lines, 5, "\n")
+  match decode_snapshot(embedded) {
+    SnapshotResult::Decoded(board) => LocalResult::Restored(LocalRecord::{
+      writer: writer,
+      clock: clock,
+      board: board,
+    })
+    SnapshotResult::Failed(e) => LocalResult::LocalFailed(e)
+  }
+}

@@ -1,0 +1,10 @@
+moonbit-crdt-board-snapshot
+version 1
+doc board-1
+clock 2
+card A@1
+title 1 0 A Roadmap
+column 1 0 A backlog
+taglive urgent A#0
+tagcount A 1
+end

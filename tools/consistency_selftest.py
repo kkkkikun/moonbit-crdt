@@ -18,7 +18,7 @@
 
 第十二轮据此改了两件事：
 
-1. **诱饵合法**：诱饵是 `12 unit, 14 property, 11 regression`（**和 = 37**），
+1. **诱饵合法**：诱饵是 `12 unit, 14 property, 11 regression`（**和 = 49**），
    两棵树都不会报它 —— 于是「有没有报出分解问题」**只能**由被测判据决定。
 2. **断言落到具体规则上**：每个变异体不只要求「有分解问题」，还要求**由哪条规则**
    报出。
@@ -27,8 +27,8 @@
 
 * **m-1（漏检）**：通用探针只认「两词类别名」，且只检查「所在句子声明了测试数」
   的三元组 ⇒ 三词类别名 / 不声明测试数的矛盾分解**整条逃逸**。
-  → 本文件新增 X4 / X7 / X8 三只**逃逸**变异体（和值均为 38，与声明矛盾）。
-* **m-2（反向误报）**：句子声明了测试数时，**合规**的三元组（和 = 37）被判错
+  → 本文件新增 X4 / X7 / X8 三只**逃逸**变异体（和值均为 50，与声明矛盾）。
+* **m-2（反向误报）**：句子声明了测试数时，**合规**的三元组（和 = 49）被判错
   ⇒ 门禁 exit 3。→ 本文件新增 C2 用例：一句**合规**的非白名单分解必须**零问题**。
 * **m-3（断言耦合到报错文案）**：断言原来匹配一句固定的**文案**，一次无害的措辞
   重构就会让自测变红 —— 而面对红色的最省事做法是**把断言改松**，那正好把鉴别力
@@ -46,7 +46,7 @@
   → 并新增 G6：非分解的三元组 + 句子里**在三元组之外**声明了测试数 ⇒ 必须报
   （`declared-sum`），保证「误报面收窄」不是把判据整体放松。
 * **m-6（分隔符集合不完整 ⇒ 整条逃逸）**：`/`、`&`、破折号不在分隔符集合里，
-  于是「16 unit test cases / 11 property test cases / 11 regression test cases」
+  于是「28 unit test cases / 10 property test cases / 12 regression test cases」
   这类写法的矛盾分解**整条不可见** ⇒ 门禁 exit 0。
   → 本文件新增 S1–S5 五只**分隔符**用例：它们必须被报出（`category-sum`）。
 * **m-7（措辞探针自锚定 ⇒ 静默空转 / 假红）**：第十四轮的措辞探针硬编码了一句
@@ -87,22 +87,22 @@ ROOT = os.path.abspath(os.path.join(HERE, ".."))
 README = os.path.join(ROOT, "README.md")
 
 BREAKDOWN_LINE = ("Concrete semantics of every operation, pinned down one by one — "
-                  "**37 tests in\ntotal** (16 unit, 10 property, 11 regression).")
+                  "**49 tests in\ntotal** (28 unit, 10 property, 11 regression).")
 
-# 诱饵：**合法**的白名单三元组，和 = 37（= 项目声明的测试数）。
+# 诱饵：**合法**的白名单三元组，和 = 49（= 项目声明的测试数）。
 # 它必须合法：诱饵一旦自己就不合法，它报的「分解问题」就与被测判据无关，
 # 自检也就失去了鉴别力（第十二轮 M-2 的原样）。
-DECOY = ("For reference, the harness itself counts 12 unit, 14 property, 11 regression "
+DECOY = ("For reference, the harness itself counts 28 unit, 10 property, 11 regression "
          "fixtures for its own self-checks.\n")
 
 # 第十四轮 m-2 的反例：一句**完全合规**的非白名单分解。
 # 和值 = 37 = 项目声明的测试数，类别名只是把「tests」写成「suites」。
 # 旧判据只看「所在句子有没有声明测试数」，于是把这一句判错（门禁 exit 3）——
 # 那是**误报**，不是缺陷检出。
-COMPLIANT_TRIPLE = ("The 37 tests are organised as 12 unit suites, 14 property suites "
+COMPLIANT_TRIPLE = ("The 49 tests are organised as 28 unit suites, 10 property suites "
                     "and 11 regression suites.\n")
 
-# 第十四轮 m-5 的反例（沿用）：纯散文里的三元组，和值 ≠ 37，且同一句里没有
+# 第十四轮 m-5 的反例（沿用）：纯散文里的三元组，和值 ≠ 49，且同一句里没有
 # 「N tests」—— 它们**不是**分解，不阻断。
 PROSE_TRIPLE = ("We ran 5 benchmarks, 3 suites and 2 oracles during development.\n")
 PROSE_TRIPLE2 = ("The deployment uses 3 shards, 5 replicas and 2 zones.\n")
@@ -125,22 +125,22 @@ PROSE_TEST_BATCH = ("We ran 3 test cases, 2 test suites and 1 test batch "
 # 第十六轮 m-5 的**对照**：不是分解的三元组，但同一句里**在三元组之外**声明了
 # 测试数 ⇒ 那一句自相矛盾 ⇒ 必须报（`declared-sum`）。
 # 这一只保证「误报面收窄」不是把判据整体放松。
-DECLARED_SUM_TRIPLE = ("The suite has 37 tests: 16 benchmarks, 11 suites "
-                        "and 11 oracles.\n")
+DECLARED_SUM_TRIPLE = ("The suite has 49 tests: 28 benchmarks, 10 suites "
+                        "and 12 oracles.\n")
 
 # 第十六轮 m-6 的反例：**分隔符**决定三元组能不能被看见。
 # 旧分隔符集合（`,` `+` `;` `、` `，` `and`）不含 `/`、`&`、破折号（– — ~），
-# 于是下面这些写法的矛盾分解（和值均为 38）**整条不可见** ⇒ 门禁 exit 0。
-SEP_SLASH = ("Historically the suite had 16 unit test cases / 11 property test cases "
-             "/ 11 regression test cases.\n")
-SEP_AMP = ("Historically the suite had 16 unit test cases & 11 property test cases "
-           "& 11 regression test cases.\n")
-SEP_EM_DASH = ("Historically the suite had 16 unit test cases — 11 property test cases "
-               "— 11 regression test cases.\n")
-SEP_EN_DASH = ("Historically the suite had 16 unit suites – 11 property suites "
-               "– 11 regression suites.\n")
-SEP_TILDE = ("Historically the suite had 16 unit suites ~ 11 property suites "
-             "~ 11 regression suites.\n")
+# 于是下面这些写法的矛盾分解（和值均为 50）**整条不可见** ⇒ 门禁 exit 0。
+SEP_SLASH = ("Historically the suite had 28 unit test cases / 10 property test cases "
+             "/ 12 regression test cases.\n")
+SEP_AMP = ("Historically the suite had 28 unit test cases & 10 property test cases "
+           "& 12 regression test cases.\n")
+SEP_EM_DASH = ("Historically the suite had 28 unit test cases — 10 property test cases "
+               "— 12 regression test cases.\n")
+SEP_EN_DASH = ("Historically the suite had 28 unit suites – 10 property suites "
+               "– 12 regression suites.\n")
+SEP_TILDE = ("Historically the suite had 28 unit suites ~ 10 property suites "
+             "~ 12 regression suites.\n")
 
 # 机器码（判据身份）—— 由 tools/check_consistency.py 的 `problem()` 给出。
 # 文案可以自由改写；**机器码**是自测唯一的判据句柄。
@@ -175,9 +175,9 @@ def cases(text: str):
 
     # --- 合规侧：这些改动**不许**产生任何问题 ---
     add("C0 未改动的 README", text, "none")
-    add("C1 未改动 + 合法诱饵（和 = 37）", text + "\n" + DECOY, "none")
-    # 第十四轮 m-2：合规的非白名单分解（和 = 37，同一句声明了测试数）
-    add("C2 合规的非白名单分解（和 = 37）", text + "\n" + COMPLIANT_TRIPLE, "none")
+    add("C1 未改动 + 合法诱饵（和 = 49）", text + "\n" + DECOY, "none")
+    # 第十四轮 m-2：合规的非白名单分解（和 = 49，同一句声明了测试数）
+    add("C2 合规的非白名单分解（和 = 49）", text + "\n" + COMPLIANT_TRIPLE, "none")
     # 第十四轮 m-5（沿用）：纯散文里的三元组不是分解
     add("C3 纯散文三元组（和 ≠ 37，同一句未声明测试数）", text + "\n" + PROSE_TRIPLE, "none")
     add("C4 纯散文三元组（分片/副本/可用区）", text + "\n" + PROSE_TRIPLE2, "none")
@@ -187,7 +187,7 @@ def cases(text: str):
         m = text.replace(
             BREAKDOWN_LINE,
             "Concrete semantics of every operation, pinned down one by one — "
-            "**37 tests in\ntotal** (16 unit" + sep + "10 property" + sep + "12 regression).")
+            "**49 tests in\ntotal** (28 unit" + sep + "10 property" + sep + "12 regression).")
         assert m != text, label + " 变异未生效"
         add(f"M{label} 改句式({label}) + 数字错 + 合法诱饵", m + "\n" + DECOY,
             "at_least_one", RULE_ANCHOR_SUM)
@@ -200,36 +200,36 @@ def cases(text: str):
     m5 = text.replace(
         BREAKDOWN_LINE,
         "Concrete semantics of every operation, pinned down one by one — "
-        "**37 tests in\ntotal** (16 unit, 10 property, 12 regression).")
+        "**49 tests in\ntotal** (28 unit, 10 property, 12 regression).")
     assert m5 != text, "M5 变异未生效"
     add("M5 逗号句式 + 数字错", m5, "at_least_one", RULE_ANCHOR_SUM)
 
     # 第十二轮 m-6：多词类别名（`unit tests`）的第二处分解 —— 旧判据看不见它。
-    m6 = text + ("\nHistorically the suite had 16 unit tests, 11 property tests "
-                 "and 11 regression tests.\n")
+    m6 = text + ("\nHistorically the suite had 28 unit tests, 10 property tests "
+                 "and 12 regression tests.\n")
     add("M6 第二处多词类别名分解 + 合法诱饵", m6 + DECOY, "at_least_one", RULE_WHITELIST_SUM)
 
-    # 第十四轮 m-1：三只**逃逸**变异体（和值均为 38，与声明矛盾）。
+    # 第十四轮 m-1：三只**逃逸**变异体（和值均为 50，与声明矛盾）。
     # 它们的类别名不在白名单、所在句子**没有**声明测试数 ——
     # 旧判据对它们完全失明（实测 0 条 → 门禁 exit 0）。
     for name, tail in (
         ("X4 三词类别名（unit test cases）",
-         "Historically the suite had 16 unit test cases, 11 property test cases "
-         "and 11 regression test cases.\n"),
+         "Historically the suite had 28 unit test cases, 10 property test cases "
+         "and 12 regression test cases.\n"),
         ("X7 两词非白名单类别名（unit suites）",
-         "Historically the suite had 16 unit suites, 11 property suites "
-         "and 11 regression suites.\n"),
+         "Historically the suite had 28 unit suites, 10 property suites "
+         "and 12 regression suites.\n"),
         ("X8 复数单词类别名（units/properties/regressions）",
-         "Historically the suite had 16 units, 11 properties and 11 regressions.\n"),
+         "Historically the suite had 28 units, 10 properties and 12 regressions.\n"),
     ):
-        add(f"{name}（和 = 38，同一句未声明测试数）", text + "\n" + tail,
+        add(f"{name}（和 = 50，同一句未声明测试数）", text + "\n" + tail,
             "at_least_one", RULE_CATEGORY_SUM)
 
     # 对照组：与 X8 相同的三元组，但**同一句里声明了测试数** ——
     # 旧判据能抓住它（证明 X4/X7/X8 逃逸的唯一变量就是「句子里有没有 N tests」）。
     add("X9 对照组：X8 三元组 + 同一句声明了测试数",
-        text + "\nThe 37 tests were once organised as 16 units, 11 properties "
-               "and 11 regressions.\n",
+        text + "\nThe 49 tests were once organised as 28 units, 10 properties "
+               "and 12 regressions.\n",
         "at_least_one", RULE_CATEGORY_SUM)
 
     # --- 第十六轮 m-5：**散文**里的三元组不是分解（必须零问题） ---
@@ -245,7 +245,7 @@ def cases(text: str):
         ("G5 散文三元组（test cases / test suites / test batch）",
          PROSE_TEST_BATCH),
     ):
-        add(f"{name}（和值 ≠ 37，同一句未声明测试数）", text + "\n" + tail, "none")
+        add(f"{name}（和值 ≠ 49，同一句未声明测试数）", text + "\n" + tail, "none")
 
     # 第十六轮 m-5 的对照：非分解的三元组 + 句子里在三元组之外声明了测试数。
     add("G6 非分解三元组 + 同句在三元组之外声明测试数",
@@ -259,7 +259,7 @@ def cases(text: str):
         ("S4 连接号分隔的矛盾分解（unit suites）", SEP_EN_DASH),
         ("S5 波浪号分隔的矛盾分解（unit suites）", SEP_TILDE),
     ):
-        add(f"{name}（和 = 38）", text + "\n" + tail + "\n" + DECOY,
+        add(f"{name}（和 = 50）", text + "\n" + tail + "\n" + DECOY,
             "at_least_one", RULE_CATEGORY_SUM)
 
     return out
@@ -492,7 +492,7 @@ def main() -> int:
     print("=== C05 一致性门禁 · 分解判据负向回归"
           "（第十一轮 m-8 / 第十二轮 m-2 / 第十四轮 m-1·m-2·m-3 / "
           "第十六轮 m-5·m-6·m-7）===")
-    print(f"诱饵（合法白名单三元组，和 = 37）：{DECOY.strip()}")
+    print(f"诱饵（合法白名单三元组，和 = 49）：{DECOY.strip()}")
     print("断言口径：**问题条数 + 机器码**（不核对报错措辞）")
     if baseline:
         print(f"基线（未改动的 README 本身的问题，已从每个用例里减掉）：{len(baseline)} 条")

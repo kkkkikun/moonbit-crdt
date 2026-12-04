@@ -6,14 +6,22 @@
 
 ## A · v0.2 最小可用引擎
 
-- [ ] **A01 基线和四个故事**。读现有 CI、四种原语与 replay；运行下方基线命令。在 `docs/scenarios.md` 写四张轨迹表，逐步列出 A、B 的输入、传输顺序、期望标题/列/可见性：改不同字段、抢改标题、删除遇到迟到编辑、断网保存并重开。固定身份与时钟，为同标题冲突写出具体赢家。验收：逐行可手算，无“最终一致即可”的空白期望。
-- [ ] **A02 副本会话**。实现同一文档的两个独立写入会话，提供可注入的身份来源以便测试。用会话分配稳定卡片 ID 与单调操作时间。验收：两端从相同初始状态创建同名卡片得到不同 ID；接收更晚的时间后再次写入，其时间严格递增。
-- [ ] **A03 卡片与字段合并**。实现创建、改名、移列、读取稳定有序视图及全量状态合并。沿用现有原语。为 A01 的前两个故事写集成测试：验证具体字段值，以及交换顺序颠倒、重复合并后的结果。
-- [ ] **A04 标签与删除**。接入 OR-Set 和按稳定卡片 ID 的永久删除标记。验收：删除已观察到的标签添加，同时来自另一端的新添加保留；删除卡片后投递旧快照及迟到编辑均不复活，用同名新卡片得到新 ID。
-- [ ] **A05 快照格式 v1**。分开定义可交换文档快照和本机恢复记录，保存版本、文档标识及所有因果状态，本机记录另含写入身份和进度。添加固定格式样本。验收：往返后再编辑与未中断轨迹等价；未知版本、截断输入、错误文档均返回错误且原状态完好。
-- [ ] **A06 恢复与克隆**。从本机记录恢复原身份；新设备导入可交换快照时保有自己的身份。验收：同设备重启不复用操作编号；两个克隆独立写入再合并都保留；导入远端快照不接管对方身份。
-- [ ] **A07 命令行与独立消费者**。添加看板示例，串起离线编辑、保存、重启、交换、再次编辑；保留旧 replay 输入协议。用空目录里的 MoonBit 消费项目依赖本地候选包并运行，把准确命令写入快速入门。验收：重走 A01 四个故事，逐一核对视图。
-- [ ] **A08 v0.2 验收**。在干净副本按快速入门重跑 A07 和仓库 CI 对应检查；把快照样本纳入后续兼容性测试。保存版本、命令与实测结果，注明本地候选或已发布版本。完成后进入 B。
+- [x] **A01 基线和四个故事**。读现有 CI、四种原语与 replay；运行下方基线命令。在 `docs/scenarios.md` 写四张轨迹表，逐步列出 A、B 的输入、传输顺序、期望标题/列/可见性：改不同字段、抢改标题、删除遇到迟到编辑、断网保存并重开。固定身份与时钟，为同标题冲突写出具体赢家。验收：逐行可手算，无“最终一致即可”的空白期望。
+  - 验收（2026-12-04，WSL Ubuntu 22.04，`moon 0.1.20261126`）：`docs/scenarios.md` 含四张逐步轨迹表，固定 `A`/`B` 与 wall 时钟，2a 写 `Beta`（wall 5 > 2）、2b 写 `Beta`（同 wall/counter，node `B` > `A`）；无空白期望。基线：`moon check` 通过；`moon test` 37/37 通过（实施前基线）；`moon run cmd/main` 输出预期；`python3 tools/fuzz_diff.py --cases 300 --seed 20261124 --max-ops 12 --moon-cmd "moon run cmd/replay --"` 得到 `1200 cases compared, 0 mismatch(es)`。
+- [x] **A02 副本会话**。实现同一文档的两个独立写入会话，提供可注入的身份来源以便测试。用会话分配稳定卡片 ID 与单调操作时间。验收：两端从相同初始状态创建同名卡片得到不同 ID；接收更晚的时间后再次写入，其时间严格递增。
+  - 验收：`session.mbt` 的 `ReplicaIdentity`/`Session`；测试 `A02: two replicas creating the same title get distinct stable ids` 断言 `A@1 != B@2` 且两端各有一张同名卡；`A02: after receiving a later time the next write is strictly later` 断言接收时钟 4 后新卡 ID 为 `A@5` 且时钟为 5。`moon test` 全部通过。
+- [x] **A03 卡片与字段合并**。实现创建、改名、移列、读取稳定有序视图及全量状态合并。沿用现有原语。为 A01 的前两个故事写集成测试：验证具体字段值，以及交换顺序颠倒、重复合并后的结果。
+  - 验收：`board.mbt` 的 `Card`/`Board`/`BoardView` 复用 `LWWRegister` 与 `ORSet`；`A03 story 1` 断言两端都显示标题 `Roadmap Q1` 和列 `doing`，重复/颠倒投递后快照仍相等；`A03 story 2a/2b` 断言同一标题冲突两端都得到 `Beta`。视图按 `(列, 卡片 ID)` 稳定排序。
+- [x] **A04 标签与删除**。接入 OR-Set 和按稳定卡片 ID 的永久删除标记。验收：删除已观察到的标签添加，同时来自另一端的新添加保留；删除卡片后投递旧快照及迟到编辑均不复活，用同名新卡片得到新 ID。
+  - 验收：`A04: a concurrent tag add survives an observed tag removal` 断言合并后两端都有 `urgent`，再次观察后删除则两端都为空；`A04: a deleted card is not resurrected by late edits or old snapshots` 断言旧卡 `A@1` 在迟到改名、重放旧快照后仍不可见，同名新卡为 `B@3` 且两端视图一致。
+- [x] **A05 快照格式 v1**。分开定义可交换文档快照和本机恢复记录，保存版本、文档标识及所有因果状态，本机记录另含写入身份和进度。添加固定格式样本。验收：往返后再编辑与未中断轨迹等价；未知版本、截断输入、错误文档均返回错误且原状态完好。
+  - 验收：`snapshot.mbt` 定义 `encode_snapshot`/`decode_snapshot`/`encode_local`/`decode_local` 与 `SnapshotError`；固定样本 `samples/snapshot_v1.txt` 由测试逐字节复现（`A05: the fixed v1 sample decodes and the encoder reproduces it`）。`A05: snapshot round-trip then editing equals the uninterrupted path` 断言往返后继续编辑得到同一快照和视图；`A05: unknown version, truncation and wrong document are errors` 断言三类错误且拒绝后本地快照不变。
+- [x] **A06 恢复与克隆**。从本机记录恢复原身份；新设备导入可交换快照时保有自己的身份。验收：同设备重启不复用操作编号；两个克隆独立写入再合并都保留；导入远端快照不接管对方身份。
+  - 验收：`session.mbt` 的 `Session::restore` 读取 writer 与 clock；`A06: a restart resumes the clock and never reuses operation times` 断言重启后新卡为 `A@3`、旧卡标题保留；`A06: two clones write independently and both edits survive a merge` 断言 `B` 导入快照后 writer 仍为 `B`，合并后标题 `from A` 与标签 `from B` 同时存在，新卡为 `B@3`。
+- [x] **A07 命令行与独立消费者**。添加看板示例，串起离线编辑、保存、重启、交换、再次编辑；保留旧 replay 输入协议。用空目录里的 MoonBit 消费项目依赖本地候选包并运行，把准确命令写入快速入门。验收：重走 A01 四个故事，逐一核对视图。
+  - 验收：新增 `cmd/board`（`moon run cmd/board`）输出重启前后 `A@1`/`A@4` 卡片、双方 `snapshots equal: true`，并保留 `cmd/replay` 原协议（差分 harness 仍通过）。`tools/consumer_smoke.sh` 在临时 workspace 中用独立模块导入本地包，实际输出 `todo\tC@1\tConsumer card v2\t` 并打印 `[ok] consumer smoke`。四个故事由 `board_test.mbt` 的 A03/A04/A06 用例逐一核对；准确命令见 `docs/QUICKSTART.md`。
+- [x] **A08 v0.2 验收**。在干净副本按快速入门重跑 A07 和仓库 CI 对应检查；把快照样本纳入后续兼容性测试。保存版本、命令与实测结果，注明本地候选或已发布版本。完成后进入 B。
+  - 验收（2026-12-04）：把工作树复制到 `/tmp/v02-accept`（去掉 `.git`/`_build`）后执行，全部 rc=0：`moon check`；`moon test` → `49 passed, 0 failed`；`check_consistency.py --test-log` → 49/49 与 README 一致；`provenance.py --selftest` → 26 files，指纹 `bcd87094…`；`moon bench` 4/4；`moon run cmd/main` 与 `moon run cmd/board`（两处 `snapshots equal: true`）；`fuzz_diff --cases 300 --seed 20261124` → 1200 cases / 0 mismatch；`coverage_report` → 覆盖全部声明分支；`fault_injection` 捕获 223 与 22 个 mismatch；`consistency_selftest.py` 全部 PASS；`tools/consumer_smoke.sh` 独立模块输出 `todo\tC@1\tConsumer card v2\t`。版本为**本地候选**：`moon.mod` 仍是 `0.1.0`，里程碑名 v0.2，未发布到 registry。固定样本 `samples/snapshot_v1.txt` 已由 `board_test.mbt` 作为兼容性测试读取复现。
 
 ## B · v0.3 半年度候选
 
@@ -54,7 +62,7 @@ python3 tools/fuzz_diff.py --cases 300 --seed 20261124 --max-ops 12 --moon-cmd "
 
 ## 接续记录
 
-- 当前：A01 待开始。
-- 最近验收：尚未运行实施阶段基线。
-- 下一步：读取现有 CI 与 replay，执行基线命令，写出四个故事的明确期望。
-- 外部依赖：暂无。
+- 当前：A 组（v0.2）已完成，B01 待开始。
+- 最近验收：A08 干净副本全绿（49/49；1200 差分 0 差异；fault injection 捕获两处注入缺陷；consumer smoke 通过）。详见 A08 条目。
+- 下一步：B01 浏览器宿主——从同一公共库构建可加载入口，做离线重开的最小看板；当前环境没有浏览器运行时，先确定入口形态（JS 后端 + 静态页）并记录可复核的本地命令。
+- 外部依赖：B01/B02 需要可用的浏览器或 JS 运行环境与本机存储；B05/B06 需要负责人邀请外部试用者；registry 发布需要账户与网络。未满足前继续已解锁的 C01/B04 准备工作。

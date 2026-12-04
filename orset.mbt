@@ -139,6 +139,18 @@ pub fn ORSet::contains(self : ORSet, elem : String) -> Bool {
 }
 
 ///|
+/// Returns the live elements in canonical (sorted) order.
+pub fn ORSet::elements(self : ORSet) -> Array[String] {
+  let out = []
+  for (elem, dots) in self.elems.iter() {
+    if dots.length() > 0 {
+      out.push(elem)
+    }
+  }
+  sort_strings(out)
+}
+
+///|
 pub fn ORSet::merge(a : ORSet, b : ORSet) -> ORSet {
   let elems = a.elems.copy()
   for (elem, dots) in b.elems.iter() {

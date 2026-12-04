@@ -127,3 +127,12 @@ jobs:
         run: |
           export PATH="$HOME/.moon/bin:$PATH"
           moon run cmd/main
+          moon run cmd/board
+
+      # A07: a *separate* module (in a temporary workspace) imports the local
+      # package, restarts a session from a local record and prints the view.
+      # This is the check that the public API is usable outside this repo.
+      - name: Consumer smoke (separate module, local workspace)
+        run: |
+          export PATH="$HOME/.moon/bin:$PATH"
+          bash tools/consumer_smoke.sh
