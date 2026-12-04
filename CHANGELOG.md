@@ -86,7 +86,7 @@ of the update record.
   was also unreachable once replies existed; it now has its own operation.
   After both fixes a scratch campaign of 40 seeds x 400 steps with real
   restarts passes, asserting concrete LWW/deletion data and byte-identical
-  snapshots.
+  snapshots; a further 100 seeds (41-140) x 600 steps also all pass.
 
 ### Still open in B
 
