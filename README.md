@@ -69,6 +69,10 @@ moon run cmd/trace
 # 3. run the test suite (52 tests: 28 unit + 10 property + 14 regression)
 moon test
 
+# 3b. candidate source archive + empty-directory install check (B05)
+bash tools/make_candidate.sh
+bash tools/candidate_install_smoke.sh
+
 # 4. run the benchmarks
 moon bench
 
@@ -897,6 +901,9 @@ moonbit-crdt/
 ├── cmd/replay/                  replay engine used by the differential harness
 ├── cmd/trace/                   replays a board-trace-v1 artefact (B04)
 ├── docs/QUICKSTART.md           reproducible quick start, browser and trace replay
+├── docs/CANDIDATE.md            candidate status: local vs. public, install, limits (B05)
+├── docs/DEMO_SCRIPT.md          three-minute demo storyboard and narration
+├── docs/TRIAL.md                external trial script, invite draft, feedback form
 ├── samples/snapshot_v1.txt      fixed v1 snapshot sample used by the compatibility test
 ├── samples/trace_v1.txt         fixed board-trace-v1 sample downloaded by the demo
 ├── .github/workflows/ci.yml     CI: check / test / bench / differential / coverage / fault injection
@@ -911,6 +918,8 @@ moonbit-crdt/
 │   ├── provenance.py            computes the code fingerprint every log carries
 │   ├── check_consistency.py     the one test-count / README consistency gate
 │   ├── consistency_selftest.py  negative regression: the gate must be able to fail
+│   ├── make_candidate.sh        candidate source archive + sha256 (B05)
+│   ├── candidate_install_smoke.sh  empty-directory install + consumer + packaged CLI
 │   └── regenerate_evidence.sh   regenerates this round's raw logs in evidence/
 └── evidence/                    raw logs of the runs quoted above
     ├── bench.log

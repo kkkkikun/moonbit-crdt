@@ -45,6 +45,13 @@ todo	A@4	Second
 bash tools/consumer_smoke.sh
 ```
 
+参赛候选另提供源码归档与空目录安装验收：
+
+```sh
+bash tools/make_candidate.sh          # dist/moonbit-crdt-0.1.0-candidate.tar.gz (+ .sha256)
+bash tools/candidate_install_smoke.sh # 解压、校验、独立消费者、包内 cmd/trace
+```
+
 它等价于以下手工步骤：
 
 ```sh

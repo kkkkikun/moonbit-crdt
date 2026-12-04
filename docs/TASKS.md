@@ -34,6 +34,12 @@
 - [x] **B04 应用级重放**。从演示下载操作与投递轨迹，用命令行重放；扩展 Python 参考模型进行固定种子差分。验收：浏览器、命令行、参考模型对同一轨迹给出预期视图，失败时输出种子和可重跑的小案例。
   - 验收（2026-12-04）：`trace.mbt` 定义 `moonboard-trace-v1`（`start/create/rename/move/tag/untag/delete/deliver/restart`，制表符分隔）并由 `replay_trace` 驱动公共 `Session` API；固定样例在 `samples/trace_v1.txt`，`cmd/trace` 用 `moon run cmd/trace` 重放且不改变 `cmd/replay` 原协议。浏览器新增 `Download operations & delivery trace`：下载文本等于固定样例，页面同时显示 MoonBit 重放出的预期视图。`tools/reference_board.py` 独立实现同一格式（复用参考 ORSet/LWW 原语），`tools/trace_diff.py` 以固定种子生成多副本轨迹并逐例比较，失败时打印 `seed`、最小轨迹、`rerun` 与 `--trace` 重跑命令（用 `bash /tmp/fake_moon.sh` 的故障注入实测输出 `seed=777`、最小轨迹 `moonboard-trace-v1\ndoc\tgen\nstart\tnode-10\t1\nstart\tB\t2`）。实测：`python3 tools/trace_diff.py --cases 200 --seed 20261124 --moon-cmd "moon run cmd/trace --"` → `MoonBit and the Python reference agree`（200 例，约 10 s）；Playwright 中下载的轨迹与 `samples/trace_v1.txt` 一致，浏览器预期视图、CLI 输出、Python 输出逐字节相同，输出 `[ok] trace smoke: browser download, CLI and Python reference agree`。差分首次运行即抓到一个参考模型缺陷：多副本合并后共享 `Card` 对象并原地改字段，导致投递串改双方状态；改为不可变替换后一致。新增 3 个 B04 测试（共 52，28 unit + 10 property + 14 regression）。
 - [ ] **B05 参赛候选**。从空目录安装候选包，准备中文快速入门、双端演示入口、三分钟录像和限制说明；逐项实际运行或观看。向负责人交付试用脚本、邀请草稿和候选发布材料，分别记录本地完成与实际公开状态。
+  - 进展（2026-12-04）：本地材料完成，任务保持未勾选，等待负责人录制并观看三分钟录像、决定是否公开发布。
+    - 候选包：`bash tools/make_candidate.sh` 生成 `dist/moonbit-crdt-0.1.0-candidate.tar.gz` + `.sha256`（git-ignore）；`bash tools/candidate_install_smoke.sh` 在空目录解压并校验，独立消费者输出 `todo\tA@1\tCandidate v2\ttrial`、`snapshots equal: true`，包内 `moon run cmd/trace` 输出预期字段。当次归档 SHA-256 `edebdd20…`（重新打包会变，以 `.sha256` 为准）。
+    - 文档：`docs/QUICKSTART.md`（中文快速入门，含空目录接入、浏览器、轨迹）、`docs/CANDIDATE.md`（本地 vs 公开状态、安装、双端入口、限制、自检清单）、`docs/DEMO_SCRIPT.md`（三分钟分镜与旁白）、`docs/TRIAL.md`（试用步骤、反馈问题、邀请草稿）。
+    - 本地已运行：52/52 测试、一致性门禁与自测、200 例轨迹差分 0 不一致、`consumer_smoke.sh`、`candidate_install_smoke.sh`、浏览器 B01–B04 烟测。
+    - 未发生（依赖负责人/账户）：registry 发布、赛事提交、三分钟录像的实际录制与观看、外部邀请。`docs/CANDIDATE.md` §1 已逐项记录。
+  - 完成条件：负责人录屏并按 `DEMO_SCRIPT.md` 检查表观看；确认公开发布/赛事提交状态；将结果回填 `CANDIDATE.md`。
 - [ ] **B06 外部试用**（依赖 B05，和 C01 可并行）。负责人邀请两位开发者，目标一位独立跑通；实施者根据真实反馈修复首个接入障碍，复测并记录耗时。等待反馈期间推进 C01。
 
 ## C · 2–4 月，增量同步与真实下游
@@ -66,7 +72,7 @@ python3 tools/fuzz_diff.py --cases 300 --seed 20261124 --max-ops 12 --moon-cmd "
 
 ## 接续记录
 
-- 当前：A 组（v0.2）与 B01–B04 已完成，B05 待开始。
-- 最近验收：B04 应用级重放——浏览器下载的操作/投递轨迹与固定样例一致；同一轨迹在浏览器预期视图、`cmd/trace` 与 Python 参考模型三方逐字节相同；200 例固定种子差分 0 不一致；故障注入能输出种子与最小重跑案例。详见 B04 条目。
-- 下一步：B05 参赛候选——从空目录安装候选包，准备中文快速入门、双端演示入口、三分钟录像与限制说明；向负责人交付试用脚本、邀请草稿和候选发布材料，分别记录本地完成与公开状态。B05/B06 的邀请与公开发布依赖负责人，等待期间推进 C01 的负载构造。
-- 外部依赖：B05/B06 需要负责人邀请外部试用者；registry 发布需要账户与网络。浏览器测试使用本机 Chrome（headless）与 WSL 静态服务，已实测。
+- 当前：A 组（v0.2）与 B01–B04 已完成；B05 本地材料完成，等待负责人录屏/确认公开状态；B06 待邀请。
+- 最近验收：B05 候选包——空目录解压校验、独立消费者合并（`todo	A@1	Candidate v2	trial`、`snapshots equal: true`）与包内 `cmd/trace` 均通过；候选状态、三分钟分镜、试用脚本与邀请草稿已写入 `docs/CANDIDATE.md`、`docs/DEMO_SCRIPT.md`、`docs/TRIAL.md`。
+- 下一步：C01 建立全量基线——用本地候选构造小看板、大看板单卡变更、长期离线追赶三种固定负载，记录工具链、硬件、种子、字节与恢复耗时，并给出一条复现命令。B05 的录像/公开发布与 B06 邀请仍依赖负责人，收到结果后回填 `CANDIDATE.md`/`TRIAL.md`。
+- 外部依赖：三分钟录像需要负责人实际录屏并观看；registry 发布与赛事提交需要账户、网络和负责人决定；B06 需要负责人邀请两位开发者。浏览器测试使用本机 Chrome（headless）与 WSL 静态服务，已实测。
