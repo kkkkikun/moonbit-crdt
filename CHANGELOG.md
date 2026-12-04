@@ -57,7 +57,9 @@ of the update record.
   exchange is 145,164 B / 321 ms, larger than two full snapshots — the
   documented boundary is in `docs/BASELINE.md`. The single-card test also
   drives tag add/removal and a concurrent add-wins case through incremental
-  replies, asserting both user-visible tags and byte-identical snapshots.
+  replies, asserting both user-visible tags and byte-identical snapshots. A
+  tag added concurrently with a card's deletion is also rejected, and the
+  deleted card stays invisible on both replicas.
 - D01 (local matrix): `samples/local_v1.txt` is a fixed v1 recovery record;
   `upgrade_test.mbt` reads it and `samples/snapshot_v1.txt` with a new engine,
   resumes the clock (`N@3`/`N@4`, `L@4`), catches up across a restart via

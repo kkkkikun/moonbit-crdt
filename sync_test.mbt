@@ -113,8 +113,13 @@ test "C02: deletes travel incrementally and stale snapshots cannot revive them" 
   assert_true(a.delete_card(id))
   let reply = a.answer_sync(b.sync_request())
   assert_true(reply.contains("fallback 0"))
+  // B adds a tag without knowing about the delete; the tombstone must win.
+  assert_true(b.add_tag(id, "late"))
   assert_true(b.apply_sync_reply(reply).is_ok())
+  let late_reply = b.answer_sync(a.sync_request())
+  assert_true(a.apply_sync_reply(late_reply).is_ok())
   assert_eq(b.view().length(), 0)
+  assert_eq(a.view().length(), 0)
   assert_eq(a.export_snapshot(), b.export_snapshot())
   // Re-delivering the pre-deletion full snapshot must not resurrect the card.
   assert_true(b.receive_snapshot(before).is_ok())
