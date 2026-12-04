@@ -63,6 +63,14 @@ python3 -m http.server 8765 --directory web
 4. 浏览器两端是否收敛？刷新后编辑是否保留？
 5. 你希望下一版优先补什么（跨设备传输、增量同步、发布到 registry、其他）？
 
+## 5.1 常见卡点与已实测处理
+
+- `moon: command not found`：按 QUICKSTART §1 安装，并把 `$HOME/.moon/bin` 加入 `PATH`；记录 `moon version --all`（本轮基线为 `0.1.20261126`）。
+- 直接 `moon add kkkkikun/moonbit-crdt` 失败：包尚未发布到 registry；按 QUICKSTART §2 用 `moon.work` 把解压目录与消费者模块并列，`@version` 在 workspace 内会被忽略。
+- 端口 8765 被占用：换端口，例如 `python3 -m http.server 8766 --directory web`，并同步修改浏览器地址；浏览器自动化是可选项，手工双端操作即可。
+- 在 WSL 内启动 Windows Chrome 做 Playwright 自动化会报远程调试管道错误：改为在 Windows 侧运行 Node/Chrome，访问 WSL 的静态服务；试用本身不需要这一步。
+- 重复解压后出现旧 `_build` 或临时目录混用：删掉旧目录，从空的解压目录重新开始。
+
 ## 6. 邀请草稿（供负责人发送）
 
 > 你好，我们在打磨一个 MoonBit 的离线优先协作看板库（CRDT），想请你做一次 20–30 分钟的独立试用。

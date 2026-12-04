@@ -36,7 +36,7 @@
 - [ ] **B05 参赛候选**。从空目录安装候选包，准备中文快速入门、双端演示入口、三分钟录像和限制说明；逐项实际运行或观看。向负责人交付试用脚本、邀请草稿和候选发布材料，分别记录本地完成与实际公开状态。
   - 进展（2026-12-04）：本地材料完成，任务保持未勾选，等待负责人录制并观看三分钟录像、决定是否公开发布。
     - 候选包：`bash tools/make_candidate.sh` 生成 `dist/moonbit-crdt-0.1.0-candidate.tar.gz` + `.sha256`（git-ignore）；`bash tools/candidate_install_smoke.sh` 在空目录解压并校验，独立消费者输出 `todo\tA@1\tCandidate v2\ttrial`、`snapshots equal: true`，包内 `moon run cmd/trace` 输出预期字段。最近一次运行（2026-12-04，含 C02/D01/同步故障注入/压力测试修正/P1 原型材料）归档 SHA-256 `ec041798…`（重新打包会变，以 `.sha256` 为准）。
-    - 文档：`docs/QUICKSTART.md`（中文快速入门，含空目录接入、浏览器、轨迹）、`docs/CANDIDATE.md`（本地 vs 公开状态、安装、双端入口、限制、自检清单）、`docs/DEMO_SCRIPT.md`（三分钟分镜与旁白）、`docs/TRIAL.md`（试用步骤、反馈问题、邀请草稿）。
+    - 文档：`docs/QUICKSTART.md`（中文快速入门，含空目录接入、浏览器、轨迹）、`docs/CANDIDATE.md`（本地 vs 公开状态、安装、双端入口、限制、自检清单）、`docs/DEMO_SCRIPT.md`（三分钟分镜与旁白）、`docs/TRIAL.md`（试用步骤、常见卡点、反馈问题、邀请草稿）。
     - 本地已运行：61/61 测试、一致性门禁与自测、200 例轨迹差分 0 不一致、`consumer_smoke.sh`、`candidate_install_smoke.sh`、`moon run cmd/sync`、浏览器 B01–B04 烟测（C02/D01 后重跑通过，输出 `[ok] web smoke` / `[ok] transport smoke` / `[ok] trace smoke`）。另在 `/tmp/ci-sim` 干净副本（去掉 `.git`/`_build`/`dist`）按 CI 步骤全流程重跑通过：check、61/61、门禁自测、同步故障注入 2/2、指纹自测 36 files、bench 4/4、1200 例差分 0 不一致、轨迹样例+30 例种子差分、覆盖率全分支、原语故障注入 2/2、`cmd/main`/`cmd/board`、独立消费者。
     - 未发生（依赖负责人/账户）：registry 发布、赛事提交、三分钟录像的实际录制与观看、外部邀请。`docs/CANDIDATE.md` §1 已逐项记录。
   - 完成条件：负责人录屏并按 `DEMO_SCRIPT.md` 检查表观看；确认公开发布/赛事提交状态；将结果回填 `CANDIDATE.md`。
