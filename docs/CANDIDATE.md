@@ -72,4 +72,4 @@ bash tools/candidate_install_smoke.sh
 NODE_PATH=<playwright-core> node tools/web_smoke.cjs http://localhost:8765 "<chrome>"
 ```
 
-最近实测：60/60 测试；200 例轨迹差分 0 不一致；候选包安装烟测通过；浏览器烟测输出 `[ok] web smoke`、`[ok] transport smoke`、`[ok] trace smoke`；C02 增量同步单卡回复 338 B/应用 66 µs（`docs/BASELINE.md`）；D01 本地升级矩阵通过（`docs/UPGRADE.md`）。录屏与外部试用尚未发生，不能记作已完成。
+最近实测：61/61 测试；200 例轨迹差分 0 不一致；候选包安装烟测通过；浏览器烟测输出 `[ok] web smoke`、`[ok] transport smoke`、`[ok] trace smoke`；C02 增量同步单卡回复 338 B/应用 66 µs（`docs/BASELINE.md`）；D01 本地升级矩阵通过（`docs/UPGRADE.md`）。录屏与外部试用尚未发生，不能记作已完成。

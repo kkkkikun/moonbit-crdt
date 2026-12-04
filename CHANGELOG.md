@@ -70,6 +70,10 @@ of the update record.
   choices (P1 threshold, P2 browser sync, P3 history compaction, P4 downstream
   interface) for the planner. C04 stays open until C03 and the planner's
   decision.
+- Sync stress: `sync_stress_test.mbt` runs a fixed-seed (20261204) three-replica
+  simulation with random offline edits, restarts and duplicate/out-of-order
+  replies. It tracks the LWW winner for every title/column independently and
+  asserts every deleted card stays invisible and all three snapshots converge.
 
 ### Still open in B
 

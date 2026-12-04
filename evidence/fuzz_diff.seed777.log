@@ -1,8 +1,8 @@
 # seed=777 cases=1000 max_ops=12
-# code fingerprint: 27acf0579cd94e34f3f105fc6dfc90b16ade1a758d17ff4022475c46565ba877
+# code fingerprint: e54fc23b8fc70d7df0c8b847be4a6ff5d569b8c0190e8eebded242a90c8f0928
 # families: gcounter,pncounter,orset,lww  (cases is per family)
 $ python3 tools/fuzz_diff.py --cases 1000 --seed 777 --max-ops 12 --moon-cmd "moon run cmd/replay --"
-# code fingerprint: 27acf0579cd94e34f3f105fc6dfc90b16ade1a758d17ff4022475c46565ba877
+# code fingerprint: e54fc23b8fc70d7df0c8b847be4a6ff5d569b8c0190e8eebded242a90c8f0928
 [ok] gcounter: 1000 cases — MoonBit and the reference agree
 [ok] pncounter: 1000 cases — MoonBit and the reference agree
 [ok] orset: 1000 cases — MoonBit and the reference agree
