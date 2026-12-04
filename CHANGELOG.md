@@ -23,13 +23,21 @@ of the update record.
   produce distinct operation times (`web-a@1`/`@2`/`@3`); a simulated abort
   (`?failtx=1`) shows "not saved" and leaves the store unchanged; an offline
   force-close/reopen keeps all four cards and the writer id.
+- B03: `web/host.js` adds a minimal transport over `BroadcastChannel`
+  (`?sync=1`) that exchanges only the exchangeable full snapshot and merges
+  with the core `Session::receive_snapshot`; the "transport online" switch
+  drops messages and reconnecting/restarting rebroadcasts the full state.
+  Headless Chrome: disconnected edits stayed local (`node-a@3`/`node-b@3`),
+  a restart reconverged to four cards, a second disconnect/reconnect reached
+  six cards, and duplicate sync plus a late two-card snapshot left both sides
+  identical (`node-a@1/@3/@4`, `node-b@2/@3/@4`).
 - `tools/build_web.sh`, `tools/web_smoke.cjs`; measured with headless Chrome on
   2026-12-04.
 
 ### Still open in B
 
-B03 minimal transport adapter, B04 application-level replay, B05 candidate
-materials, B06 external trial (depends on the owner's invitations).
+B04 application-level replay, B05 candidate materials, B06 external trial
+(depends on the owner's invitations).
 
 ## Unreleased — v0.2 offline board engine (2026-12-04)
 

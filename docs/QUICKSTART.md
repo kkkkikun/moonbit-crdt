@@ -122,7 +122,7 @@ todo	C@1	Consumer card v2
 
 注意：`@version` 在 workspace 内被忽略，依赖从本地源码解析；这是 MoonBit 对未发布模块的推荐做法。发布到 registry 后，外部项目可以直接 `moon add kkkkikun/moonbit-crdt`，无需 workspace。
 
-## 3. 浏览器宿主（B01/B02）
+## 3. 浏览器宿主（B01–B03）
 
 ```sh
 bash tools/build_web.sh                 # 编译 cmd/web -> web/app.js
@@ -131,6 +131,15 @@ python3 -m http.server 8765 --directory web
 ```
 
 页面第一次在线加载后会注册 service worker 并缓存页面和 JS。之后在浏览器 DevTools 里切到 Offline 再刷新，页面仍能加载，并且保存的卡片与写入身份不变；再次 Add 会继续使用同一 writer 和递增的操作时间。
+
+两端传输用同一个页面的 `?sync=1` 开启，打开两个隔离配置（不同 writer）：
+
+```text
+http://localhost:8765/?writer=node-a&sync=1
+http://localhost:8765/?writer=node-b&sync=1
+```
+
+页面底部的 `transport online` 开关控制是否收发消息；取消勾选即断线，重新勾选或重启页面会广播当前全量快照。传输只交换同一文档的可交换快照，合并调用核心 `Session::receive_snapshot`，本机 writer/clock 记录不会离开本机。全量快照以 BroadcastChannel 投递，因此两个页面需在同一个浏览器进程内；跨设备传输不在 B03 范围。
 
 自动化验收（本机 Chrome/Edge + `playwright-core`，CI 不带浏览器）：
 
@@ -144,11 +153,14 @@ NODE_PATH=/path/to/node_modules \
 
 ```text
 [ok] web smoke: isolated writers; atomic two-tab times; failed tx rolled back; offline add
+[ok] transport smoke: disconnect / restart / reconnect / duplicate sync / stale re-delivery converged
      ids online : ["web-a@1","web-a@2","web-a@3"]
      ids offline: ["web-a@1","web-a@2","web-a@3","web-a@4"]
 ```
 
 它覆盖 B02 的四条验收：同一配置两个标签页并发写入得到不同操作时间；`?failtx=1` 的事务 abort 显示 `not saved` 且回滚；离线刷新后继续创建卡片；强制关闭标签页再打开仍保有 4 张卡与 `web-a` 身份。
+
+B03 部分：`node-a`/`node-b` 断线期间各加一张卡，彼此不可见；重启 `node-b` 后自动重连并收敛到 4 张；再次断线、各加一张后重连收敛到 6 张；三次重复同步并晚投递一份早期 2 卡旧快照后，两侧视图仍逐行相同：`node-a@1 Card 1`、`node-a@3 Card 3`、`node-a@4 Card 5`、`node-b@2 Card 2`、`node-b@3 Card 3`、`node-b@4 Card 5`。
 
 ## 4. 格式与兼容性
 
@@ -160,5 +172,5 @@ NODE_PATH=/path/to/node_modules \
 
 - 列内顺序按 `(列名, 卡片 ID)` 稳定排序，尚未提供拖拽精确排序。
 - 快照是全量状态，没有增量同步；这是 C 阶段的计划。
-- 浏览器宿主已具备离线缓存和 IndexedDB 原子持久化，但两端还没有传输适配器（B03）。
+- 浏览器宿主具备离线缓存、IndexedDB 原子持久化和同浏览器内的全量快照重连；还没有跨设备传输和增量同步（C 阶段）。
 - 外部接入依赖 workspace 或发布；registry 发布和真人试用尚未发生。

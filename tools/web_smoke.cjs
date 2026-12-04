@@ -29,6 +29,37 @@ function cardIds(view) {
     .map((line) => line.split("\t")[1]);
 }
 
+function cardRows(view) {
+  return view
+    .split("\n")
+    .filter((line) => line.trim() !== "")
+    .map((line) => {
+      const [column, id, title] = line.split("\t");
+      return { column, id, title };
+    });
+}
+
+// Reads the persisted local record and returns the exchangeable snapshot for
+// the page's current writer.  Used to capture a stale state on purpose.
+function snapshotOf(page) {
+  return page.evaluate(() => {
+    const writer = document.querySelector("#writer").textContent;
+    return new Promise((resolve, reject) => {
+      const request = indexedDB.open("moonbit-crdt-web-" + writer);
+      request.onerror = () => reject(request.error);
+      request.onsuccess = () => {
+        const db = request.result;
+        const tx = db.transaction("state", "readonly");
+        const get = tx.objectStore("state").get("record");
+        get.onerror = () => reject(get.error);
+        get.onsuccess = () => {
+          resolve(globalThis.moonSnapshot(get.result || "", writer));
+        };
+      };
+    });
+  });
+}
+
 function waitForCards(page, count) {
   return page.waitForFunction((n) => {
     const text = document.querySelector("#view").textContent;
@@ -136,8 +167,104 @@ function waitForCards(page, count) {
     await pageC.textContent("#writer")
   );
 
+  // B03: two replicas (separate writer databases) exchange full snapshots over
+  // a BroadcastChannel; the switch drops messages and reconnecting resends
+  // the full state.  Duplicate sync messages must be idempotent.
+  const ctxT = await browser.newContext();
+  const ta = await ctxT.newPage();
+  const tb = await ctxT.newPage();
+  watch(ta);
+  watch(tb);
+  await ta.goto(`${base}/?writer=node-a&sync=1`, { waitUntil: "load" });
+  await tb.goto(`${base}/?writer=node-b&sync=1`, { waitUntil: "load" });
+  await ta.waitForFunction(() => document.querySelector("#writer").textContent === "node-a");
+  await tb.waitForFunction(() => document.querySelector("#writer").textContent === "node-b");
+
+  await ta.click("#add");
+  await waitForCards(tb, 1);
+  await tb.click("#add");
+  await waitForCards(ta, 2);
+  await waitForCards(tb, 2);
+  // Keep an early 2-card snapshot to deliver again after convergence.
+  const staleSnapshot = await snapshotOf(ta);
+
+  await tb.uncheck("#online");
+  await tb.waitForFunction(() =>
+    document.querySelector("#transport-status").textContent === "transport offline"
+  );
+  await ta.click("#add"); // node-a@3, not delivered
+  await waitForCards(ta, 3);
+  await tb.click("#add"); // node-b@3, not delivered
+  await waitForCards(tb, 3);
+  const idsA2 = cardIds(await ta.textContent("#view"));
+  const idsB2 = cardIds(await tb.textContent("#view"));
+  assert.deepStrictEqual(idsA2.sort(), ["node-a@1", "node-a@3", "node-b@2"]);
+  assert.deepStrictEqual(idsB2.sort(), ["node-a@1", "node-b@2", "node-b@3"]);
+
+  // Restart B: the persisted state is resent on boot and both sides converge.
+  await tb.reload({ waitUntil: "load" });
+  await tb.waitForFunction(() => document.querySelector("#writer").textContent === "node-b");
+  // B broadcasts its persisted state on boot, A merges and rebroadcasts, so B
+  // may jump straight to the converged 4-card view; do not expect an
+  // intermediate 3-card state.
+  await waitForCards(ta, 4);
+  await waitForCards(tb, 4);
+
+  // Disconnect once more, edit both sides, then reconnect.
+  await ta.uncheck("#online");
+  await ta.click("#add");
+  await waitForCards(ta, 5);
+  await tb.click("#add");
+  await waitForCards(tb, 5);
+  await ta.check("#online");
+  await waitForCards(ta, 6);
+  await waitForCards(tb, 6);
+
+  await ta.click("#sync");
+  await tb.click("#sync");
+  await ta.click("#sync");
+  await new Promise((resolve) => setTimeout(resolve, 500));
+
+  // Out-of-order delivery: re-post the early 2-card snapshot as a third
+  // writer after both sides converged.  A late stale full state must not
+  // remove cards or lose fields.
+  await ta.evaluate((snapshot) => {
+    const channel = new BroadcastChannel("moonbit-crdt-transport-v1");
+    channel.postMessage({ writer: "stale-copy", snapshot });
+  }, staleSnapshot);
+  await new Promise((resolve) => setTimeout(resolve, 500));
+
+  const viewA = await ta.textContent("#view");
+  const viewB = await tb.textContent("#view");
+  const finalA = cardIds(viewA).sort();
+  const finalB = cardIds(viewB).sort();
+  const expected = [
+    "node-a@1",
+    "node-a@3",
+    "node-a@4",
+    "node-b@2",
+    "node-b@3",
+    "node-b@4",
+  ];
+  assert.deepStrictEqual(finalA, expected);
+  assert.deepStrictEqual(finalB, expected);
+  const expectedRows = [
+    { column: "todo", id: "node-a@1", title: "Card 1" },
+    { column: "todo", id: "node-a@3", title: "Card 3" },
+    { column: "todo", id: "node-a@4", title: "Card 5" },
+    { column: "todo", id: "node-b@2", title: "Card 2" },
+    { column: "todo", id: "node-b@3", title: "Card 3" },
+    { column: "todo", id: "node-b@4", title: "Card 5" },
+  ];
+  assert.deepStrictEqual(cardRows(viewA), expectedRows);
+  assert.deepStrictEqual(cardRows(viewB), expectedRows);
+  assert.strictEqual(viewA, viewB, "replicas render the same board");
+
   assert.deepStrictEqual(errors, [], `page errors: ${errors.join(" | ")}`);
   console.log("[ok] web smoke: isolated writers; atomic two-tab times; failed tx rolled back; offline add");
+  console.log(
+    "[ok] transport smoke: disconnect / restart / reconnect / duplicate sync / stale re-delivery converged"
+  );
   console.log(`     ids online : ${JSON.stringify(ids)}`);
   console.log(`     ids offline: ${JSON.stringify(offlineIds)}`);
   await browser.close();

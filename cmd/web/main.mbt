@@ -68,6 +68,18 @@ extern "js" fn register_render(f : (String, String, Bool) -> Unit) -> Unit =
   #| function(f) { globalThis.moonRender = f; }
 
 ///|
+extern "js" fn register_writer(f : (String, String) -> String) -> Unit =
+  #| function(f) { globalThis.moonWriter = f; }
+
+///|
+extern "js" fn register_snapshot(f : (String, String) -> String) -> Unit =
+  #| function(f) { globalThis.moonSnapshot = f; }
+
+///|
+extern "js" fn register_merge(f : (String, String, String) -> String) -> Unit =
+  #| function(f) { globalThis.moonMerge = f; }
+
+///|
 fn choose_writer() -> String {
   let injected = query_param("writer")
   if injected != "" {
@@ -150,11 +162,37 @@ fn render_record(record : String, fallback_writer : String, saved : Bool) -> Uni
 }
 
 ///|
+fn writer_of(record : String, fallback_writer : String) -> String {
+  session_from(record, fallback_writer).writer()
+}
+
+///|
+fn snapshot_of(record : String, fallback_writer : String) -> String {
+  session_from(record, fallback_writer).export_snapshot()
+}
+
+///|
+fn merge_records(record : String, fallback_writer : String, remote : String) -> String {
+  let session = session_from(record, fallback_writer)
+  let _ = session.receive_snapshot(remote)
+  session.save_local()
+}
+
+///|
 fn main {
   register_mutate(fn(record : String, fallback_writer : String, op : Int) -> String {
     mutate(record, fallback_writer, op)
   })
   register_render(fn(record : String, fallback_writer : String, saved : Bool) -> Unit {
     render_record(record, fallback_writer, saved)
+  })
+  register_writer(fn(record : String, fallback_writer : String) -> String {
+    writer_of(record, fallback_writer)
+  })
+  register_snapshot(fn(record : String, fallback_writer : String) -> String {
+    snapshot_of(record, fallback_writer)
+  })
+  register_merge(fn(record : String, fallback_writer : String, remote : String) -> String {
+    merge_records(record, fallback_writer, remote)
   })
 }
