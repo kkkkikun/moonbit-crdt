@@ -88,6 +88,14 @@ jobs:
         run: |
           python3 tools/consistency_selftest.py
 
+      # C02: the sync tests themselves must be able to fail.  Two real defects
+      # (a dropped delete tombstone and a missing history-gap fallback) are
+      # applied to a scratch copy, and `moon test` must name the covering test.
+      - name: Sync fault injection (the sync tests must catch known defects)
+        run: |
+          export PATH="$HOME/.moon/bin:$PATH"
+          python3 tools/sync_fault_injection.py
+
       - name: Code fingerprint selftest
         run: |
           python3 tools/provenance.py --selftest

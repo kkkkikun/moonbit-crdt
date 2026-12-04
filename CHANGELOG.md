@@ -74,6 +74,11 @@ of the update record.
   simulation with random offline edits, restarts and duplicate/out-of-order
   replies. It tracks the LWW winner for every title/column independently and
   asserts every deleted card stays invisible and all three snapshots converge.
+- Sync fault injection: `tools/sync_fault_injection.py` copies the tree, removes
+  the delete tombstone from `delete_card` in one mutant and the history-gap
+  fallback in another, runs `moon test`, and requires each covering test to go
+  red by name. Measured: baseline 61/61, verdict `2/2 sync faults detected`.
+  Wired into CI after the consistency-gate self-test.
 
 ### Still open in B
 
