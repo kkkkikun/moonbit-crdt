@@ -1,0 +1,138 @@
+// Upgrade / long-offline matrix (D01, local part).
+//
+// These tests pin the two v1 artifacts a released engine could have produced:
+// an exchangeable snapshot and a local recovery record (`samples/`).  A new
+// engine must read both, keep editing without reusing an operation time, catch
+// up after a restart, and survive a dropped history.  The rows that need a
+// *real* published release stay open until B05 ships; see docs/UPGRADE.md.
+
+const LEGACY_SNAPSHOT : String = "moonbit-crdt-board-snapshot\nversion 1\ndoc board-legacy\nclock 2\ncard L@1\ntitle 1 0 L Legacy\ncolumn 1 0 L todo\ntaglive old L#0\ntagcount L 1\nend\n"
+
+const LEGACY_LOCAL : String = "moonbit-crdt-board-local\nversion 1\nwriter L\nclock 2\nsnapshot\n" + LEGACY_SNAPSHOT
+
+///|
+fn upgrade_title(s : @moonbit-crdt.Session, id : String) -> String {
+  match s.view().find(id) {
+    Some(card) => card.title()
+    None => "<missing>"
+  }
+}
+
+///|
+test "D01: a v1 legacy snapshot is read by a new writer and survives a restart" {
+  let board = match @moonbit-crdt.decode_snapshot(LEGACY_SNAPSHOT).board() {
+    Some(b) => b
+    None => panic()
+  }
+  assert_eq(board.view().render(), "todo\tL@1\tLegacy\told")
+  let fresh = @moonbit-crdt.Session::start(
+    board,
+    @moonbit-crdt.ReplicaIdentity::new("N", 0L),
+  )
+  let new_id = fresh.create_card("New", "todo")
+  assert_eq(new_id, "N@3")
+  assert_eq(upgrade_title(fresh, "L@1"), "Legacy")
+  assert_eq(fresh.view().length(), 2)
+  // Re-reading the legacy snapshot must not change either card.
+  assert_true(fresh.receive_snapshot(LEGACY_SNAPSHOT).is_ok())
+  assert_eq(fresh.view().length(), 2)
+  let record = match @moonbit-crdt.decode_local(fresh.save_local()).record() {
+    Some(r) => r
+    None => panic()
+  }
+  let resumed = @moonbit-crdt.Session::restore(record)
+  assert_eq(resumed.writer(), "N")
+  assert_eq(resumed.clock(), 3L)
+  let later = resumed.create_card("Later", "doing")
+  assert_eq(later, "N@4")
+  assert_eq(upgrade_title(resumed, new_id), "New")
+  assert_eq(upgrade_title(resumed, "L@1"), "Legacy")
+  // A snapshot re-read by the same v1 codec is byte-stable.
+  let encoded = resumed.export_snapshot()
+  let again = match @moonbit-crdt.decode_snapshot(encoded).board() {
+    Some(b) => b
+    None => panic()
+  }
+  assert_eq(again.encode_snapshot(), encoded)
+}
+
+///|
+test "D01: an old local record resumes its clock and catches up offline" {
+  let record = match @moonbit-crdt.decode_local(LEGACY_LOCAL).record() {
+    Some(r) => r
+    None => panic()
+  }
+  let resumed = @moonbit-crdt.Session::restore(record)
+  assert_eq(resumed.writer(), "L")
+  assert_eq(resumed.clock(), 2L)
+  let peer = @moonbit-crdt.Session::start(
+    @moonbit-crdt.Board::new("board-legacy"),
+    @moonbit-crdt.ReplicaIdentity::new("P", 0L),
+  )
+  assert_true(peer.receive_snapshot(LEGACY_SNAPSHOT).is_ok())
+  assert_eq(peer.clock(), 2L)
+  assert_true(resumed.rename_card("L@1", "Legacy v2"))
+  let peer_card = peer.create_card("Peer card", "doing")
+  assert_eq(peer_card, "P@3")
+  assert_true(@moonbit-crdt.sync_pair(resumed, peer))
+  assert_eq(upgrade_title(resumed, "L@1"), "Legacy v2")
+  assert_eq(upgrade_title(peer, "L@1"), "Legacy v2")
+  assert_eq(upgrade_title(resumed, peer_card), "Peer card")
+  assert_eq(upgrade_title(peer, peer_card), "Peer card")
+  assert_eq(resumed.export_snapshot(), peer.export_snapshot())
+  // Restarting again continues after the highest observed write time.
+  let record2 = match @moonbit-crdt.decode_local(resumed.save_local()).record() {
+    Some(r) => r
+    None => panic()
+  }
+  let again = @moonbit-crdt.Session::restore(record2)
+  assert_eq(again.clock(), 3L)
+  assert_eq(again.create_card("Again", "todo"), "L@4")
+  assert_eq(upgrade_title(again, "L@1"), "Legacy v2")
+}
+
+///|
+test "D01: a long history that is dropped falls back and then resumes incrementally" {
+  let a = @moonbit-crdt.Session::start(
+    @moonbit-crdt.Board::new("board-growth"),
+    @moonbit-crdt.ReplicaIdentity::new("A", 0L),
+  )
+  let b = @moonbit-crdt.Session::start(
+    @moonbit-crdt.Board::new("board-growth"),
+    @moonbit-crdt.ReplicaIdentity::new("B", 0L),
+  )
+  let id = a.create_card("Card", "todo")
+  assert_true(@moonbit-crdt.sync_pair(a, b))
+  assert_eq(b.synced_through("A"), 1L)
+  let mut k = 0
+  while k < 300 {
+    assert_true(a.rename_card(id, "v\{k}"))
+    k = k + 1
+  }
+  let first = a.answer_sync(b.sync_request())
+  assert_true(first.contains("fallback 0"))
+  assert_true(b.apply_sync_reply(first).is_ok())
+  assert_eq(upgrade_title(b, id), "v299")
+  assert_eq(b.synced_through("A"), 301L)
+  k = 0
+  while k < 200 {
+    assert_true(a.rename_card(id, "w\{k}"))
+    k = k + 1
+  }
+  // The peer is 200 changes behind and the retained log is discarded.
+  a.forget_history()
+  assert_eq(a.history_length(), 0)
+  let second = a.answer_sync(b.sync_request())
+  assert_true(second.contains("fallback 1"))
+  assert_true(b.apply_sync_reply(second).is_ok())
+  assert_eq(upgrade_title(b, id), "w199")
+  assert_eq(a.export_snapshot(), b.export_snapshot())
+  assert_eq(b.synced_through("A"), a.clock())
+  // The next change is contiguous with the fallback watermark.
+  assert_true(a.rename_card(id, "after growth"))
+  let third = a.answer_sync(b.sync_request())
+  assert_true(third.contains("fallback 0"))
+  assert_true(b.apply_sync_reply(third).is_ok())
+  assert_eq(upgrade_title(b, id), "after growth")
+  assert_eq(a.export_snapshot(), b.export_snapshot())
+}

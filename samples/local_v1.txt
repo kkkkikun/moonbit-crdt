@@ -1,0 +1,15 @@
+moonbit-crdt-board-local
+version 1
+writer L
+clock 2
+snapshot
+moonbit-crdt-board-snapshot
+version 1
+doc board-legacy
+clock 2
+card L@1
+title 1 0 L Legacy
+column 1 0 L todo
+taglive old L#0
+tagcount L 1
+end

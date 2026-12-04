@@ -12,7 +12,7 @@ moon run cmd/main    # 四个原语
 moon run cmd/board   # 离线看板：编辑 -> 保存 -> 重启 -> 交换 -> 再编辑
 ```
 
-`moon test` 应输出 `Total tests: 57, passed: 57, failed: 0.`。四个验收故事对应以下测试，测试名可以在 `board_test.mbt` 中直接搜索：
+`moon test` 应输出 `Total tests: 60, passed: 60, failed: 0.`。四个验收故事对应以下测试，测试名可以在 `board_test.mbt` 中直接搜索：
 
 | 故事 | 测试名 | 要看到的具体数据 |
 |---|---|---|
@@ -195,7 +195,7 @@ python3 tools/trace_diff.py --cases 200 --seed 20261124 \
 
 ## 5. 格式与兼容性
 
-- 可交换快照和本机恢复记录都是 v1，样例在 `samples/snapshot_v1.txt`。`board_test.mbt` 同时验证“样例能解码”和“编码器逐字节复现样例”。
+- 可交换快照和本机恢复记录都是 v1，样例在 `samples/snapshot_v1.txt`；旧版本地记录样例在 `samples/local_v1.txt`，升级与长离线矩阵见 [UPGRADE.md](UPGRADE.md)。`board_test.mbt` 同时验证“样例能解码”和“编码器逐字节复现样例”。
 - 本机恢复记录包含 writer 身份和时钟，**不要**把它复制到新设备当作共享快照；新设备应导入可交换快照并用自己的 `ReplicaIdentity`。
 - 未知版本、截断输入和错误文档都会返回错误，且不会修改本地文档（见 `A05: unknown version, truncation and wrong document are errors`）。
 

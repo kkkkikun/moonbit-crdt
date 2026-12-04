@@ -56,6 +56,12 @@ of the update record.
   / 42,833 µs); for 1,000 scattered offline edits per replica the coalesced
   exchange is 145,164 B / 321 ms, larger than two full snapshots — the
   documented boundary is in `docs/BASELINE.md`.
+- D01 (local matrix): `samples/local_v1.txt` is a fixed v1 recovery record;
+  `upgrade_test.mbt` reads it and `samples/snapshot_v1.txt` with a new engine,
+  resumes the clock (`N@3`/`N@4`, `L@4`), catches up across a restart via
+  incremental sync, and drops a 500-change history to exercise the full
+  snapshot fallback (`fallback 1` → `fallback 0`). Matrix and the pending
+  real-release rows are in `docs/UPGRADE.md`.
 
 ### Still open in B
 
