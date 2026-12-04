@@ -58,6 +58,8 @@ GLOBS = (
     "cmd/main/main.mbt",
     "cmd/replay/moon.pkg",
     "cmd/replay/*.mbt",
+    "cmd/trace/moon.pkg",
+    "cmd/trace/*.mbt",
     "tools/*.py",
     # The script that *writes* the evidence must be inside the fingerprint too:
     # if it changes, the logs it produces are not the same logs.

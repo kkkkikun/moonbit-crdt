@@ -167,6 +167,26 @@
     document.getElementById("rename").addEventListener("click", function () { mutate(1); });
     document.getElementById("move").addEventListener("click", function () { mutate(2); });
 
+    const download = document.getElementById("download-trace");
+    if (download) {
+      download.addEventListener("click", function () {
+        // The downloaded text is the application trace; the preview is the
+        // same trace replayed by the MoonBit engine, so the browser shows the
+        // expected fields the CLI and reference model must reproduce.
+        const trace = globalThis.moonTrace();
+        const preview = document.getElementById("trace-preview");
+        if (preview) preview.textContent = globalThis.moonTraceReplay();
+        const blob = new Blob([trace], { type: "text/plain;charset=utf-8" });
+        const url = URL.createObjectURL(blob);
+        const link = document.createElement("a");
+        link.href = url;
+        link.download = "moonboard-trace.txt";
+        link.click();
+        setTimeout(function () { URL.revokeObjectURL(url); }, 1000);
+        status("trace downloaded (" + blob.size + " bytes)");
+      });
+    }
+
     if (syncEnabled) {
       const transportLine = document.getElementById("transport-line");
       if (transportLine) transportLine.hidden = false;

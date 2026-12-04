@@ -31,13 +31,21 @@ of the update record.
   a restart reconverged to four cards, a second disconnect/reconnect reached
   six cards, and duplicate sync plus a late two-card snapshot left both sides
   identical (`node-a@1/@3/@4`, `node-b@2/@3/@4`).
+- B04: `board-trace-v1` (in `trace.mbt`) records operations and snapshot
+  deliveries; the browser downloads the demo trace and shows the MoonBit
+  replay view, `cmd/trace` replays the same text through the public `Session`
+  API (the `cmd/replay` grammar is untouched), and `tools/reference_board.py`
+  replays it independently. `tools/trace_diff.py` runs a fixed-seed
+  differential (200 generated traces: 0 mismatches) and prints the seed plus a
+  minimal rerun case on failure. Headless Chrome: downloaded trace ==
+  `samples/trace_v1.txt`, and browser preview == CLI == Python.
 - `tools/build_web.sh`, `tools/web_smoke.cjs`; measured with headless Chrome on
   2026-12-04.
 
 ### Still open in B
 
-B04 application-level replay, B05 candidate materials, B06 external trial
-(depends on the owner's invitations).
+B05 candidate materials, B06 external trial (depends on the owner's
+invitations).
 
 ## Unreleased — v0.2 offline board engine (2026-12-04)
 

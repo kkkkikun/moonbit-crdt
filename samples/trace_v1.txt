@@ -1,0 +1,21 @@
+moonboard-trace-v1
+doc	web-board
+start	node-a	0
+start	node-b	0
+create	node-a	Card 1	todo
+tag	node-a	node-a@1	urgent
+deliver	node-b	node-a
+create	node-b	Card 2	todo
+rename	node-a	node-a@1	Card 1 edited
+deliver	node-b	node-a
+rename	node-b	node-a@1	Card 1 from-b
+deliver	node-a	node-b
+create	node-a	Card 3	todo
+create	node-b	Card 3	todo
+restart	node-b
+deliver	node-b	node-a
+deliver	node-a	node-b
+move	node-a	node-a@1	doing
+deliver	node-b	node-a
+delete	node-b	node-b@3
+deliver	node-a	node-b

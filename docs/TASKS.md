@@ -31,7 +31,8 @@
   - 验收：`web/host.js` 在同一个 IndexedDB `readwrite` 事务内完成“读记录 → MoonBit 变更 → 写回”，`tx.oncomplete` 之后才显示 `saved locally`。`tools/web_smoke.cjs` 实测：同一配置两个标签页并发 Add，重载后得到 `web-a@1`、`web-a@2`、`web-a@3` 三个不同操作时间；`?failtx=1` 模拟事务 abort，状态显示 `not saved`，重载后视图仍为空（回滚成立）；离线状态下关闭标签页再重开，4 张卡与 `web-a` 身份保持不变，继续 Add 得到 `web-a@4`。
 - [x] **B03 重连**。最小传输适配器只交换同一文档的全量状态，复用核心合并。验收：两端断线编辑，一端重启，两端重连；模拟重复、乱序和再次断线，检查最终具体字段。
   - 验收（2026-12-04，Windows Chrome headless + WSL 静态服务）：`cmd/web` 注册 `moonWriter` / `moonSnapshot` / `moonMerge`，分别调用核心 `Session` 的 `writer`、`export_snapshot`、`receive_snapshot` + `save_local`；`web/host.js` 通过 BroadcastChannel 只投递全量快照，合并走同一个 IndexedDB `readwrite` 事务，记录未变化时不回播以避免消息环。`tools/web_smoke.cjs` 实测：`node-a`/`node-b` 两副本先经全量快照同步到 `node-a@1`、`node-b@2`；断开 B 后双方各加一卡得到 `node-a@3`/`node-b@3`（彼此不可见）；重启 B 后自动重连并收敛到 4 卡；再次断开 A、双方各加一卡，重连后收敛到 6 卡；随后连续三次同步（重复投递）再晚投递一份早期 2 卡旧快照，双方仍各自保有完全相同视图 `todo\t…` 6 行，具体字段为 `node-a@1 Card 1`、`node-a@3 Card 3`、`node-a@4 Card 5`、`node-b@2 Card 2`、`node-b@3 Card 3`、`node-b@4 Card 5`，且 `viewA === viewB`。命令：`bash tools/build_web.sh`；`python3 -m http.server 8765 --directory web`；`NODE_PATH=<playwright-core-node_modules> node tools/web_smoke.cjs http://localhost:8765 "<chrome.exe>"`，输出 `[ok] web smoke …` 与 `[ok] transport smoke: disconnect / restart / reconnect / duplicate sync / stale re-delivery converged`。
-- [ ] **B04 应用级重放**。从演示下载操作与投递轨迹，用命令行重放；扩展 Python 参考模型进行固定种子差分。验收：浏览器、命令行、参考模型对同一轨迹给出预期视图，失败时输出种子和可重跑的小案例。
+- [x] **B04 应用级重放**。从演示下载操作与投递轨迹，用命令行重放；扩展 Python 参考模型进行固定种子差分。验收：浏览器、命令行、参考模型对同一轨迹给出预期视图，失败时输出种子和可重跑的小案例。
+  - 验收（2026-12-04）：`trace.mbt` 定义 `moonboard-trace-v1`（`start/create/rename/move/tag/untag/delete/deliver/restart`，制表符分隔）并由 `replay_trace` 驱动公共 `Session` API；固定样例在 `samples/trace_v1.txt`，`cmd/trace` 用 `moon run cmd/trace` 重放且不改变 `cmd/replay` 原协议。浏览器新增 `Download operations & delivery trace`：下载文本等于固定样例，页面同时显示 MoonBit 重放出的预期视图。`tools/reference_board.py` 独立实现同一格式（复用参考 ORSet/LWW 原语），`tools/trace_diff.py` 以固定种子生成多副本轨迹并逐例比较，失败时打印 `seed`、最小轨迹、`rerun` 与 `--trace` 重跑命令（用 `bash /tmp/fake_moon.sh` 的故障注入实测输出 `seed=777`、最小轨迹 `moonboard-trace-v1\ndoc\tgen\nstart\tnode-10\t1\nstart\tB\t2`）。实测：`python3 tools/trace_diff.py --cases 200 --seed 20261124 --moon-cmd "moon run cmd/trace --"` → `MoonBit and the Python reference agree`（200 例，约 10 s）；Playwright 中下载的轨迹与 `samples/trace_v1.txt` 一致，浏览器预期视图、CLI 输出、Python 输出逐字节相同，输出 `[ok] trace smoke: browser download, CLI and Python reference agree`。差分首次运行即抓到一个参考模型缺陷：多副本合并后共享 `Card` 对象并原地改字段，导致投递串改双方状态；改为不可变替换后一致。新增 3 个 B04 测试（共 52，28 unit + 10 property + 14 regression）。
 - [ ] **B05 参赛候选**。从空目录安装候选包，准备中文快速入门、双端演示入口、三分钟录像和限制说明；逐项实际运行或观看。向负责人交付试用脚本、邀请草稿和候选发布材料，分别记录本地完成与实际公开状态。
 - [ ] **B06 外部试用**（依赖 B05，和 C01 可并行）。负责人邀请两位开发者，目标一位独立跑通；实施者根据真实反馈修复首个接入障碍，复测并记录耗时。等待反馈期间推进 C01。
 
@@ -65,7 +66,7 @@ python3 tools/fuzz_diff.py --cases 300 --seed 20261124 --max-ops 12 --moon-cmd "
 
 ## 接续记录
 
-- 当前：A 组（v0.2）与 B01–B03 已完成，B04 待开始。
-- 最近验收：B03 重连——BroadcastChannel 只交换同文档全量快照并复用核心合并；断线期间双方编辑互不可见，B 重启自动重连收敛；再次断线重连、三次重复同步、晚到旧快照后，两侧视图仍完全一致并保留 6 张卡的具体列/ID/标题。详见 B03 条目。
-- 下一步：B04 应用级重放——从演示下载操作与投递轨迹，用命令行重放；扩展 Python 参考模型做固定种子差分；浏览器、CLI、参考模型对同一轨迹给出预期视图，失败时输出种子和最小重跑案例。
+- 当前：A 组（v0.2）与 B01–B04 已完成，B05 待开始。
+- 最近验收：B04 应用级重放——浏览器下载的操作/投递轨迹与固定样例一致；同一轨迹在浏览器预期视图、`cmd/trace` 与 Python 参考模型三方逐字节相同；200 例固定种子差分 0 不一致；故障注入能输出种子与最小重跑案例。详见 B04 条目。
+- 下一步：B05 参赛候选——从空目录安装候选包，准备中文快速入门、双端演示入口、三分钟录像与限制说明；向负责人交付试用脚本、邀请草稿和候选发布材料，分别记录本地完成与公开状态。B05/B06 的邀请与公开发布依赖负责人，等待期间推进 C01 的负载构造。
 - 外部依赖：B05/B06 需要负责人邀请外部试用者；registry 发布需要账户与网络。浏览器测试使用本机 Chrome（headless）与 WSL 静态服务，已实测。

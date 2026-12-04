@@ -37,7 +37,7 @@ mkdir -p "$OUT"
 FP="$(python3 tools/provenance.py --quiet)"
 
 # 期望测试数：**唯一真源**在 tools/check_consistency.py 里（README §4.1 声明
-# 16 unit + 10 property + 11 regression = 37）。本脚本与 CI 都调用那一个入口，
+# 28 unit + 10 property + 14 regression = 52）。本脚本与 CI 都调用那一个入口，
 # 所以两边不可能各说各话；README 里的数也会被同一个入口交叉核对。
 #
 # 关于 `moon test` 的退出码 —— 这是**实测事实**，不是推测（MoonBit 0.1.20261119）：

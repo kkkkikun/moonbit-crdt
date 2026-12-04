@@ -3,7 +3,7 @@
 // The page and the compiled MoonBit bundle are cached at install time; a
 // navigation that fails (offline) falls back to the cached index.  Bump the
 // cache name whenever the build output changes.
-const CACHE = "moonbit-crdt-web-v3";
+const CACHE = "moonbit-crdt-web-v4";
 const ASSETS = ["./", "./index.html", "./app.js", "./host.js"];
 
 self.addEventListener("install", function (event) {

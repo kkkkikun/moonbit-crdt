@@ -106,6 +106,18 @@ jobs:
           python3 tools/fuzz_diff.py --cases 300 --seed 20261124 --max-ops 12 \
             --moon-cmd "moon run cmd/replay --"
 
+      # The application trace downloaded by the browser demo must replay to
+      # the same view through the CLI and the independent board model.  The
+      # generator uses a fixed seed and shrinks a failure to a minimal trace,
+      # printing the seed and a rerun command.
+      - name: Application trace replay (sample + seeded differential)
+        run: |
+          export PATH="$HOME/.moon/bin:$PATH"
+          python3 tools/trace_diff.py --trace samples/trace_v1.txt \
+            --moon-cmd "moon run cmd/trace --"
+          python3 tools/trace_diff.py --cases 30 --seed 20261124 \
+            --moon-cmd "moon run cmd/trace --"
+
       # How much of the interesting behaviour does that harness reach?
       # A run that reports zero node-decided conflicts means the tie-break
       # was *not* tested — the command fails so that cannot pass silently.

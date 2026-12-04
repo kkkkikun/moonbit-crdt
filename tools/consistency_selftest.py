@@ -87,22 +87,22 @@ ROOT = os.path.abspath(os.path.join(HERE, ".."))
 README = os.path.join(ROOT, "README.md")
 
 BREAKDOWN_LINE = ("Concrete semantics of every operation, pinned down one by one — "
-                  "**49 tests in\ntotal** (28 unit, 10 property, 11 regression).")
+                  "**52 tests in\ntotal** (28 unit, 10 property, 14 regression).")
 
-# 诱饵：**合法**的白名单三元组，和 = 49（= 项目声明的测试数）。
+# 诱饵：**合法**的白名单三元组，和 = 52（= 项目声明的测试数）。
 # 它必须合法：诱饵一旦自己就不合法，它报的「分解问题」就与被测判据无关，
 # 自检也就失去了鉴别力（第十二轮 M-2 的原样）。
-DECOY = ("For reference, the harness itself counts 28 unit, 10 property, 11 regression "
+DECOY = ("For reference, the harness itself counts 28 unit, 10 property, 14 regression "
          "fixtures for its own self-checks.\n")
 
 # 第十四轮 m-2 的反例：一句**完全合规**的非白名单分解。
-# 和值 = 37 = 项目声明的测试数，类别名只是把「tests」写成「suites」。
+# 和值 = 52 = 项目声明的测试数，类别名只是把「tests」写成「suites」。
 # 旧判据只看「所在句子有没有声明测试数」，于是把这一句判错（门禁 exit 3）——
 # 那是**误报**，不是缺陷检出。
-COMPLIANT_TRIPLE = ("The 49 tests are organised as 28 unit suites, 10 property suites "
-                    "and 11 regression suites.\n")
+COMPLIANT_TRIPLE = ("The 52 tests are organised as 28 unit suites, 10 property suites "
+                    "and 14 regression suites.\n")
 
-# 第十四轮 m-5 的反例（沿用）：纯散文里的三元组，和值 ≠ 49，且同一句里没有
+# 第十四轮 m-5 的反例（沿用）：纯散文里的三元组，和值 ≠ 52，且同一句里没有
 # 「N tests」—— 它们**不是**分解，不阻断。
 PROSE_TRIPLE = ("We ran 5 benchmarks, 3 suites and 2 oracles during development.\n")
 PROSE_TRIPLE2 = ("The deployment uses 3 shards, 5 replicas and 2 zones.\n")
@@ -125,7 +125,7 @@ PROSE_TEST_BATCH = ("We ran 3 test cases, 2 test suites and 1 test batch "
 # 第十六轮 m-5 的**对照**：不是分解的三元组，但同一句里**在三元组之外**声明了
 # 测试数 ⇒ 那一句自相矛盾 ⇒ 必须报（`declared-sum`）。
 # 这一只保证「误报面收窄」不是把判据整体放松。
-DECLARED_SUM_TRIPLE = ("The suite has 49 tests: 28 benchmarks, 10 suites "
+DECLARED_SUM_TRIPLE = ("The suite has 52 tests: 28 benchmarks, 10 suites "
                         "and 12 oracles.\n")
 
 # 第十六轮 m-6 的反例：**分隔符**决定三元组能不能被看见。
@@ -175,11 +175,11 @@ def cases(text: str):
 
     # --- 合规侧：这些改动**不许**产生任何问题 ---
     add("C0 未改动的 README", text, "none")
-    add("C1 未改动 + 合法诱饵（和 = 49）", text + "\n" + DECOY, "none")
-    # 第十四轮 m-2：合规的非白名单分解（和 = 49，同一句声明了测试数）
-    add("C2 合规的非白名单分解（和 = 49）", text + "\n" + COMPLIANT_TRIPLE, "none")
+    add("C1 未改动 + 合法诱饵（和 = 52）", text + "\n" + DECOY, "none")
+    # 第十四轮 m-2：合规的非白名单分解（和 = 52，同一句声明了测试数）
+    add("C2 合规的非白名单分解（和 = 52）", text + "\n" + COMPLIANT_TRIPLE, "none")
     # 第十四轮 m-5（沿用）：纯散文里的三元组不是分解
-    add("C3 纯散文三元组（和 ≠ 37，同一句未声明测试数）", text + "\n" + PROSE_TRIPLE, "none")
+    add("C3 纯散文三元组（和 ≠ 52，同一句未声明测试数）", text + "\n" + PROSE_TRIPLE, "none")
     add("C4 纯散文三元组（分片/副本/可用区）", text + "\n" + PROSE_TRIPLE2, "none")
 
     # --- 缺陷侧：这些改动**必须**被抓住 ---
@@ -187,7 +187,7 @@ def cases(text: str):
         m = text.replace(
             BREAKDOWN_LINE,
             "Concrete semantics of every operation, pinned down one by one — "
-            "**49 tests in\ntotal** (28 unit" + sep + "10 property" + sep + "12 regression).")
+            "**52 tests in\ntotal** (28 unit" + sep + "10 property" + sep + "12 regression).")
         assert m != text, label + " 变异未生效"
         add(f"M{label} 改句式({label}) + 数字错 + 合法诱饵", m + "\n" + DECOY,
             "at_least_one", RULE_ANCHOR_SUM)
@@ -200,7 +200,7 @@ def cases(text: str):
     m5 = text.replace(
         BREAKDOWN_LINE,
         "Concrete semantics of every operation, pinned down one by one — "
-        "**49 tests in\ntotal** (28 unit, 10 property, 12 regression).")
+        "**52 tests in\ntotal** (28 unit, 10 property, 12 regression).")
     assert m5 != text, "M5 变异未生效"
     add("M5 逗号句式 + 数字错", m5, "at_least_one", RULE_ANCHOR_SUM)
 
@@ -228,7 +228,7 @@ def cases(text: str):
     # 对照组：与 X8 相同的三元组，但**同一句里声明了测试数** ——
     # 旧判据能抓住它（证明 X4/X7/X8 逃逸的唯一变量就是「句子里有没有 N tests」）。
     add("X9 对照组：X8 三元组 + 同一句声明了测试数",
-        text + "\nThe 49 tests were once organised as 28 units, 10 properties "
+        text + "\nThe 52 tests were once organised as 28 units, 10 properties "
                "and 12 regressions.\n",
         "at_least_one", RULE_CATEGORY_SUM)
 
@@ -245,7 +245,7 @@ def cases(text: str):
         ("G5 散文三元组（test cases / test suites / test batch）",
          PROSE_TEST_BATCH),
     ):
-        add(f"{name}（和值 ≠ 49，同一句未声明测试数）", text + "\n" + tail, "none")
+        add(f"{name}（和值 ≠ 52，同一句未声明测试数）", text + "\n" + tail, "none")
 
     # 第十六轮 m-5 的对照：非分解的三元组 + 句子里在三元组之外声明了测试数。
     add("G6 非分解三元组 + 同句在三元组之外声明测试数",

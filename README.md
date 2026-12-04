@@ -64,8 +64,9 @@ export PATH="$HOME/.moon/bin:$PATH"
 # 2. run the demos
 moon run cmd/main
 moon run cmd/board
+moon run cmd/trace
 
-# 3. run the test suite (49 tests: 28 unit + 10 property + 11 regression)
+# 3. run the test suite (52 tests: 28 unit + 10 property + 14 regression)
 moon test
 
 # 4. run the benchmarks
@@ -225,7 +226,7 @@ Total tests: 33, passed: 33, failed: 0.
 ```
 
 (That run predates the three regression tests added by the fourth review —
-**33 was the count at that time**; the current suite has **49**, and the number
+**33 was the count at that time**; the current suite has **52**, and the number
 in `evidence/moon_test.log` is the one that describes the current tree.)
 
 The last two lines matter more than the first one: the coverage report and the
@@ -245,10 +246,11 @@ drift from this document.
 
 ### 4.1 Unit tests — `crdt_test.mbt`
 
-Concrete semantics of every operation, pinned down one by one — **49 tests in
-total** (28 unit, 10 property, 11 regression).  `crdt_test.mbt` covers the four
+Concrete semantics of every operation, pinned down one by one — **52 tests in
+total** (28 unit, 10 property, 14 regression).  `crdt_test.mbt` covers the four
 primitives; `board_test.mbt` covers the v0.2 session, card merge, tags,
-deletion, snapshot v1, restart and clone paths (A02–A06).
+deletion, snapshot v1, restart and clone paths (A02–A06) plus the B04
+application trace replay.
 
 ### 4.2 Property tests — `crdt_test.mbt` (QuickCheck)
 
@@ -362,6 +364,23 @@ Each one is pinned by a test, so it cannot come back silently.
 The classes are deliberately mixed: implementation defects (1, 3, 7, 8),
 specification defects (2, 4) and canonical-format defects (5, 6) — and none of
 them is visible from a single-implementation test suite.
+
+**Application-level trace differential (B04).** The table above compares the
+four primitives on generated operation streams. The board application is
+compared on the artefact the browser demo downloads: a line-oriented
+`moonboard-trace-v1` log of local operations and snapshot deliveries.
+`cmd/trace` replays it through the public `Session` API (the `cmd/replay`
+grammar is untouched), and `tools/reference_board.py` replays it from the
+format contract with the independent board model. `tools/trace_diff.py`
+generates multi-replica traces from a fixed seed, compares byte for byte, and
+shrinks a failure to a minimal trace while printing the seed and rerun command.
+
+Measured on 2026-12-04: 200 generated traces at seed 20261124, zero
+mismatches; the fixed `samples/trace_v1.txt` is byte-identical across the
+browser preview, the CLI and the Python model. The first run found a defect in
+the *reference* board: a merged board shared `Card` objects and a local write
+mutated the peer's state. The reference now replaces cards immutably, matching
+the MoonBit value semantics.
 
 ### 4.4 Fault injection — can the harness actually fail?
 
@@ -582,7 +601,7 @@ The summary line is therefore the only reliable signal, and a suite that
 exactly what this README declares:
 
 ```
-    [assert] moon test: 49 tests, 49 passed, 0 failed (README agrees)
+    [assert] moon test: 52 tests, 52 passed, 0 failed (README agrees)
 ```
 
 It also fails if this README itself mentions a different count, so the document
@@ -592,7 +611,7 @@ different numbers — and the failure mode is a readable diagnostic, not a bare
 non-zero exit:
 
 ```
-error: 'moon test': total=49 passed=48 failed=1
+error: 'moon test': total=52 passed=51 failed=1
        The suite did not pass — see the log for the failing test.
 ```
 
@@ -659,8 +678,8 @@ A triple whose category names are **outside** the whitelist
 sentence it happens to sit in:
 
 * **sum == the declared count → it is a compliant statement, not an error.**
-  "The 49 tests are organised as 28 unit suites, 10 property suites and 11
-  regression suites." adds up to 49, so the gate leaves it alone even though
+  "The 52 tests are organised as 28 unit suites, 10 property suites and 14
+  regression suites." adds up to 52, so the gate leaves it alone even though
   the category names are not on the whitelist;
 * **sum ≠ the declared count → it is a contradicting breakdown, and it is
   reported.** The scope of that rule is stated exactly, because it is bounded:
@@ -738,10 +757,10 @@ application, because a merge happens on every sync.
 
 | Benchmark | Time (mean ± σ) |
 |---|---|
-| `gcounter merge` (1000 entries) | **88.96 µs ± 9.58 µs** |
-| `orset merge` (1000 elements) | **221.19 µs ± 20.70 µs** |
-| `orset add` (1000 sequential adds) | **9.58 ms ± 1.55 ms** |
-| `lwwregister merge` (1000 keys) | **95.50 µs ± 5.14 µs** |
+| `gcounter merge` (1000 entries) | **81.07 µs ± 4.15 µs** |
+| `orset merge` (1000 elements) | **209.66 µs ± 25.83 µs** |
+| `orset add` (1000 sequential adds) | **8.87 ms ± 1.02 ms** |
+| `lwwregister merge` (1000 keys) | **94.06 µs ± 4.27 µs** |
 
 The benchmark names above are the ones `moon bench` prints. "1000 entries" means 1000
 distinct replica keys (one increment each) — a counter with a single key would make the
@@ -755,7 +774,7 @@ verbatim from `evidence/bench.log`; regenerate them with `bash tools/regenerate_
 > fingerprint, so a log can always be traced to the tree that produced it.
 >
 > The load the machine was under during this particular run is recorded in
-> `evidence/environment.txt` as `load-average`; this run was taken at **0.14**
+> `evidence/environment.txt` as `load-average`; this run was taken at **0.66**
 > on a 16-core WSL2 host. Earlier recorded runs on a shared 32-core server at a
 > load average around 120 were roughly twice as slow for the same code, so the
 > absolute numbers are only comparable within one log. **If you re-run
@@ -867,21 +886,26 @@ moonbit-crdt/
 ├── board.mbt                    v0.2 board document, cards, view, full-state merge
 ├── session.mbt                  writer identity, write clock, restart/restore
 ├── snapshot.mbt                 snapshot v1 + local recovery record (encode/decode)
+├── trace.mbt                    board-trace-v1 format + application-level replay
 ├── crdt_test.mbt                unit + property + regression tests
-├── board_test.mbt               board/session/snapshot integration tests (A02–A06)
+├── board_test.mbt               board/session/snapshot/trace integration tests (A02–A06, B04)
 ├── crdt_bench_test.mbt          benchmarks
 ├── cmd/main/                    runnable demonstration of the four primitives
 ├── cmd/board/                   offline-board demo: edit, save, restart, exchange
 ├── cmd/web/                     browser entry (JS backend) for the same Session API
 ├── web/                         static page, IndexedDB host and service worker
 ├── cmd/replay/                  replay engine used by the differential harness
-├── docs/QUICKSTART.md           reproducible v0.2 quick start and consumer check
+├── cmd/trace/                   replays a board-trace-v1 artefact (B04)
+├── docs/QUICKSTART.md           reproducible quick start, browser and trace replay
 ├── samples/snapshot_v1.txt      fixed v1 snapshot sample used by the compatibility test
+├── samples/trace_v1.txt         fixed board-trace-v1 sample downloaded by the demo
 ├── .github/workflows/ci.yml     CI: check / test / bench / differential / coverage / fault injection
 ├── CHANGELOG.md                 the update record: what changed in which version
 ├── tools/
 │   ├── reference_crdt.py        reference implementation (Python)
+│   ├── reference_board.py       independent board replay of a trace (Python)
 │   ├── fuzz_diff.py             differential fuzzing harness with shrinking
+│   ├── trace_diff.py            fixed-seed application-trace differential + shrinking
 │   ├── fault_injection.py       injects known defects, checks the harness fails
 │   ├── coverage_report.py       measures whether the traffic reaches the branches
 │   ├── provenance.py            computes the code fingerprint every log carries

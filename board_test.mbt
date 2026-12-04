@@ -332,3 +332,94 @@ test "A06: two clones write independently and both edits survive a merge" {
   assert_eq(title_of(a, b_card), "B's card")
   assert_eq(a.export_snapshot(), b.export_snapshot())
 }
+
+///|
+test "B04: the sample trace replays to both replicas' final fields" {
+  let expected = @moonbit-crdt.join_with(
+    [
+      "doc\tweb-board",
+      "node\tnode-a\t7",
+      "view\tnode-a",
+      "doing\tnode-a@1\tCard 1 from-b\turgent",
+      "todo\tnode-a@5\tCard 3\t",
+      "todo\tnode-b@5\tCard 3\t",
+      "node\tnode-b\t7",
+      "view\tnode-b",
+      "doing\tnode-a@1\tCard 1 from-b\turgent",
+      "todo\tnode-a@5\tCard 3\t",
+      "todo\tnode-b@5\tCard 3\t",
+    ],
+    "\n",
+  )
+  assert_eq(@moonbit-crdt.replay_trace(@moonbit-crdt.sample_trace()), expected)
+}
+
+///|
+test "B04: a tag removed on one side stays removed after a stale delivery" {
+  let trace = @moonbit-crdt.join_with(
+    [
+      "moonboard-trace-v1",
+      "doc\td",
+      "start\tA\t0",
+      "start\tB\t0",
+      "create\tA\tT1\ttodo",
+      "tag\tA\tA@1\tred",
+      "deliver\tB\tA",
+      "untag\tA\tA@1\tred",
+      "deliver\tA\tB",
+      "deliver\tB\tA",
+    ],
+    "\n",
+  )
+  let expected = @moonbit-crdt.join_with(
+    [
+      "doc\td",
+      "node\tA\t3",
+      "view\tA",
+      "todo\tA@1\tT1\t",
+      "node\tB\t3",
+      "view\tB",
+      "todo\tA@1\tT1\t",
+    ],
+    "\n",
+  )
+  assert_eq(@moonbit-crdt.replay_trace(trace), expected)
+  assert_true(!expected.contains("red"))
+}
+
+///|
+test "B04: malformed traces stop at the offending event" {
+  assert_eq(@moonbit-crdt.replay_trace(""), "error\t0\tbad-header")
+  assert_eq(
+    @moonbit-crdt.replay_trace("moonboard-trace-v1"),
+    "error\t0\tmissing-doc",
+  )
+  assert_eq(
+    @moonbit-crdt.replay_trace("moonboard-trace-v1\ndoc\td\nstart\tA\t0\nstart\tA\t0"),
+    "error\t3\tduplicate-node",
+  )
+  assert_eq(
+    @moonbit-crdt.replay_trace("moonboard-trace-v1\ndoc\td\nstart\tA\tx"),
+    "error\t2\tbad-clock",
+  )
+  assert_eq(
+    @moonbit-crdt.replay_trace("moonboard-trace-v1\ndoc\td\ncreate\tA\tT\ttodo"),
+    "error\t2\tunknown-node",
+  )
+  assert_eq(
+    @moonbit-crdt.replay_trace("moonboard-trace-v1\ndoc\td\nstart\tA\t0\ncreate\tA"),
+    "error\t3\tbad-arity",
+  )
+  assert_eq(
+    @moonbit-crdt.replay_trace("moonboard-trace-v1\ndoc\td\nstart\tA\t0\nfrobnicate\tA"),
+    "error\t3\tunknown-op",
+  )
+  assert_eq(
+    @moonbit-crdt.replay_trace("moonboard-trace-v1\ndoc\td\nstart\tA\t0\nrename\tA\tA@1\tX"),
+    "error\t3\top-rejected",
+  )
+  assert_eq(
+    @moonbit-crdt.replay_trace("moonboard-trace-v1\ndoc\td\nstart\tA\t0\ndeliver\tA\tB"),
+    "error\t3\tunknown-node",
+  )
+}

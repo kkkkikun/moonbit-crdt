@@ -17,6 +17,17 @@
 
 const { chromium } = require("playwright-core");
 const assert = require("assert");
+const fs = require("fs");
+const path = require("path");
+const { spawnSync } = require("child_process");
+
+function toWslPath(file) {
+  const match = /^([A-Za-z]):[\\/](.*)$/.exec(file);
+  if (match) {
+    return "/mnt/" + match[1].toLowerCase() + "/" + match[2].replace(/\\/g, "/");
+  }
+  return file.replace(/\\/g, "/");
+}
 
 const base = process.argv[2] || "http://localhost:8765";
 const executablePath =
@@ -170,7 +181,7 @@ function waitForCards(page, count) {
   // B03: two replicas (separate writer databases) exchange full snapshots over
   // a BroadcastChannel; the switch drops messages and reconnecting resends
   // the full state.  Duplicate sync messages must be idempotent.
-  const ctxT = await browser.newContext();
+  const ctxT = await browser.newContext({ acceptDownloads: true });
   const ta = await ctxT.newPage();
   const tb = await ctxT.newPage();
   watch(ta);
@@ -260,11 +271,41 @@ function waitForCards(page, count) {
   assert.deepStrictEqual(cardRows(viewB), expectedRows);
   assert.strictEqual(viewA, viewB, "replicas render the same board");
 
+  // B04: download the application trace from the demo and replay the same
+  // artefact through the MoonBit CLI and the independent Python model.
+  const [download] = await Promise.all([
+    ta.waitForEvent("download"),
+    ta.click("#download-trace"),
+  ]);
+  const downloaded = await download.path();
+  const preview = (await ta.textContent("#trace-preview")).trim();
+  const traceText = fs.readFileSync(downloaded, "utf8");
+  const samplePath = path.join(__dirname, "..", "samples", "trace_v1.txt");
+  assert.strictEqual(traceText.trimEnd(),
+    fs.readFileSync(samplePath, "utf8").trimEnd(),
+    "downloaded trace must equal the fixed sample");
+  assert.ok(
+    preview.includes("doing\tnode-a@1\tCard 1 from-b\turgent"),
+    "browser preview must show the expected concrete field"
+  );
+
+  const check = spawnSync(
+    "wsl.exe",
+    ["-d", "Ubuntu-22.04", "--", "bash", "/tmp/b04_browser_check.sh",
+      toWslPath(downloaded)],
+    { encoding: "utf8", timeout: 120000 }
+  );
+  assert.strictEqual(check.status, 0, check.stderr || check.stdout);
+  assert.strictEqual(check.stdout.trim(), preview,
+    "browser preview, CLI replay and Python reference must agree");
+  await download.delete();
+
   assert.deepStrictEqual(errors, [], `page errors: ${errors.join(" | ")}`);
   console.log("[ok] web smoke: isolated writers; atomic two-tab times; failed tx rolled back; offline add");
   console.log(
     "[ok] transport smoke: disconnect / restart / reconnect / duplicate sync / stale re-delivery converged"
   );
+  console.log("[ok] trace smoke: browser download, CLI and Python reference agree");
   console.log(`     ids online : ${JSON.stringify(ids)}`);
   console.log(`     ids offline: ${JSON.stringify(offlineIds)}`);
   await browser.close();

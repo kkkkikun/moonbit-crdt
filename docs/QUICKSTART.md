@@ -162,13 +162,37 @@ NODE_PATH=/path/to/node_modules \
 
 B03 部分：`node-a`/`node-b` 断线期间各加一张卡，彼此不可见；重启 `node-b` 后自动重连并收敛到 4 张；再次断线、各加一张后重连收敛到 6 张；三次重复同步并晚投递一份早期 2 卡旧快照后，两侧视图仍逐行相同：`node-a@1 Card 1`、`node-a@3 Card 3`、`node-a@4 Card 5`、`node-b@2 Card 2`、`node-b@3 Card 3`、`node-b@4 Card 5`。
 
-## 4. 格式与兼容性
+## 4. 应用轨迹重放（B04）
+
+浏览器页面底部的 `Download operations & delivery trace` 下载一份 `moonboard-trace-v1` 文本（操作与快照投递），并在页面上显示 MoonBit 重放出的预期视图。同一轨迹可以用命令行重放：
+
+```sh
+moon run cmd/trace                         # 内置样例的最终视图
+moon run cmd/trace -- --sample-trace       # 只打印轨迹原文
+moon run cmd/trace -- "$(cat samples/trace_v1.txt)"
+```
+
+独立比较（Python 参考模型与固定种子差分）：
+
+```sh
+python3 tools/reference_board.py --trace samples/trace_v1.txt
+python3 tools/trace_diff.py --trace samples/trace_v1.txt \
+  --moon-cmd "moon run cmd/trace --"
+python3 tools/trace_diff.py --cases 200 --seed 20261124 \
+  --moon-cmd "moon run cmd/trace --"
+```
+
+实测（2026-12-04）：固定样例在浏览器预期视图、`cmd/trace` 和 Python 参考模型三方逐字节一致；200 例固定种子生成轨迹 0 不一致（约 10 秒）。差分失败时会打印种子、最小轨迹以及 `python3 tools/trace_diff.py --trace <文件>` 的重跑命令。`cmd/replay` 的旧输入协议保持不变。
+
+已知限制：下载的是演示内置的双副本场景，不是对任意点击序列的自动录制。
+
+## 5. 格式与兼容性
 
 - 可交换快照和本机恢复记录都是 v1，样例在 `samples/snapshot_v1.txt`。`board_test.mbt` 同时验证“样例能解码”和“编码器逐字节复现样例”。
 - 本机恢复记录包含 writer 身份和时钟，**不要**把它复制到新设备当作共享快照；新设备应导入可交换快照并用自己的 `ReplicaIdentity`。
 - 未知版本、截断输入和错误文档都会返回错误，且不会修改本地文档（见 `A05: unknown version, truncation and wrong document are errors`）。
 
-## 5. 已知限制（v0.2/v0.3 进行中）
+## 6. 已知限制（v0.2/v0.3 进行中）
 
 - 列内顺序按 `(列名, 卡片 ID)` 稳定排序，尚未提供拖拽精确排序。
 - 快照是全量状态，没有增量同步；这是 C 阶段的计划。

@@ -80,6 +80,14 @@ extern "js" fn register_merge(f : (String, String, String) -> String) -> Unit =
   #| function(f) { globalThis.moonMerge = f; }
 
 ///|
+extern "js" fn register_trace(f : () -> String) -> Unit =
+  #| function(f) { globalThis.moonTrace = f; }
+
+///|
+extern "js" fn register_trace_replay(f : () -> String) -> Unit =
+  #| function(f) { globalThis.moonTraceReplay = f; }
+
+///|
 fn choose_writer() -> String {
   let injected = query_param("writer")
   if injected != "" {
@@ -194,5 +202,9 @@ fn main {
   })
   register_merge(fn(record : String, fallback_writer : String, remote : String) -> String {
     merge_records(record, fallback_writer, remote)
+  })
+  register_trace(fn() -> String { @moonbit-crdt.sample_trace() })
+  register_trace_replay(fn() -> String {
+    @moonbit-crdt.replay_trace(@moonbit-crdt.sample_trace())
   })
 }
