@@ -12,7 +12,7 @@ moon run cmd/main    # 四个原语
 moon run cmd/board   # 离线看板：编辑 -> 保存 -> 重启 -> 交换 -> 再编辑
 ```
 
-`moon test` 应输出 `Total tests: 49, passed: 49, failed: 0.`。四个验收故事对应以下测试，测试名可以在 `board_test.mbt` 中直接搜索：
+`moon test` 应输出 `Total tests: 57, passed: 57, failed: 0.`。四个验收故事对应以下测试，测试名可以在 `board_test.mbt` 中直接搜索：
 
 | 故事 | 测试名 | 要看到的具体数据 |
 |---|---|---|
@@ -202,8 +202,8 @@ python3 tools/trace_diff.py --cases 200 --seed 20261124 \
 ## 6. 已知限制（v0.2/v0.3 进行中）
 
 - 列内顺序按 `(列名, 卡片 ID)` 稳定排序，尚未提供拖拽精确排序。
-- 快照是全量状态，没有增量同步；这是 C 阶段的计划。
-- 浏览器宿主具备离线缓存、IndexedDB 原子持久化和同浏览器内的全量快照重连；还没有跨设备传输和增量同步（C 阶段）。
+- 库已提供增量同步（见 §8），但浏览器宿主仍只交换全量快照；跨设备传输与浏览器端增量接入尚未实现。
+- 变更日志在调用 `Session::forget_history` 前会持续增长；历史被裁剪后，落后太多的副本会收到一次全量快照。
 - 外部接入依赖 workspace 或发布；registry 发布和真人试用尚未发生。
 
 ## 7. 全量基线（C01）
@@ -212,4 +212,15 @@ python3 tools/trace_diff.py --cases 200 --seed 20261124 \
 moon run cmd/loads
 ```
 
-依次运行小看板、大看板单卡变更、长期离线追赶三种固定负载（seed `20261204`），打印快照字节、恢复/合并耗时与收敛断言。环境、原始输出和解释见 [BASELINE.md](BASELINE.md)。数字只与同机同次运行比较。
+依次运行小看板、大看板单卡变更、长期离线追赶三种固定负载（seed `20261204`），打印快照字节、恢复/合并耗时与收敛断言；同一条命令还打印 C02 的三种增量负载。环境、原始输出和解释见 [BASELINE.md](BASELINE.md)。数字只与同机同次运行比较。
+
+## 8. 增量同步（C02）
+
+两个同文档会话可以只交换各自缺少的变更：
+
+```moonbit
+let reply = b.answer_sync(a.sync_request())
+let _ = a.apply_sync_reply(reply)  // 或直接用 sync_pair(a, b)
+```
+
+协议是 `moonboard-sync-request-v1` / `moonboard-sync-reply-v1` 文本：请求列出每个 writer 已应用的序号；回答按卡只发最新状态（删除发墓碑）。首次同步、历史为空或请求落在已裁剪断档时，回答回退为一次全量快照并把进度推进到该时钟。变更序号取本地写入时钟，重启后严格递增，不复用。`Session::history_length` / `forget_history` 用于观察和模拟历史裁剪。同步是成对的：每个副本只回答自己的 writer，只导入过快照的副本不能替第三方转发另一个 writer 的历史。实测边界：2,000 卡的单卡变更回复 338 B、应用 66 µs；长离线大面积变更时增量可能大于全量快照，见 BASELINE。

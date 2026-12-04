@@ -66,7 +66,7 @@ moon run cmd/main
 moon run cmd/board
 moon run cmd/trace
 
-# 3. run the test suite (52 tests: 28 unit + 10 property + 14 regression)
+# 3. run the test suite (57 tests: 33 unit + 10 property + 14 regression)
 moon test
 
 # 3b. candidate source archive + empty-directory install check (B05)
@@ -231,7 +231,7 @@ Total tests: 33, passed: 33, failed: 0.
 ```
 
 (That run predates the three regression tests added by the fourth review —
-**33 was the count at that time**; the current suite has **52**, and the number
+**33 was the count at that time**; the current suite has **57**, and the number
 in `evidence/moon_test.log` is the one that describes the current tree.)
 
 The last two lines matter more than the first one: the coverage report and the
@@ -251,11 +251,13 @@ drift from this document.
 
 ### 4.1 Unit tests — `crdt_test.mbt`
 
-Concrete semantics of every operation, pinned down one by one — **52 tests in
-total** (28 unit, 10 property, 14 regression).  `crdt_test.mbt` covers the four
+Concrete semantics of every operation, pinned down one by one — **57 tests in
+total** (33 unit, 10 property, 14 regression).  `crdt_test.mbt` covers the four
 primitives; `board_test.mbt` covers the v0.2 session, card merge, tags,
 deletion, snapshot v1, restart and clone paths (A02–A06) plus the B04
-application trace replay.
+application trace replay; `sync_test.mbt` covers C02 incremental sync
+(single-card payload, delete tombstone, duplicate/out-of-order replies,
+restart-gap fallback and rejected messages).
 
 ### 4.2 Property tests — `crdt_test.mbt` (QuickCheck)
 
@@ -606,7 +608,7 @@ The summary line is therefore the only reliable signal, and a suite that
 exactly what this README declares:
 
 ```
-    [assert] moon test: 52 tests, 52 passed, 0 failed (README agrees)
+    [assert] moon test: 57 tests, 57 passed, 0 failed (README agrees)
 ```
 
 It also fails if this README itself mentions a different count, so the document
@@ -683,8 +685,8 @@ A triple whose category names are **outside** the whitelist
 sentence it happens to sit in:
 
 * **sum == the declared count → it is a compliant statement, not an error.**
-  "The 52 tests are organised as 28 unit suites, 10 property suites and 14
-  regression suites." adds up to 52, so the gate leaves it alone even though
+  "The 57 tests are organised as 33 unit suites, 10 property suites and 14
+  regression suites." adds up to 57, so the gate leaves it alone even though
   the category names are not on the whitelist;
 * **sum ≠ the declared count → it is a contradicting breakdown, and it is
   reported.** The scope of that rule is stated exactly, because it is bounded:
@@ -762,10 +764,10 @@ application, because a merge happens on every sync.
 
 | Benchmark | Time (mean ± σ) |
 |---|---|
-| `gcounter merge` (1000 entries) | **81.07 µs ± 4.15 µs** |
-| `orset merge` (1000 elements) | **209.66 µs ± 25.83 µs** |
-| `orset add` (1000 sequential adds) | **8.87 ms ± 1.02 ms** |
-| `lwwregister merge` (1000 keys) | **94.06 µs ± 4.27 µs** |
+| `gcounter merge` (1000 entries) | **84.13 µs ± 6.50 µs** |
+| `orset merge` (1000 elements) | **217.78 µs ± 11.83 µs** |
+| `orset add` (1000 sequential adds) | **9.23 ms ± 1.40 ms** |
+| `lwwregister merge` (1000 keys) | **93.44 µs ± 3.87 µs** |
 
 The benchmark names above are the ones `moon bench` prints. "1000 entries" means 1000
 distinct replica keys (one increment each) — a counter with a single key would make the
@@ -779,7 +781,7 @@ verbatim from `evidence/bench.log`; regenerate them with `bash tools/regenerate_
 > fingerprint, so a log can always be traced to the tree that produced it.
 >
 > The load the machine was under during this particular run is recorded in
-> `evidence/environment.txt` as `load-average`; this run was taken at **0.66**
+> `evidence/environment.txt` as `load-average`; this run was taken at **0.88**
 > on a 16-core WSL2 host. Earlier recorded runs on a shared 32-core server at a
 > load average around 120 were roughly twice as slow for the same code, so the
 > absolute numbers are only comparable within one log. **If you re-run

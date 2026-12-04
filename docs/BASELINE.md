@@ -1,6 +1,6 @@
-# C01 全量基线
+# C01 全量与 C02 增量基线
 
-状态：2026-12-04，本地候选 `0.1.0`（未发布）。本文件只引用实际执行结果。
+状态：2026-12-04，本地候选 `0.1.0`（未发布）。本文件只引用实际执行结果。C01 数字为 C02 实现同日的重跑（同一台机器，负载随任务波动）。
 
 ## 环境
 
@@ -24,17 +24,23 @@ moon run cmd/loads
 ## 三种负载与实测输出
 
 ```text
-scenario=small_board cards=20 snapshot_bytes=1267 recover_avg_us=176
-scenario=large_board cards=2000 snapshot_bytes=122624 changed_snapshot_bytes=122653 full_merge_avg_us=42833 single_change_merge_avg_us=43083
-scenario=long_offline base_cards=500 offline_ops_per_replica=1000 exchange_ms=45 final_snapshot_bytes=40549 converged=true
+scenario=small_board cards=20 snapshot_bytes=1267 recover_avg_us=193
+scenario=large_board cards=2000 snapshot_bytes=122624 changed_snapshot_bytes=122653 full_merge_avg_us=42466 single_change_merge_avg_us=42833
+scenario=long_offline base_cards=500 offline_ops_per_replica=1000 exchange_ms=46 final_snapshot_bytes=40549 converged=true
+scenario=small_incremental cards=20 full_snapshot_bytes=1073 incremental_reply_bytes=246 bootstrap_reply_bytes=1695 converged=true
+scenario=large_incremental cards=2000 full_snapshot_bytes=122611 bootstrap_reply_bytes=177115 incremental_reply_bytes=338 incremental_apply_avg_us=66 converged=true
+scenario=offline_incremental base_cards=500 offline_ops_per_replica=1000 exchange_ms=321 exchange_bytes=145164 final_snapshot_bytes=40549 converged=true
 ```
 
-- **小看板**：20 张卡，含重命名/移动/标签。快照 1,267 字节；解码快照并启动会话平均 176 µs（300 次迭代）。
-- **大看板单卡变更**：2,000 张卡。全量快照 122,624 字节，从空副本合并平均 42,833 µs（60 次）；改一张卡的标题并加标签后快照 122,653 字节（+29），已持有基线的副本再合并平均 43,083 µs（60 次）。单卡变更的合并成本与全量合并基本相同——全量状态每次都要重并 2,000 张卡。
-- **长期离线追赶**：500 张共享卡；A、B 各离线执行 1,000 次操作后交换全量快照，两次接收共 45 ms；最终快照 40,549 字节，两侧视图各 500 张卡、快照逐字节相同，`baseline` 标签保留。
+- **小看板**：20 张卡，含重命名/移动/标签。快照 1,267 字节；解码快照并启动会话平均 193 µs（300 次迭代）。增量侧：20 卡引导回复 1,695 字节；单张改名后增量回复 246 字节，全量快照 1,073 字节。
+- **大看板单卡变更**：2,000 张卡。全量快照 122,624 字节，从空副本合并平均 42,466 µs（60 次）；改一张卡的标题并加标签后快照 122,653 字节（+29），已持有基线的副本再合并平均 42,833 µs（60 次）。单卡变更的合并成本与全量合并基本相同——全量状态每次都要重并 2,000 张卡。增量侧：首次引导（一次全量回退）回复 177,115 字节（转义后的快照）；此后单卡标题+标签变更的增量回复 338 字节，应用平均 66 µs（60 次），约为全量合并的 1/650。
+- **长期离线追赶**：500 张共享卡；A、B 各离线执行 1,000 次操作后交换全量快照，两次接收共 46 ms；最终快照 40,549 字节，两侧视图各 500 张卡、快照逐字节相同，`baseline` 标签保留。增量侧：同样负载用 `moonboard-sync-*` 协议双向交换，总字节 145,164（两请求+两回复），耗时 321 ms；最终状态与全量交换相同（500 卡、40,549 字节、逐字节相等）。
+- **增量的代价**：当 1,000 次离线操作几乎触达全部 500 张卡时，按卡合并后的增量负载（145 KB）反而大于两份全量快照（约 81 KB），且逐卡小快照的解码开销使交换更慢（321 ms vs 46 ms）。这是本轮实测的边界：增量适合“少量卡变更”的常用路径；长离线且大面积变更时，应选择全量快照，或后续做历史压缩/批量编码。
 
 内部断言：小看板必须 20 张；大看板变更后必须能查到 `Changed once` 标题与 `single-change` 标签；离线场景必须两侧 500 张、快照相等且 `baseline` 标签存在。任一条失败时命令以 `error scenario=…` 退出 1。
 
 ## 结论与下一步
 
-C01 的基线给出了 C02 的直接对照：当前“单卡变更合并”没有比全量合并便宜（43.08 ms vs 42.83 ms），快照也只从 122,624 增到 122,653 字节；全量状态在变更后仍需整体重并。C02 应实现同文档进度交换与缺失变更传输，并用同一三种负载比较最终状态与字节/耗时；历史缺失时回退全量快照。
+C01 的基线给出了 C02 的直接对照：C02 之前“单卡变更合并”没有比全量合并便宜（43.08 ms vs 42.83 ms），快照也只从 122,624 增到 122,653 字节；全量状态在变更后仍需整体重并。
+
+C02 已实现同文档进度交换、按卡合并的缺失变更传输和“历史缺失时回退全量快照”。同一负载下：大看板单卡变更从 42,833 µs 降到 66 µs 应用时间、回复从 122,653 字节降到 338 字节；历史缺失（重启后进度断档）自动回退为一次全量快照，之后恢复增量。长期离线大面积变更时增量反而更贵（见上），因此后续优化方向应是历史压缩或批量变更编码，而不是无条件下调快照阈值。下一步：C03 下游接入（依赖 B06）与 C04 阶段验收。

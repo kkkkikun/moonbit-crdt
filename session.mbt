@@ -76,6 +76,8 @@ pub struct Session {
   mut board : Board
   writer : String
   mut clock : Int64
+  mut history : Array[Change]
+  seen : Map[String, Int64]
 }
 
 ///|
@@ -86,14 +88,28 @@ pub fn Session::start(board : Board, identity : ReplicaIdentity) -> Session {
   } else {
     hint
   }
-  Session::{ board: board, writer: identity.writer, clock: clock }
+  Session::{
+    board: board,
+    writer: identity.writer,
+    clock: clock,
+    history: [],
+    seen: Map([]),
+  }
 }
 
 ///|
 /// Restores a session from a local recovery record, keeping both the document
 /// and the writer progress.
 pub fn Session::restore(record : LocalRecord) -> Session {
-  Session::start(record.board, ReplicaIdentity::new(record.writer, record.clock))
+  let session = Session::start(
+    record.board,
+    ReplicaIdentity::new(record.writer, record.clock),
+  )
+  // The saved board already contains every local change up to the saved
+  // clock, so this is a safe progress watermark even though the change log
+  // itself is not persisted.
+  session.seen.set(record.writer, record.clock)
+  session
 }
 
 ///|
@@ -128,12 +144,28 @@ fn Session::reserve_time(self : Session) -> Int64 {
 }
 
 ///|
+fn Session::record_card(self : Session, id : String, seq : Int64) -> Unit {
+  match self.board.card(id) {
+    Some(card) => {
+      self.remember_local(id, seq, Some(card))
+    }
+    None => ()
+  }
+}
+
+///|
+fn Session::record_delete(self : Session, id : String, seq : Int64) -> Unit {
+  self.remember_local(id, seq, None)
+}
+
+///|
 /// Creates a card and returns its stable id (`writer@time`).
 pub fn Session::create_card(self : Session, title : String, column : String) -> String {
   let time = self.reserve_time()
   let id = self.writer + "@" + "\{time}"
   let card = Card::new(title, column, time, self.writer)
   self.board = self.board.with_card(id, card)
+  self.record_card(id, time)
   id
 }
 
@@ -146,6 +178,7 @@ pub fn Session::rename_card(self : Session, id : String, title : String) -> Bool
     Some(card) => {
       let time = self.reserve_time()
       self.board = self.board.with_card(id, card.with_title(title, time, self.writer))
+      self.record_card(id, time)
       true
     }
     None => false
@@ -161,6 +194,7 @@ pub fn Session::move_card(self : Session, id : String, column : String) -> Bool 
     Some(card) => {
       let time = self.reserve_time()
       self.board = self.board.with_card(id, card.with_column(column, time, self.writer))
+      self.record_card(id, time)
       true
     }
     None => false
@@ -174,8 +208,9 @@ pub fn Session::add_tag(self : Session, id : String, tag : String) -> Bool {
   }
   match self.board.card(id) {
     Some(card) => {
-      let _ = self.reserve_time()
+      let time = self.reserve_time()
       self.board = self.board.with_card(id, card.with_tag_added(self.writer, tag))
+      self.record_card(id, time)
       true
     }
     None => false
@@ -189,8 +224,9 @@ pub fn Session::remove_tag(self : Session, id : String, tag : String) -> Bool {
   }
   match self.board.card(id) {
     Some(card) => {
-      let _ = self.reserve_time()
+      let time = self.reserve_time()
       self.board = self.board.with_card(id, card.with_tag_removed(tag))
+      self.record_card(id, time)
       true
     }
     None => false
@@ -206,8 +242,9 @@ pub fn Session::delete_card(self : Session, id : String) -> Bool {
   }
   match self.board.card(id) {
     Some(_) => {
-      let _ = self.reserve_time()
+      let time = self.reserve_time()
       self.board = self.board.with_deleted(id)
+      self.record_delete(id, time)
       true
     }
     None => false

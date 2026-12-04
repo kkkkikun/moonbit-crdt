@@ -41,6 +41,21 @@ of the update record.
   `samples/trace_v1.txt`, and browser preview == CLI == Python.
 - `tools/build_web.sh`, `tools/web_smoke.cjs`; measured with headless Chrome on
   2026-12-04.
+- C01: `cmd/loads` runs three deterministic board loads (20 cards, 2,000 cards
+  with a single-card change, 500 shared cards with 1,000 offline operations per
+  replica). `docs/BASELINE.md` records the measured bytes/times and the key
+  observation that a full merge costs the same whether one card or all cards
+  changed (43.08 ms vs 42.83 ms).
+- C02: `sync.mbt` adds incremental sync — `Session::sync_request`,
+  `answer_sync`, `apply_sync_reply`, `sync_pair`, plus `history_length` and
+  `forget_history`. Change numbers use the persistent write clock, replies
+  coalesce to the latest state per card (or the delete tombstone), and a
+  missing history (first sync, restart gap) falls back to one full snapshot
+  and advances the peer's watermark. Measured: a one-card change on a
+  2,000-card board replies 338 B and applies in 66 µs (full snapshot 122,653 B
+  / 42,833 µs); for 1,000 scattered offline edits per replica the coalesced
+  exchange is 145,164 B / 321 ms, larger than two full snapshots — the
+  documented boundary is in `docs/BASELINE.md`.
 
 ### Still open in B
 

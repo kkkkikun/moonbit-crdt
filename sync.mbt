@@ -1,0 +1,530 @@
+///|
+/// # Incremental sync (C02)
+///
+/// A `Session` records every local write in a small change log.  A change is
+/// the **full card state** after the write (or just the delete tombstone), so
+/// applying it is a plain CRDT merge and duplicate or out-of-order delivery is
+/// harmless.  The change sequence number is the logical write time: it is
+/// strictly increasing per writer and survives a restart through the saved
+/// clock, so a resumed replica cannot reuse a sequence number.
+///
+/// The wire protocol is line oriented and versioned:
+///
+/// ```
+/// moonboard-sync-request-v1
+/// doc <doc>
+/// have <writer> <seq>      (one line per writer this replica has seen)
+/// end
+/// ```
+///
+/// ```
+/// moonboard-sync-reply-v1
+/// doc <doc>
+/// writer <responder>
+/// clock <responder clock hint>
+/// fallback <0|1>
+/// change <mini snapshot>   (fallback 0; one per changed card, newest wins)
+/// snapshot <full snapshot> (fallback 1)
+/// end
+/// ```
+///
+/// A mini snapshot is an ordinary v1 board snapshot containing one card (and
+/// its tombstone when the card is deleted), with `clock` set to the change
+/// sequence.  Reusing the snapshot codec keeps one tested card parser.
+///
+/// The responder only answers requests for **its own** writer: in a pairwise
+/// exchange each side pulls the other side's changes.  When it cannot describe
+/// what changed — the peer has no progress report (`have` 0), the history is
+/// empty (restored from a recovery record), or the requested sequence falls
+/// into a trimmed hole — it falls back to one full snapshot, and the peer
+/// records the responder's clock as its new progress.
+
+///|
+const SYNC_REQUEST_HEADER : String = "moonboard-sync-request-v1"
+
+///|
+const SYNC_REPLY_HEADER : String = "moonboard-sync-reply-v1"
+
+///|
+pub struct Change {
+  seq : Int64
+  card_id : String
+  card : Card?
+}
+
+///|
+pub enum SyncError {
+  BadRequest
+  BadReply
+  WrongDocument(String)
+}
+
+///|
+pub fn SyncError::message(self : SyncError) -> String {
+  match self {
+    SyncError::BadRequest => "bad sync request"
+    SyncError::BadReply => "bad sync reply"
+    SyncError::WrongDocument(doc) => "sync belongs to another document: " + doc
+  }
+}
+
+///|
+pub enum SyncResult {
+  Synced
+  SyncFailed(SyncError)
+}
+
+///|
+pub fn SyncResult::is_ok(self : SyncResult) -> Bool {
+  match self {
+    SyncResult::Synced => true
+    SyncResult::SyncFailed(_) => false
+  }
+}
+
+///|
+pub fn SyncResult::error_message(self : SyncResult) -> String {
+  match self {
+    SyncResult::Synced => ""
+    SyncResult::SyncFailed(e) => e.message()
+  }
+}
+
+///|
+fn Session::synced_through_value(self : Session, writer : String) -> Int64 {
+  match self.seen.get(writer) {
+    Some(v) => v
+    None => 0L
+  }
+}
+
+///|
+/// The highest change sequence this replica has applied from `writer`
+/// (0 means it has no progress information).
+pub fn Session::synced_through(self : Session, writer : String) -> Int64 {
+  self.synced_through_value(writer)
+}
+
+///|
+/// Number of changes kept for peers.  Local writes append; applying a reply
+/// does not, because the receiver does not forward another writer's history.
+pub fn Session::history_length(self : Session) -> Int {
+  self.history.length()
+}
+
+///|
+/// Drops the retained change log while keeping the merged board and the
+/// per-writer progress.  A later request that needs the dropped range is
+/// answered with a full snapshot instead.
+pub fn Session::forget_history(self : Session) -> Unit {
+  self.history = []
+}
+
+///|
+fn Session::advance_seen(self : Session, writer : String, seq : Int64) -> Unit {
+  let current = self.synced_through_value(writer)
+  if seq > current {
+    self.seen.set(writer, seq)
+  }
+}
+
+///|
+fn Session::remember_local(self : Session, id : String, seq : Int64, card : Card?) -> Unit {
+  self.history.push(Change::{ seq: seq, card_id: id, card: card })
+  self.advance_seen(self.writer, seq)
+}
+
+///|
+fn sync_error_reply(error : SyncError) -> String {
+  let lines = [SYNC_REPLY_HEADER]
+  match error {
+    SyncError::WrongDocument(doc) => lines.push(
+      "error wrong-document " + escape_field(doc),
+    )
+    SyncError::BadRequest => lines.push("error bad-request")
+    SyncError::BadReply => lines.push("error bad-reply")
+  }
+  lines.push("end")
+  join_with(lines, "\n") + "\n"
+}
+
+///|
+priv struct SyncRequest {
+  doc : String
+  haves : Map[String, Int64]
+}
+
+///|
+fn parse_sync_request(text : String) -> SyncRequest? {
+  let lines = snapshot_lines_of(text)
+  if lines.length() < 3 || lines[0] != SYNC_REQUEST_HEADER {
+    return None
+  }
+  let mut doc = ""
+  let mut saw_doc = false
+  let haves : Map[String, Int64] = Map([])
+  let mut saw_end = false
+  let mut i = 1
+  while i < lines.length() {
+    let line = lines[i]
+    if line.length() == 0 {
+      i = i + 1
+      continue
+    }
+    let fields = split_fields(line)
+    if fields.length() == 1 && fields[0] == "end" {
+      saw_end = true
+      i = i + 1
+      break
+    } else if fields.length() == 2 && fields[0] == "doc" {
+      match unescape_field(fields[1]) {
+        Some(v) => {
+          doc = v
+          saw_doc = true
+        }
+        None => return None
+      }
+    } else if fields.length() == 3 && fields[0] == "have" {
+      let writer = match unescape_field(fields[1]) {
+        Some(v) => v
+        None => return None
+      }
+      let seq = match parse_i64(fields[2]) {
+        Some(v) => v
+        None => return None
+      }
+      let current = match haves.get(writer) {
+        Some(v) => v
+        None => 0L
+      }
+      if seq > current {
+        haves.set(writer, seq)
+      }
+    } else {
+      return None
+    }
+    i = i + 1
+  }
+  if !saw_end || !saw_doc {
+    return None
+  }
+  while i < lines.length() {
+    if lines[i].length() != 0 {
+      return None
+    }
+    i = i + 1
+  }
+  Some(SyncRequest::{ doc: doc, haves: haves })
+}
+
+///|
+/// Builds the progress report this replica sends to a peer.
+pub fn Session::sync_request(self : Session) -> String {
+  let lines = [SYNC_REQUEST_HEADER]
+  lines.push("doc " + escape_field(self.board.doc_id))
+  let writers = []
+  for (writer, _) in self.seen.iter() {
+    writers.push(writer)
+  }
+  for writer in sort_strings(writers).iter() {
+    let seq = self.synced_through_value(writer)
+    lines.push("have " + escape_field(writer) + " " + "\{seq}")
+  }
+  lines.push("end")
+  join_with(lines, "\n") + "\n"
+}
+
+///|
+fn mini_card_snapshot(
+  doc : String,
+  seq : Int64,
+  id : String,
+  card : Card,
+  deleted : Bool,
+) -> String {
+  let mut board = Board::new(doc).with_clock_hint(seq).with_card(id, card)
+  if deleted {
+    board = board.with_deleted(id)
+  }
+  board.encode_snapshot()
+}
+
+///|
+/// Answers a progress report.  Read-only: the responder's board and history
+/// are not modified.
+pub fn Session::answer_sync(self : Session, request : String) -> String {
+  let parsed = match parse_sync_request(request) {
+    Some(v) => v
+    None => return sync_error_reply(SyncError::BadRequest)
+  }
+  if parsed.doc != self.board.doc_id {
+    return sync_error_reply(SyncError::WrongDocument(parsed.doc))
+  }
+  let n = match parsed.haves.get(self.writer) {
+    Some(v) => v
+    None => 0L
+  }
+  let oldest = if self.history.length() > 0 {
+    self.history[0].seq
+  } else {
+    0L
+  }
+  let fallback = n == 0L || self.history.length() == 0 || oldest > n + 1L
+  let lines = [
+    SYNC_REPLY_HEADER,
+    "doc " + escape_field(self.board.doc_id),
+    "writer " + escape_field(self.writer),
+    "clock " + "\{self.board.clock_hint}",
+  ]
+  if fallback {
+    lines.push("fallback 1")
+    lines.push("snapshot " + escape_field(self.board.encode_snapshot()))
+  } else {
+    lines.push("fallback 0")
+    let latest : Map[String, Change] = Map([])
+    let deleted_at : Map[String, Int64] = Map([])
+    for change in self.history.iter() {
+      if change.seq > n {
+        match change.card {
+          Some(_) => latest.set(change.card_id, change)
+          None => {
+            let old = match deleted_at.get(change.card_id) {
+              Some(v) => v
+              None => 0L
+            }
+            if change.seq > old {
+              deleted_at.set(change.card_id, change.seq)
+            }
+          }
+        }
+      }
+    }
+    let ids = []
+    for (id, _) in latest.iter() {
+      ids.push(id)
+    }
+    for (id, _) in deleted_at.iter() {
+      if !ids.contains(id) {
+        ids.push(id)
+      }
+    }
+    for id in sort_strings(ids).iter() {
+      let deleted = self.board.is_deleted(id)
+      match self.board.card(id) {
+        Some(card) => {
+          let card_seq = match latest.get(id) {
+            Some(change) => change.seq
+            None => 0L
+          }
+          let delete_seq = match deleted_at.get(id) {
+            Some(v) => v
+            None => 0L
+          }
+          let seq = if card_seq > delete_seq {
+            card_seq
+          } else {
+            delete_seq
+          }
+          lines.push(
+            "change " + escape_field(mini_card_snapshot(self.board.doc_id, seq, id, card, deleted)),
+          )
+        }
+        None => {
+          if deleted {
+            let delete_seq = match deleted_at.get(id) {
+              Some(v) => v
+              None => 0L
+            }
+            lines.push(
+              "change " +
+              escape_field(
+                Board::new(self.board.doc_id)
+                .with_clock_hint(delete_seq)
+                .with_deleted(id)
+                .encode_snapshot(),
+              ),
+            )
+          }
+        }
+      }
+    }
+  }
+  lines.push("end")
+  join_with(lines, "\n") + "\n"
+}
+
+///|
+priv struct ParsedReply {
+  doc : String
+  writer : String
+  clock : Int64
+  fallback : Bool
+  boards : Array[Board]
+}
+
+///|
+priv enum ReplyParse {
+  Parsed(ParsedReply)
+  ReplyFailed(SyncError)
+}
+
+///|
+fn parse_sync_reply(text : String) -> ReplyParse {
+  let lines = snapshot_lines_of(text)
+  if lines.length() < 4 || lines[0] != SYNC_REPLY_HEADER {
+    return ReplyFailed(SyncError::BadReply)
+  }
+  let mut doc = ""
+  let mut saw_doc = false
+  let mut writer = ""
+  let mut saw_writer = false
+  let mut clock = 0L
+  let mut saw_clock = false
+  let mut fallback = false
+  let mut saw_fallback = false
+  let raw_changes : Array[String] = []
+  let raw_snapshot : Array[String] = []
+  let mut saw_end = false
+  let mut i = 1
+  while i < lines.length() {
+    let line = lines[i]
+    if line.length() == 0 {
+      i = i + 1
+      continue
+    }
+    let fields = split_fields(line)
+    if fields.length() == 1 && fields[0] == "end" {
+      saw_end = true
+      i = i + 1
+      break
+    } else if fields.length() >= 2 && fields[0] == "error" {
+      if fields[1] == "bad-request" {
+        return ReplyFailed(SyncError::BadRequest)
+      } else if fields[1] == "wrong-document" && fields.length() == 3 {
+        let doc = match unescape_field(fields[2]) {
+          Some(v) => v
+          None => return ReplyFailed(SyncError::BadReply)
+        }
+        return ReplyFailed(SyncError::WrongDocument(doc))
+      }
+      return ReplyFailed(SyncError::BadReply)
+    } else if fields.length() == 2 && fields[0] == "doc" {
+      match unescape_field(fields[1]) {
+        Some(v) => {
+          doc = v
+          saw_doc = true
+        }
+        None => return ReplyFailed(SyncError::BadReply)
+      }
+    } else if fields.length() == 2 && fields[0] == "writer" {
+      match unescape_field(fields[1]) {
+        Some(v) => {
+          writer = v
+          saw_writer = true
+        }
+        None => return ReplyFailed(SyncError::BadReply)
+      }
+    } else if fields.length() == 2 && fields[0] == "clock" {
+      clock = match parse_i64(fields[1]) {
+        Some(v) => v
+        None => return ReplyFailed(SyncError::BadReply)
+      }
+      saw_clock = true
+    } else if fields.length() == 2 && fields[0] == "fallback" {
+      fallback = match parse_i64(fields[1]) {
+        Some(v) => v != 0L
+        None => return ReplyFailed(SyncError::BadReply)
+      }
+      saw_fallback = true
+    } else if fields.length() == 2 && fields[0] == "snapshot" {
+      match unescape_field(fields[1]) {
+        Some(v) => raw_snapshot.push(v)
+        None => return ReplyFailed(SyncError::BadReply)
+      }
+    } else if fields.length() == 2 && fields[0] == "change" {
+      match unescape_field(fields[1]) {
+        Some(v) => raw_changes.push(v)
+        None => return ReplyFailed(SyncError::BadReply)
+      }
+    } else {
+      return ReplyFailed(SyncError::BadReply)
+    }
+    i = i + 1
+  }
+  if !saw_end || !saw_doc || !saw_writer || !saw_clock || !saw_fallback {
+    return ReplyFailed(SyncError::BadReply)
+  }
+  while i < lines.length() {
+    if lines[i].length() != 0 {
+      return ReplyFailed(SyncError::BadReply)
+    }
+    i = i + 1
+  }
+  if fallback && (raw_snapshot.length() != 1 || raw_changes.length() != 0) {
+    return ReplyFailed(SyncError::BadReply)
+  }
+  if !fallback && raw_snapshot.length() != 0 {
+    return ReplyFailed(SyncError::BadReply)
+  }
+  let boards : Array[Board] = []
+  for raw in raw_snapshot.iter() {
+    match decode_snapshot_for(raw, doc) {
+      SnapshotResult::Decoded(board) => boards.push(board)
+      SnapshotResult::Failed(_) => return ReplyFailed(SyncError::BadReply)
+    }
+  }
+  for raw in raw_changes.iter() {
+    match decode_snapshot_for(raw, doc) {
+      SnapshotResult::Decoded(board) => boards.push(board)
+      SnapshotResult::Failed(_) => return ReplyFailed(SyncError::BadReply)
+    }
+  }
+  Parsed(ParsedReply::{
+    doc: doc,
+    writer: writer,
+    clock: clock,
+    fallback: fallback,
+    boards: boards,
+  })
+}
+
+///|
+/// Applies a reply produced by `Session::answer_sync`.  The reply is fully
+/// decoded before the local board changes, so a malformed reply leaves the
+/// document untouched.
+pub fn Session::apply_sync_reply(self : Session, text : String) -> SyncResult {
+  let parsed = match parse_sync_reply(text) {
+    Parsed(v) => v
+    ReplyFailed(e) => return SyncResult::SyncFailed(e)
+  }
+  if parsed.doc != self.board.doc_id {
+    return SyncResult::SyncFailed(SyncError::WrongDocument(parsed.doc))
+  }
+  for board in parsed.boards.iter() {
+    self.board = Board::merge(self.board, board)
+  }
+  if parsed.clock > self.clock {
+    self.clock = parsed.clock
+  }
+  if parsed.fallback {
+    // The snapshot carries the responder's whole state, so the responder's
+    // clock is a safe (possibly conservative) progress watermark.
+    self.advance_seen(parsed.writer, parsed.clock)
+  } else {
+    for board in parsed.boards.iter() {
+      self.advance_seen(parsed.writer, board.clock_hint)
+    }
+  }
+  SyncResult::Synced
+}
+
+///|
+/// Exchanges progress in both directions.  The first pull is `a` from `b`,
+/// the second is `b` from `a`; returns true only if both replies apply.
+pub fn sync_pair(a : Session, b : Session) -> Bool {
+  let reply_for_a = b.answer_sync(a.sync_request())
+  let first = a.apply_sync_reply(reply_for_a).is_ok()
+  let reply_for_b = a.answer_sync(b.sync_request())
+  let second = b.apply_sync_reply(reply_for_b).is_ok()
+  first && second
+}
