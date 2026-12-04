@@ -872,6 +872,8 @@ moonbit-crdt/
 ├── crdt_bench_test.mbt          benchmarks
 ├── cmd/main/                    runnable demonstration of the four primitives
 ├── cmd/board/                   offline-board demo: edit, save, restart, exchange
+├── cmd/web/                     browser entry (JS backend) for the same Session API
+├── web/                         static page, IndexedDB host and service worker
 ├── cmd/replay/                  replay engine used by the differential harness
 ├── docs/QUICKSTART.md           reproducible v0.2 quick start and consumer check
 ├── samples/snapshot_v1.txt      fixed v1 snapshot sample used by the compatibility test

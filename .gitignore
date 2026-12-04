@@ -1,6 +1,7 @@
 .DS_Store
 _build/
 target/
+web/app.js
 target/
 .mooncakes/
 .moonagent/

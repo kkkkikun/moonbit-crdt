@@ -8,6 +8,29 @@ The project is **not published to the MoonBit registry yet** (see `README.md`
 made at — the commit history, the issues and the pull requests carry the rest
 of the update record.
 
+## Unreleased — v0.3 browser host (in progress, 2026-12-04)
+
+### Added
+
+- `cmd/web`: the same `Session`/`Board` API compiled to a JS browser entry;
+  `web/index.html`, `web/host.js` and `web/sw.js` form a static page with a
+  service worker and an IndexedDB store.
+- B01: two isolated browser configurations get different writer ids; after the
+  first online load the page reloads offline from the service worker and still
+  creates cards (`web-a@1` → `web-a@2`).
+- B02: `host.js` performs the whole read-modify-write in one IndexedDB
+  transaction (`tx.oncomplete` gates "saved").  Two tabs of one configuration
+  produce distinct operation times (`web-a@1`/`@2`/`@3`); a simulated abort
+  (`?failtx=1`) shows "not saved" and leaves the store unchanged; an offline
+  force-close/reopen keeps all four cards and the writer id.
+- `tools/build_web.sh`, `tools/web_smoke.cjs`; measured with headless Chrome on
+  2026-12-04.
+
+### Still open in B
+
+B03 minimal transport adapter, B04 application-level replay, B05 candidate
+materials, B06 external trial (depends on the owner's invitations).
+
 ## Unreleased — v0.2 offline board engine (2026-12-04)
 
 The first application-level deliverable: two offline board replicas keep their

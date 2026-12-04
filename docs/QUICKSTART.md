@@ -122,15 +122,43 @@ todo	C@1	Consumer card v2
 
 注意：`@version` 在 workspace 内被忽略，依赖从本地源码解析；这是 MoonBit 对未发布模块的推荐做法。发布到 registry 后，外部项目可以直接 `moon add kkkkikun/moonbit-crdt`，无需 workspace。
 
-## 3. 格式与兼容性
+## 3. 浏览器宿主（B01/B02）
+
+```sh
+bash tools/build_web.sh                 # 编译 cmd/web -> web/app.js
+python3 -m http.server 8765 --directory web
+# 浏览器打开 http://localhost:8765/?writer=web-a
+```
+
+页面第一次在线加载后会注册 service worker 并缓存页面和 JS。之后在浏览器 DevTools 里切到 Offline 再刷新，页面仍能加载，并且保存的卡片与写入身份不变；再次 Add 会继续使用同一 writer 和递增的操作时间。
+
+自动化验收（本机 Chrome/Edge + `playwright-core`，CI 不带浏览器）：
+
+```sh
+# 只需一次：在一个临时目录 npm i playwright-core
+NODE_PATH=/path/to/node_modules \
+  node tools/web_smoke.cjs http://localhost:8765 "/path/to/chrome"
+```
+
+实测输出（2026-12-04）：
+
+```text
+[ok] web smoke: isolated writers; atomic two-tab times; failed tx rolled back; offline add
+     ids online : ["web-a@1","web-a@2","web-a@3"]
+     ids offline: ["web-a@1","web-a@2","web-a@3","web-a@4"]
+```
+
+它覆盖 B02 的四条验收：同一配置两个标签页并发写入得到不同操作时间；`?failtx=1` 的事务 abort 显示 `not saved` 且回滚；离线刷新后继续创建卡片；强制关闭标签页再打开仍保有 4 张卡与 `web-a` 身份。
+
+## 4. 格式与兼容性
 
 - 可交换快照和本机恢复记录都是 v1，样例在 `samples/snapshot_v1.txt`。`board_test.mbt` 同时验证“样例能解码”和“编码器逐字节复现样例”。
 - 本机恢复记录包含 writer 身份和时钟，**不要**把它复制到新设备当作共享快照；新设备应导入可交换快照并用自己的 `ReplicaIdentity`。
 - 未知版本、截断输入和错误文档都会返回错误，且不会修改本地文档（见 `A05: unknown version, truncation and wrong document are errors`）。
 
-## 4. 已知限制（v0.2）
+## 5. 已知限制（v0.2/v0.3 进行中）
 
 - 列内顺序按 `(列名, 卡片 ID)` 稳定排序，尚未提供拖拽精确排序。
-- 快照是全量状态，没有增量同步；这是 v0.3 之后的计划。
-- 没有浏览器宿主和 IndexedDB；本版本只验证核心引擎、重启恢复和快照交换。
+- 快照是全量状态，没有增量同步；这是 C 阶段的计划。
+- 浏览器宿主已具备离线缓存和 IndexedDB 原子持久化，但两端还没有传输适配器（B03）。
 - 外部接入依赖 workspace 或发布；registry 发布和真人试用尚未发生。

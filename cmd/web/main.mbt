@@ -1,0 +1,160 @@
+///|
+/// Minimal browser host (B01/B02).
+///
+/// The page is a static HTML file; this package compiles to JavaScript and is
+/// loaded by it.  All board logic is the *same* public `Session`/`Board` code
+/// used by the CLI and tests — the browser layer only does DOM, storage and
+/// button wiring.
+///
+/// Storage is orchestrated by `web/host.js` in one IndexedDB read-modify-write
+/// transaction: the document snapshot and the writer clock live in the same
+/// local record, so a tab either commits both or neither.  The MoonBit side
+/// stays synchronous and pure over record strings; this file registers the
+/// two functions the host calls (`moonMutate`, `moonRender`).
+///
+/// Identity:
+/// * `?writer=<id>` injects a stable id (used by the isolated-config test);
+/// * otherwise the id saved in the record is reused;
+/// * first load generates one and stores it in localStorage.
+///
+/// B02's acceptance is covered by `tools/web_smoke.cjs`: success is shown only
+/// after the transaction completes, a simulated abort is not shown as saved,
+/// and two tabs of the same configuration get distinct operation times.
+
+const DOC_ID : String = "web-board"
+
+///|
+const WRITER_KEY : String = "moonbit-crdt.web.writer"
+
+///|
+extern "js" fn set_text(id : String, text : String) -> Unit =
+  #| function(id, text) {
+  #|   const el = document.getElementById(id);
+  #|   if (el) el.textContent = text;
+  #| }
+
+///|
+extern "js" fn storage_get(key : String) -> String =
+  #| function(key) {
+  #|   try { return globalThis.localStorage.getItem(key) ?? ""; }
+  #|   catch (e) { return ""; }
+  #| }
+
+///|
+extern "js" fn storage_set(key : String, value : String) -> Unit =
+  #| function(key, value) {
+  #|   try { globalThis.localStorage.setItem(key, value); } catch (e) {}
+  #| }
+
+///|
+extern "js" fn query_param(name : String) -> String =
+  #| function(name) {
+  #|   try { return new URLSearchParams(globalThis.location.search).get(name) ?? ""; }
+  #|   catch (e) { return ""; }
+  #| }
+
+///|
+extern "js" fn generated_writer() -> String =
+  #| function() {
+  #|   return "web-" + Math.random().toString(36).slice(2, 10);
+  #| }
+
+///|
+extern "js" fn register_mutate(f : (String, String, Int) -> String) -> Unit =
+  #| function(f) { globalThis.moonMutate = f; }
+
+///|
+extern "js" fn register_render(f : (String, String, Bool) -> Unit) -> Unit =
+  #| function(f) { globalThis.moonRender = f; }
+
+///|
+fn choose_writer() -> String {
+  let injected = query_param("writer")
+  if injected != "" {
+    return injected
+  }
+  let stored = storage_get(WRITER_KEY)
+  if stored != "" {
+    return stored
+  }
+  let fresh = generated_writer()
+  storage_set(WRITER_KEY, fresh)
+  fresh
+}
+
+///|
+fn session_from(record : String, fallback_writer : String) -> @moonbit-crdt.Session {
+  match @moonbit-crdt.decode_local(record) {
+    @moonbit-crdt.LocalResult::Restored(saved) => @moonbit-crdt.Session::restore(saved)
+    @moonbit-crdt.LocalResult::LocalFailed(_) => {
+      let writer = if fallback_writer != "" {
+        fallback_writer
+      } else {
+        choose_writer()
+      }
+      @moonbit-crdt.Session::start(
+        @moonbit-crdt.Board::new(DOC_ID),
+        @moonbit-crdt.ReplicaIdentity::new(writer, 0L),
+      )
+    }
+  }
+}
+
+///|
+fn render(session : @moonbit-crdt.Session) -> Unit {
+  set_text("writer", session.writer())
+  set_text("view", session.view().render())
+}
+
+///|
+fn apply_op(session : @moonbit-crdt.Session, op : Int) -> Unit {
+  if op == 0 {
+    let next = session.view().length() + 1
+    let _ = session.create_card("Card \{next}", "todo")
+  } else if op == 1 {
+    let cards = session.view().cards()
+    if cards.length() > 0 {
+      let _ = session.rename_card(cards[0].id(), "Renamed")
+    }
+  } else if op == 2 {
+    let cards = session.view().cards()
+    if cards.length() > 0 {
+      let next_column = if cards[0].column() == "doing" { "todo" } else { "doing" }
+      let _ = session.move_card(cards[0].id(), next_column)
+    }
+  }
+}
+
+///|
+fn mutate(record : String, fallback_writer : String, op : Int) -> String {
+  let session = session_from(record, fallback_writer)
+  apply_op(session, op)
+  session.save_local()
+}
+
+///|
+fn render_record(record : String, fallback_writer : String, saved : Bool) -> Unit {
+  let session = session_from(record, fallback_writer)
+  render(session)
+  if saved {
+    set_text(
+      "status",
+      "saved locally (writer \{session.writer()}, clock \{session.clock()})",
+    )
+  } else {
+    set_text(
+      "status",
+      "not saved yet (writer \{session.writer()}, clock \{session.clock()})",
+    )
+  }
+}
+
+///|
+fn main {
+  register_mutate(fn(record : String, fallback_writer : String, op : Int) -> String {
+    mutate(record, fallback_writer, op)
+  })
+  register_render(fn(record : String, fallback_writer : String, saved : Bool) -> Unit {
+    render_record(record, fallback_writer, saved)
+  })
+}
