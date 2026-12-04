@@ -42,7 +42,15 @@ resumed reply_bytes=285 card=doing	A@1	Roadmap v4	urgent converged=true
 
 ## 2.1 P1 原型实测（临时副本，未合并）
 
-为避免只凭推断选路，在 `/tmp/p1-sim` 副本上试了 P1 的最小规则：看板至少 32 张卡、且本次请求涉及的变更卡超过总卡数一半时，回答改为一次全量回退（`fallback 1`）。小看板与单卡变更保持增量，副本内 `moon test` 为 61/61。
+为避免只凭推断选路，在 `/tmp/p1-sim` 副本上试了 P1 的最小规则：看板至少 32 张卡、且本次请求涉及的变更卡超过总卡数一半时，回答改为一次全量回退（`fallback 1`）。小看板与单卡变更保持增量，副本内 `moon test` 为 61/61。核心改动只有在 `answer_sync` 已有的 fallback 判定后追加：
+
+```moonbit
+if card_count >= 32 && changed_count * 2 > card_count {
+  fallback = true
+}
+```
+
+`changed_count` 是 `history` 中 `seq > n` 的不同卡数，`card_count` 是当前文档卡数；未合并进仓库。
 
 同一台机器背靠背运行 `moon run cmd/loads`：
 
