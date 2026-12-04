@@ -10,6 +10,7 @@ moon check
 moon test
 moon run cmd/main    # 四个原语
 moon run cmd/board   # 离线看板：编辑 -> 保存 -> 重启 -> 交换 -> 再编辑
+moon run cmd/sync    # 增量 -> 全量回退 -> 恢复增量（C02/C04）
 ```
 
 `moon test` 应输出 `Total tests: 60, passed: 60, failed: 0.`。四个验收故事对应以下测试，测试名可以在 `board_test.mbt` 中直接搜索：
@@ -223,4 +224,4 @@ let reply = b.answer_sync(a.sync_request())
 let _ = a.apply_sync_reply(reply)  // 或直接用 sync_pair(a, b)
 ```
 
-协议是 `moonboard-sync-request-v1` / `moonboard-sync-reply-v1` 文本：请求列出每个 writer 已应用的序号；回答按卡只发最新状态（删除发墓碑）。首次同步、历史为空或请求落在已裁剪断档时，回答回退为一次全量快照并把进度推进到该时钟。变更序号取本地写入时钟，重启后严格递增，不复用。`Session::history_length` / `forget_history` 用于观察和模拟历史裁剪。同步是成对的：每个副本只回答自己的 writer，只导入过快照的副本不能替第三方转发另一个 writer 的历史。实测边界：2,000 卡的单卡变更回复 338 B、应用 66 µs；长离线大面积变更时增量可能大于全量快照，见 BASELINE。
+协议是 `moonboard-sync-request-v1` / `moonboard-sync-reply-v1` 文本：请求列出每个 writer 已应用的序号；回答按卡只发最新状态（删除发墓碑）。首次同步、历史为空或请求落在已裁剪断档时，回答回退为一次全量快照并把进度推进到该时钟。变更序号取本地写入时钟，重启后严格递增，不复用。`Session::history_length` / `forget_history` 用于观察和模拟历史裁剪。同步是成对的：每个副本只回答自己的 writer，只导入过快照的副本不能替第三方转发另一个 writer 的历史。实测边界：2,000 卡的单卡变更回复 338 B、应用 66 µs；长离线大面积变更时增量可能大于全量快照，见 BASELINE。`moon run cmd/sync` 用 20 卡演示“增量 → 丢历史回退 → 恢复增量”，任一步视图不符即退出 1；收益、代价和待规划者确认的年度优化选项见 [PHASE_C.md](PHASE_C.md)。

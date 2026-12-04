@@ -65,6 +65,7 @@ export PATH="$HOME/.moon/bin:$PATH"
 moon run cmd/main
 moon run cmd/board
 moon run cmd/trace
+moon run cmd/sync      # C02/C04: incremental, full fallback, then incremental again
 
 # 3. run the test suite (60 tests: 36 unit + 10 property + 14 regression)
 moon test

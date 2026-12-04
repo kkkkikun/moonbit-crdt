@@ -62,6 +62,14 @@ of the update record.
   incremental sync, and drops a 500-change history to exercise the full
   snapshot fallback (`fallback 1` → `fallback 0`). Matrix and the pending
   real-release rows are in `docs/UPGRADE.md`.
+- C04 preparation: `moon run cmd/sync` demonstrates on a 20-card board a
+  286-byte incremental reply (full snapshot 1,105 B), a forced full-snapshot
+  fallback after `forget_history` (1,739 B, `Roadmap v3` restored), and the
+  return to incremental (285 B), exiting 1 on any mismatch. `docs/PHASE_C.md`
+  aggregates the measured gains/costs and records the annual optimization
+  choices (P1 threshold, P2 browser sync, P3 history compaction, P4 downstream
+  interface) for the planner. C04 stays open until C03 and the planner's
+  decision.
 
 ### Still open in B
 
