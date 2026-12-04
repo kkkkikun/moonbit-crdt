@@ -6,7 +6,7 @@
 
 | 项目 | 本地状态 | 实际公开状态 | 证据 |
 |---|---|---|---|
-| 候选源码包 | 已完成：`bash tools/make_candidate.sh` 生成 `dist/moonbit-crdt-0.1.0-candidate.tar.gz` + `.sha256` | 未上传 | 最近运行 SHA-256 `dc8f500d…`（重新打包会变，以同目录 `.sha256` 为准） |
+| 候选源码包 | 已完成：`bash tools/make_candidate.sh` 生成 `dist/moonbit-crdt-0.1.0-candidate.tar.gz` + `.sha256` | 未上传 | 最近运行 SHA-256 `41f87bba…`（重新打包会变，以同目录 `.sha256` 为准） |
 | 空目录安装 | 已完成：`bash tools/candidate_install_smoke.sh` | 不适用（本地） | 解压、校验、独立消费者输出 `todo	A@1	Candidate v2	trial` 与 `snapshots equal: true`；包内 `cmd/trace` 重放固定样例 |
 | 中文快速入门 | 已完成：[QUICKSTART.md](QUICKSTART.md) | 随仓库公开 | 命令均在本机执行过 |
 | 双端演示入口 | 已完成：CLI（`cmd/main`、`cmd/board`、`cmd/trace`）与浏览器（`web/`） | 随仓库公开 | 见 §3；浏览器验收脚本见 §5 |
@@ -69,7 +69,8 @@ python3 tools/fuzz_diff.py --cases 300 --seed 20261124 --moon-cmd "moon run cmd/
 python3 tools/trace_diff.py --cases 200 --seed 20261124 --moon-cmd "moon run cmd/trace --"
 bash tools/consumer_smoke.sh
 bash tools/candidate_install_smoke.sh
+python3 tools/sync_fault_injection.py
 NODE_PATH=<playwright-core> node tools/web_smoke.cjs http://localhost:8765 "<chrome>"
 ```
 
-最近实测：61/61 测试；200 例轨迹差分 0 不一致；候选包安装烟测通过；浏览器烟测输出 `[ok] web smoke`、`[ok] transport smoke`、`[ok] trace smoke`；C02 增量同步单卡回复 338 B/应用 66 µs（`docs/BASELINE.md`）；D01 本地升级矩阵通过（`docs/UPGRADE.md`）。录屏与外部试用尚未发生，不能记作已完成。
+最近实测：61/61 测试；同步故障注入 2/2 缺陷被对应测试捕获；200 例轨迹差分 0 不一致；候选包安装烟测通过；浏览器烟测输出 `[ok] web smoke`、`[ok] transport smoke`、`[ok] trace smoke`；C02 增量同步单卡回复 338 B/应用 66 µs（`docs/BASELINE.md`）；D01 本地升级矩阵通过（`docs/UPGRADE.md`）。录屏与外部试用尚未发生，不能记作已完成。
