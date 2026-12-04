@@ -75,6 +75,7 @@ bash tools/candidate_install_smoke.sh
 
 # 4. run the benchmarks
 moon bench
+moon run cmd/loads      # C01 full-state baselines (small/large/offline)
 
 # 5. run the cross-implementation differential harness
 python3 tools/fuzz_diff.py --cases 2500 --seed 20261124
@@ -900,7 +901,9 @@ moonbit-crdt/
 ├── web/                         static page, IndexedDB host and service worker
 ├── cmd/replay/                  replay engine used by the differential harness
 ├── cmd/trace/                   replays a board-trace-v1 artefact (B04)
+├── cmd/loads/                   C01 full-state baselines (small/large/offline)
 ├── docs/QUICKSTART.md           reproducible quick start, browser and trace replay
+├── docs/BASELINE.md             C01 measured loads: environment, output, interpretation
 ├── docs/CANDIDATE.md            candidate status: local vs. public, install, limits (B05)
 ├── docs/DEMO_SCRIPT.md          three-minute demo storyboard and narration
 ├── docs/TRIAL.md                external trial script, invite draft, feedback form
