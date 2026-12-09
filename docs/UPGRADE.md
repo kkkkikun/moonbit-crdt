@@ -1,6 +1,6 @@
 # D01 升级与长离线矩阵
 
-状态：2026-12-04，本地候选 `0.1.0`（未发布）。本文件只记录实际运行过的路径；依赖真实发布的格子保持“待发布”。
+状态：2026-12-09，`0.1.0` 已发布（registry + GitHub pre-release）。本文件只记录实际运行过的路径；后续版本的真实发布样本到达后继续扩充。
 
 ## 兼容矩阵
 
@@ -9,11 +9,12 @@
 | v1 可交换快照 `samples/snapshot_v1.txt` | 是 | 是 | 是 | — | `board_test.mbt` A05；`upgrade_test.mbt` D01 第 1 例 |
 | v1 本机恢复记录 `samples/local_v1.txt` | 是 | 是 | 是 | — | `upgrade_test.mbt` D01 第 1/2 例 |
 | 当前候选生成的 v1 工件 | 是 | 是 | 是 | 是 | `sync_test.mbt`、`upgrade_test.mbt` D01 第 3 例 |
-| 历次**真实发布**的快照 | 待发布 | 待发布 | 待发布 | 待发布 | 依赖 B05 registry 发布；发布后把每版归档样本放入 `samples/releases/` 并扩充测试 |
+| 真实发布 `0.1.0` 快照 `samples/releases/0.1.0/board_snapshot_v1.txt` | 是 | 是 | 是 | — | `upgrade_test.mbt` D01 第 1 例；样本由 registry 安装的 0.1.0 消费者生成 |
+| 后续真实发布的快照 | 待发布 | 待发布 | 待发布 | 待发布 | 每版归档到 `samples/releases/<version>/` 并扩充测试 |
 
 ## 已覆盖的四条路径
 
-1. **新引擎读取旧快照**：`upgrade_test.mbt` 第 1 例把固定 v1 快照解码为 `todo\tL@1\tLegacy\told`，用新身份 `N` 启动会话，新卡得到 `N@3`；重复投递旧快照不改变状态；重新编码后再解码逐字节稳定。
+1. **新引擎读取旧快照**：`upgrade_test.mbt` 第 1 例把固定 v1 快照解码为 `todo\tL@1\tLegacy\told`，用新身份 `N` 启动会话，新卡得到 `N@3`；重复投递旧快照不改变状态；重新编码后再解码逐字节稳定。同一例还读取 registry 发布的 0.1.0 快照：可见视图为 `backlog\tS@6\tPeer card\tpeer\ndoing\tR@1\tReleased\tv0.1.0`，删除卡 `R@5` 不可见；新身份 `U` 从 clock 8 继续写 `U@9`，重启后写 `U@11`。
 2. **旧记录重启再写**：同一例从 `samples/local_v1.txt` 恢复 writer `L`/clock 2，重启后新卡 `L@4`，旧卡标题保留。
 3. **离线追赶**：第 2 例让恢复后的 `L` 与只导入过快照的 `P` 各自离线编辑（`Legacy v2`、`P@3`），`sync_pair` 后两端具体字段一致且快照逐字节相同。
 4. **历史增长**：第 3 例在同一张卡上累计 500 次写入，先增量同步一次，再丢弃整段历史；落后 200 条的副本收到一次全量回退（`fallback 1`），随后一次写入恢复增量（`fallback 0`），两端最终快照相同。
@@ -27,10 +28,10 @@ moon run cmd/loads              # C01/C02 测量
 
 CI 的 `moon test` 步骤即覆盖本矩阵的本地部分；没有单独的升级脚本。新增格式版本时，必须同时新增一份固定旧工件与至少一条读取/重启/追赶断言，并保持 `decode_snapshot` 对未知版本报错且不修改本地文档。
 
-## 未完成的外部依赖
+## 后续版本
 
-“历次真实发布”需要先完成 B05 的 registry 发布。发布后：
+`0.1.0` 的 registry 样本已归档并进入 CI。后续每次发布：
 
-1. 每个发布版本归档一份快照与本机记录到 `samples/releases/<version>/`；
-2. 在 `upgrade_test.mbt` 增加遍历这些样本的测试（读取、重启、追赶、历史增长）；
-3. 把结果回填本表并把 D01 勾选。
+1. 把该版本的快照与本机记录归档到 `samples/releases/<version>/`；
+2. 在 `upgrade_test.mbt` 的现有 D01 用例中追加读取/重启/追赶断言（保持测试计数不变）；
+3. 把结果回填本表。

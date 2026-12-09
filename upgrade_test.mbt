@@ -1,14 +1,18 @@
-// Upgrade / long-offline matrix (D01, local part).
+// Upgrade / long-offline matrix (D01).
 //
-// These tests pin the two v1 artifacts a released engine could have produced:
-// an exchangeable snapshot and a local recovery record (`samples/`).  A new
-// engine must read both, keep editing without reusing an operation time, catch
-// up after a restart, and survive a dropped history.  The rows that need a
-// *real* published release stay open until B05 ships; see docs/UPGRADE.md.
+// These tests pin the v1 artifacts released engines produced: synthetic legacy
+// samples and the real 0.1.0 registry snapshot in `samples/releases/0.1.0/`.
+// A new engine must read both, keep editing without reusing an operation time,
+// catch up after a restart, and survive a dropped history.
 
 const LEGACY_SNAPSHOT : String = "moonbit-crdt-board-snapshot\nversion 1\ndoc board-legacy\nclock 2\ncard L@1\ntitle 1 0 L Legacy\ncolumn 1 0 L todo\ntaglive old L#0\ntagcount L 1\nend\n"
 
 const LEGACY_LOCAL : String = "moonbit-crdt-board-local\nversion 1\nwriter L\nclock 2\nsnapshot\n" + LEGACY_SNAPSHOT
+
+///|
+// Bytes produced by a consumer that installed kkkkikun/moonbit-crdt@0.1.0
+// from the registry (see samples/releases/0.1.0/README.md).
+const RELEASE_0_1_0_SNAPSHOT : String = "moonbit-crdt-board-snapshot\nversion 1\ndoc board-release-0.1.0\nclock 8\ndel R@5\ncard R@1\ntitle 2 0 R Released\ncolumn 3 0 R doing\ntaglive v0.1.0 R#0\ntagcount R 1\ncard R@5\ntitle 5 0 R Gone\ncolumn 5 0 R todo\ncard S@6\ntitle 6 0 S Peer%20card\ncolumn 6 0 S backlog\ntaglive peer S#0\ntagcount S 1\nend\n"
 
 ///|
 fn upgrade_title(s : @moonbit-crdt.Session, id : String) -> String {
@@ -54,6 +58,41 @@ test "D01: a v1 legacy snapshot is read by a new writer and survives a restart" 
     None => panic()
   }
   assert_eq(again.encode_snapshot(), encoded)
+  // The real 0.1.0 registry snapshot decodes to the same user-visible state.
+  let release = match @moonbit-crdt.decode_snapshot(RELEASE_0_1_0_SNAPSHOT).board() {
+    Some(b) => b
+    None => panic()
+  }
+  assert_eq(
+    release.view().render(),
+    "backlog\tS@6\tPeer card\tpeer\ndoing\tR@1\tReleased\tv0.1.0",
+  )
+  match release.view().find("R@5") {
+    None => ()
+    Some(_) => panic()
+  }
+  let upgraded = @moonbit-crdt.Session::start(
+    release,
+    @moonbit-crdt.ReplicaIdentity::new("U", 0L),
+  )
+  assert_eq(upgraded.clock(), 8L)
+  assert_eq(upgraded.create_card("After release", "todo"), "U@9")
+  assert_true(upgraded.rename_card("R@1", "Released v2"))
+  assert_eq(upgrade_title(upgraded, "R@1"), "Released v2")
+  assert_eq(upgrade_title(upgraded, "S@6"), "Peer card")
+  assert_true(upgraded.receive_snapshot(RELEASE_0_1_0_SNAPSHOT).is_ok())
+  match upgraded.view().find("R@5") {
+    None => ()
+    Some(_) => panic()
+  }
+  let release_record = match @moonbit-crdt.decode_local(upgraded.save_local()).record() {
+    Some(r) => r
+    None => panic()
+  }
+  let release_restart = @moonbit-crdt.Session::restore(release_record)
+  assert_eq(release_restart.clock(), 10L)
+  assert_eq(release_restart.create_card("Next", "doing"), "U@11")
+  assert_eq(upgrade_title(release_restart, "R@1"), "Released v2")
 }
 
 ///|

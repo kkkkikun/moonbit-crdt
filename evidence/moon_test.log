@@ -1,4 +1,4 @@
 # moon test
-# code fingerprint: 1fd39fa659142515206f0bf4c5fc27fbe8ab7105d47cf9f5004374a608952087
+# code fingerprint: 8f4445fd484e7b70e37563a11a65d4f34e3c8d93324b0c2deda5305ef48bc852
 $ moon test
 Total tests: 61, passed: 61, failed: 0.

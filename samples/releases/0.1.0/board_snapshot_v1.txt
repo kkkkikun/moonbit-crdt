@@ -1,0 +1,19 @@
+moonbit-crdt-board-snapshot
+version 1
+doc board-release-0.1.0
+clock 8
+del R@5
+card R@1
+title 2 0 R Released
+column 3 0 R doing
+taglive v0.1.0 R#0
+tagcount R 1
+card R@5
+title 5 0 R Gone
+column 5 0 R todo
+card S@6
+title 6 0 S Peer%20card
+column 6 0 S backlog
+taglive peer S#0
+tagcount S 1
+end
