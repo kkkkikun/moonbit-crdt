@@ -36,9 +36,11 @@ moon test
 moon run cmd/board
 moon run cmd/trace
 
-# 4) 空目录消费者（在自己的项目里导入）
-#    按 docs/QUICKSTART.md §2 创建 moon.work 与 consumer 模块
+# 4) 空目录消费者（registry 安装）
+#    按 docs/QUICKSTART.md §2：
+#    moon add kkkkikun/moonbit-crdt@0.1.0
 #    预期视图：todo	C@1	Consumer card v2
+#    registry 不可达时，再用同一节的 workspace 方式。
 
 # 5) 浏览器（可选，需要本机 Chrome）
 bash tools/build_web.sh
@@ -66,7 +68,7 @@ python3 -m http.server 8765 --directory web
 ## 5.1 常见卡点与已实测处理
 
 - `moon: command not found`：按 QUICKSTART §1 安装，并把 `$HOME/.moon/bin` 加入 `PATH`；记录 `moon version --all`（本轮基线为 `0.1.20261126`）。
-- 直接 `moon add kkkkikun/moonbit-crdt` 失败：包尚未发布到 registry；按 QUICKSTART §2 用 `moon.work` 把解压目录与消费者模块并列，`@version` 在 workspace 内会被忽略。
+- `moon add kkkkikun/moonbit-crdt@0.1.0` 失败：先确认 registry 可达与包名拼写；仍失败时按 QUICKSTART §2 用 `moon.work` 把解压目录与消费者模块并列，`@version` 在 workspace 内会被忽略。
 - 端口 8765 被占用：换端口，例如 `python3 -m http.server 8766 --directory web`，并同步修改浏览器地址；浏览器自动化是可选项，手工双端操作即可。
 - 在 WSL 内启动 Windows Chrome 做 Playwright 自动化会报远程调试管道错误：改为在 Windows 侧运行 Node/Chrome，访问 WSL 的静态服务；试用本身不需要这一步。
 - 重复解压后出现旧 `_build` 或临时目录混用：删掉旧目录，从空的解压目录重新开始。

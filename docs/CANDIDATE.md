@@ -1,6 +1,6 @@
 # 参赛候选（B05）
 
-状态日期：2026-12-09。发布版本定为 `0.1.0`；发布准备已完成，**实际发布、录像与外部试用仍以 §1 状态表为准**。
+状态日期：2026-12-09。`0.1.0` 已发布到 MoonBit registry 与 GitHub pre-release；录像与外部试用仍以 §1 状态表为准。
 
 ## 1. 本地完成与实际公开状态
 
@@ -13,7 +13,9 @@
 | 三分钟录像 | 脚本与旁白已完成（[DEMO_SCRIPT.md](DEMO_SCRIPT.md)） | **未录制**：需要负责人实际录屏并观看 | 录制后把文件/链接填到此处 |
 | 限制说明 | 已完成：§4 | 随仓库公开 | — |
 | 外部试用 | 材料已完成（[TRIAL.md](TRIAL.md)） | **未开始**：需要负责人邀请两位开发者（B06） | 反馈到达后在此记录 |
-| registry 发布 / 赛事提交 | 0.1.0 发布准备完成：元数据、安装文档与首版说明已就绪 | **未发布、未提交**：等待推送与发布操作 | `moon package --list` 不再警告缺少 `repository`；dry-run 待登录后执行 |
+| registry 发布 | 已完成 | **已发布 `0.1.0`**（2026-12-09） | https://mooncakes.io/docs/kkkkikun/moonbit-crdt；registry 消费者 `moon add` 实测运行输出 `3` |
+| GitHub Release | 已完成 | **公开 pre-release `v0.1.0`** | 附件 `moonbit-crdt-0.1.0.tar.gz` SHA-256 `f11ba1c4…`；https://github.com/kkkkikun/moonbit-crdt/releases/tag/v0.1.0 |
+| 赛事提交 | 未执行 | **未提交** | 需要赛事账户与提交入口 |
 
 ## 2. 候选包安装（空目录）
 
@@ -25,7 +27,13 @@ bash tools/make_candidate.sh
 bash tools/candidate_install_smoke.sh
 ```
 
-候选包是源码归档，不是 registry 包。外部项目在 `moon.work` 中把解压目录和消费者模块并列为成员，`moon.mod` 写 `"kkkkikun/moonbit-crdt@0.1.0"`；workspace 会从本地目录解析，而不是 mooncakes.io。registry 发布后可直接 `moon add kkkkikun/moonbit-crdt`（尚未发生）。
+候选包是源码归档，用于离线或固定源码验证；常规外部项目现在可以直接从 registry 安装：
+
+```sh
+moon add kkkkikun/moonbit-crdt@0.1.0
+```
+
+registry 不可达时，再在 `moon.work` 中把解压目录和消费者模块并列为成员；workspace 会从本地目录解析。0.1.0 的 registry 空目录安装已实测（消费者运行输出 `3`）。
 
 ## 3. 双端演示入口
 
@@ -50,7 +58,7 @@ python3 -m http.server 8765 --directory web
 
 ## 4. 限制
 
-- 包未发布到 registry；外部接入需要 workspace（或等发布）。
+- 0.1.0 已发布到 registry；后续修复需要发布新版本，registry 不可达时仍可用 workspace。
 - 浏览器传输只在同一浏览器进程内通过 BroadcastChannel 交换全量快照；浏览器尚未接入库的增量同步（库已提供，见 QUICKSTART §8），跨设备传输未实现。
 - 列内顺序固定按 `(列名, 卡片 ID)`；没有拖拽精确排序。
 - 快照为全量状态；长期离线历史增长尚未压缩（D 阶段评估）。
@@ -73,4 +81,4 @@ python3 tools/sync_fault_injection.py
 NODE_PATH=<playwright-core> node tools/web_smoke.cjs http://localhost:8765 "<chrome>"
 ```
 
-最近实测：61/61 测试；同步故障注入 2/2 缺陷被对应测试捕获；200 例轨迹差分 0 不一致；候选包安装烟测通过；浏览器烟测输出 `[ok] web smoke`、`[ok] transport smoke`、`[ok] trace smoke`；C02 增量同步单卡回复 338 B/应用 66 µs（`docs/BASELINE.md`）；D01 本地升级矩阵通过（`docs/UPGRADE.md`）。录屏与外部试用尚未发生，不能记作已完成。
+最近实测：61/61 测试；同步故障注入 2/2 缺陷被对应测试捕获；200 例轨迹差分 0 不一致；候选包安装烟测通过；浏览器烟测输出 `[ok] web smoke`、`[ok] transport smoke`、`[ok] trace smoke`；registry 空目录消费者 `moon add kkkkikun/moonbit-crdt@0.1.0` 编译并运行输出 `3`；C02 增量同步单卡回复 338 B/应用 66 µs（`docs/BASELINE.md`）；D01 本地升级矩阵通过（`docs/UPGRADE.md`）。录屏与外部试用尚未发生，不能记作已完成。
