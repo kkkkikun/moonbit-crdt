@@ -9,7 +9,7 @@
 > behave as specified, and that shows its own teeth when it does not.
 
 [![license](https://img.shields.io/badge/license-Apache--2.0-blue)](LICENSE)
-[![moon](https://img.shields.io/badge/moon-0.1.20261119-informational)](https://www.moonbitlang.com/download/)
+[![moon](https://img.shields.io/badge/moon-0.1.20261126-informational)](https://www.moonbitlang.com/download/)
 [![author](https://img.shields.io/badge/author-kkkkikun-8250df)](https://github.com/kkkkikun)
 
 ---
@@ -93,13 +93,9 @@ python3 tools/coverage_report.py --cases 2500 --seed 20261124
 
 Using it from another MoonBit project:
 
-> **Precondition:** the import below only resolves once the module has been
-> published to the MoonBit registry (`moon publish`). **This package has not
-> been published** — the registry is not reachable from the development
-> environment, so `import { "kkkkikun/moonbit-crdt" }` does not resolve from
-> an outside project yet. Inside this repository the very same import is used
-> by `cmd/main` and `cmd/replay`, which import the module by the name in
-> `moon.mod`.
+```sh
+moon add kkkkikun/moonbit-crdt@0.1.0
+```
 
 ```moonbit
 import { "kkkkikun/moonbit-crdt" }
@@ -109,6 +105,10 @@ let other = @moonbit-crdt.GCounter::new().inc("node-2", 1L)
 let merged = @moonbit-crdt.GCounter::merge(counter, other)
 println(merged.value())   // 2
 ```
+
+If the registry is unreachable (offline or mirror-only environments), the
+workspace fallback in [docs/QUICKSTART.md §2](docs/QUICKSTART.md) resolves the
+same import from a local checkout.
 
 ---
 
@@ -773,10 +773,10 @@ application, because a merge happens on every sync.
 
 | Benchmark | Time (mean ± σ) |
 |---|---|
-| `gcounter merge` (1000 entries) | **79.33 µs ± 4.72 µs** |
-| `orset merge` (1000 elements) | **205.59 µs ± 8.58 µs** |
-| `orset add` (1000 sequential adds) | **8.90 ms ± 1.43 ms** |
-| `lwwregister merge` (1000 keys) | **92.95 µs ± 2.87 µs** |
+| `gcounter merge` (1000 entries) | **78.90 µs ± 5.25 µs** |
+| `orset merge` (1000 elements) | **226.08 µs ± 28.39 µs** |
+| `orset add` (1000 sequential adds) | **8.68 ms ± 1.16 ms** |
+| `lwwregister merge` (1000 keys) | **93.19 µs ± 5.50 µs** |
 
 The benchmark names above are the ones `moon bench` prints. "1000 entries" means 1000
 distinct replica keys (one increment each) — a counter with a single key would make the
@@ -790,7 +790,7 @@ verbatim from `evidence/bench.log`; regenerate them with `bash tools/regenerate_
 > fingerprint, so a log can always be traced to the tree that produced it.
 >
 > The load the machine was under during this particular run is recorded in
-> `evidence/environment.txt` as `load-average`; this run was taken at **0.30**
+> `evidence/environment.txt` as `load-average`; this run was taken at **0.10**
 > on a 16-core WSL2 host. Earlier recorded runs on a shared 32-core server at a
 > load average around 120 were roughly twice as slow for the same code, so the
 > absolute numbers are only comparable within one log. **If you re-run

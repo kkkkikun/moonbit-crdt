@@ -2,11 +2,45 @@
 
 All notable changes to `moonbit-crdt` are recorded here.
 
-The project is **not published to the MoonBit registry yet** (see `README.md`
-§2), so there are no release tags. The headings below name the **states of
-`main`** that the independent reviews examined, with the commit they were
-made at — the commit history, the issues and the pull requests carry the rest
-of the update record.
+`0.1.0` is the first tagged public release. The entries below it name the
+**states of `main`** that the independent reviews examined, with the commit
+they were made at — the commit history and the tests carry the rest of the
+record.
+
+## 0.1.0 — first public release (2026-12-09)
+
+Install with `moon add kkkkikun/moonbit-crdt@0.1.0`.
+
+### Added
+
+- Four CRDT primitives: `GCounter`, `PNCounter`, `ORSet`, `LWWRegister`.
+- The offline board engine: `Board`, `Session`, stable `writer@time` card ids,
+  LWW title/column, OR-Set tags, delete tombstones, and the v1 snapshot /
+  local recovery codec.
+- Incremental sync (`Session::sync_request`, `answer_sync`,
+  `apply_sync_reply`, `sync_pair`) with per-writer progress and a full-snapshot
+  fallback when the retained history has a gap.
+- Application trace replay (`moonboard-trace-v1`), the independent Python
+  reference model, and the browser host.
+
+### Verification
+
+- `moon test`: 61/61 (37 unit + 10 property + 14 regression).
+- Differential harness: 1,200 fixed-seed cases against the Python reference,
+  0 mismatches; 200 generated traces, 0 mismatches.
+- Sync fault injection: 2/2 injected defects caught; stress campaigns of
+  40 seeds × 400 steps and 100 seeds × 600 steps passed.
+- Measured on WSL2 / AMD Ryzen 7 8845H; exact commands and numbers are in
+  `docs/BASELINE.md` and `evidence/`.
+
+### Known limitations
+
+- The browser host still exchanges full snapshots; it does not yet use the
+  library's incremental sync, and there is no cross-device transport.
+- Offline history grows until `Session::forget_history`; a replica that falls
+  behind a trimmed range receives one full snapshot.
+- Columns are ordered by `(column, card id)`; no drag-and-drop ordering.
+- External user trials have not happened yet.
 
 ## Unreleased — v0.3 browser host (in progress, 2026-12-04)
 

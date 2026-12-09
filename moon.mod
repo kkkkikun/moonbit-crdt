@@ -6,6 +6,8 @@ readme = "README.md"
 
 license = "Apache-2.0"
 
+repository = "https://github.com/kkkkikun/moonbit-crdt"
+
 keywords = [
   "crdt",
   "replication",

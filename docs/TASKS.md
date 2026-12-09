@@ -39,6 +39,7 @@
     - 文档：`docs/QUICKSTART.md`（中文快速入门，含空目录接入、浏览器、轨迹）、`docs/CANDIDATE.md`（本地 vs 公开状态、安装、双端入口、限制、自检清单）、`docs/DEMO_SCRIPT.md`（三分钟分镜与旁白）、`docs/TRIAL.md`（试用步骤、常见卡点、反馈问题、邀请草稿）。
     - 本地已运行：61/61 测试、一致性门禁与自测、200 例轨迹差分 0 不一致、`consumer_smoke.sh`、`candidate_install_smoke.sh`、`moon run cmd/sync`、浏览器 B01–B04 烟测（C02/D01 后重跑通过，输出 `[ok] web smoke` / `[ok] transport smoke` / `[ok] trace smoke`）。另在 `/tmp/ci-sim` 干净副本（去掉 `.git`/`_build`/`dist`）按 CI 步骤全流程重跑通过：check、61/61、门禁自测、同步故障注入 2/2、指纹自测 36 files、bench 4/4、1200 例差分 0 不一致、轨迹样例+30 例种子差分、覆盖率全分支、原语故障注入 2/2、`cmd/main`/`cmd/board`、独立消费者。
     - 未发生（依赖负责人/账户）：registry 发布、赛事提交、三分钟录像的实际录制与观看、外部邀请。`docs/CANDIDATE.md` §1 已逐项记录。
+  - 进展（2026-12-09）：发布版本定为 `0.1.0`。已完成本地 release-prep：`moon.mod` 补 `repository`；README/QUICKSTART 改为 registry 优先并保留 workspace 回退；CHANGELOG 增 0.1.0 首版说明与已知限制；证据重生成。远端 main 仍落后本地 34 个提交，待负责人授权推送、打 tag、发布 registry 与 GitHub pre-release。
   - 完成条件：负责人录屏并按 `DEMO_SCRIPT.md` 检查表观看；确认公开发布/赛事提交状态；将结果回填 `CANDIDATE.md`。
 - [ ] **B06 外部试用**（依赖 B05，和 C01 可并行）。负责人邀请两位开发者，目标一位独立跑通；实施者根据真实反馈修复首个接入障碍，复测并记录耗时。等待反馈期间推进 C01。
 

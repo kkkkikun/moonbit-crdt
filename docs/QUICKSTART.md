@@ -38,7 +38,13 @@ todo	A@4	Second
 
 ## 2. 从空目录接入（独立消费项目）
 
-当前包**尚未发布到 MoonBit registry**，所以 `import` 不能直接从 mooncakes.io 解析。可复现的本地方式是：把本仓库和一个空消费模块放进同一个 workspace，workspace 会用本地源码代替 registry。
+优先从 MoonBit registry 安装：
+
+```sh
+moon add kkkkikun/moonbit-crdt@0.1.0
+```
+
+如果所在环境无法访问 registry（离线或只配置了镜像），把本仓库和一个空消费模块放进同一个 workspace；workspace 会用本地源码代替 registry。
 
 最快的一键检查（会自行创建临时目录，不修改本仓库）：
 
@@ -128,7 +134,7 @@ todo	C@1	Consumer card v2
 
 （同样省略了空标签列末尾的制表符。）
 
-注意：`@version` 在 workspace 内被忽略，依赖从本地源码解析；这是 MoonBit 对未发布模块的推荐做法。发布到 registry 后，外部项目可以直接 `moon add kkkkikun/moonbit-crdt`，无需 workspace。
+注意：`@version` 在 workspace 内被忽略，依赖从本地源码解析；这是 registry 不可达时的本地替代方式。registry 可达时，外部项目直接用 `moon add kkkkikun/moonbit-crdt@0.1.0`，无需 workspace。
 
 ## 3. 浏览器宿主（B01–B03）
 
@@ -200,12 +206,12 @@ python3 tools/trace_diff.py --cases 200 --seed 20261124 \
 - 本机恢复记录包含 writer 身份和时钟，**不要**把它复制到新设备当作共享快照；新设备应导入可交换快照并用自己的 `ReplicaIdentity`。
 - 未知版本、截断输入和错误文档都会返回错误，且不会修改本地文档（见 `A05: unknown version, truncation and wrong document are errors`）。
 
-## 6. 已知限制（v0.2/v0.3 进行中）
+## 6. 已知限制（0.1.0）
 
 - 列内顺序按 `(列名, 卡片 ID)` 稳定排序，尚未提供拖拽精确排序。
 - 库已提供增量同步（见 §8），但浏览器宿主仍只交换全量快照；跨设备传输与浏览器端增量接入尚未实现。
 - 变更日志在调用 `Session::forget_history` 前会持续增长；历史被裁剪后，落后太多的副本会收到一次全量快照。
-- 外部接入依赖 workspace 或发布；registry 发布和真人试用尚未发生。
+- 外部接入优先使用 registry；registry 不可达时用 workspace。真人试用尚未发生。
 
 ## 7. 全量基线（C01）
 
