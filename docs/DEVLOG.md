@@ -9,6 +9,7 @@
 - **合规材料**：`docs/PROPOSAL.md`（已通过初审的申报书存档）、`docs/PROPOSAL_ALIGNMENT.md`、`docs/PROVENANCE.md`、`docs/ECOSYSTEM.md`；CI 增加 wasm-gc / JS / native 构建与检查；`.mailmap` 统一提交身份。
 - **方向确认**：参赛方向为“新项目申报-参与季度评选”；三分钟录像降级为可选展示材料。
 - **主线确定**：不做“又一个 CRDT 库”，改为“长期离线仍可靠的同步引擎 + 跨设备传输 + 参考应用”。本赛季度四个 Sprint 见 `docs/ROADMAP.md` 第六节。
+- **路线落地**：GitHub milestone `0.2.0` / `0.3.0` / `1.0`，Issues #5–#22 覆盖 S1–S4，每个 Issue 内含可观察验收与建议 PR 拆分；新增 `CONTRIBUTING.md` 与 Issue/PR 模板。
 
 ## 下一步
 

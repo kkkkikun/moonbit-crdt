@@ -67,10 +67,10 @@
 
 定位与 Sprint 划分见 `docs/ROADMAP.md` 第六节；Issue 与 PR 拆分见 GitHub milestone。每个 Sprint 结束更新本节验收记录。
 
-- [ ] **E01 S1 浏览器接入库的增量同步**。把 `sync.mbt` 的 `sync_request` / `answer_sync` / `apply_sync_reply` 接到 `cmd/web` 与 `web/host.js`，替换全量广播并保留断档回退。验收：两个浏览器只传变化卡；重复、乱序、断档回退后两端视图与快照一致；`tools/web_smoke.cjs` 覆盖增量路径。
-- [ ] **E02 S2 WebSocket relay 与跨设备同步**。用 MoonBit 实现只转发不合并的 relay，浏览器与 CLI 共用同一套同步消息。验收：两个设备经 relay 同步；relay 断开重连后收敛；relay 不解析业务状态。
-- [ ] **E03 S3 历史压缩与墓碑回收**。定义长期离线副本回归语义，实现历史压缩与墓碑回收。验收：长期离线副本回归后已删除数据仍不可见；落后太多的副本回退全量；给出压缩前后字节与耗时对照。
-- [ ] **E04 S4 JS/TS SDK、文档站与 0.2.0 发布**。提供 JS/TS 封装与类型、文档站骨架、示例集，并发布 0.2.0。验收：新项目在 10 分钟内跑通示例；`moon add` 与 npm 安装均可用；`CHANGELOG.md` 记录新增、验证与限制。
+- [ ] **E01 S1 浏览器接入库的增量同步**（Issues #5–#9，milestone `0.2.0`）。把 `sync.mbt` 的 `sync_request` / `answer_sync` / `apply_sync_reply` 接到 `cmd/web` 与 `web/host.js`，替换全量广播并保留断档回退。验收：两个浏览器只传变化卡；重复、乱序、断档回退后两端视图与快照一致；`tools/web_smoke.cjs` 覆盖增量路径。
+- [ ] **E02 S2 WebSocket relay 与跨设备同步**（Issues #10–#13）。用 MoonBit 实现只转发不合并的 relay，浏览器与 CLI 共用同一套同步消息。验收：两个设备经 relay 同步；relay 断开重连后收敛；relay 不解析业务状态。
+- [ ] **E03 S3 历史压缩与墓碑回收**（Issues #14–#18）。定义长期离线副本回归语义，实现历史压缩与墓碑回收。验收：长期离线副本回归后已删除数据仍不可见；落后太多的副本回退全量；给出压缩前后字节与耗时对照。
+- [ ] **E04 S4 JS/TS SDK、文档站与 0.2.0 发布**（Issues #19–#22）。提供 JS/TS 封装与类型、文档站骨架、示例集，并发布 0.2.0。验收：新项目在 10 分钟内跑通示例；`moon add` 与 npm 安装均可用；`CHANGELOG.md` 记录新增、验证与限制。
 
 ## 验收命令
 
@@ -90,5 +90,5 @@ python3 tools/fuzz_diff.py --cases 300 --seed 20261124 --max-ops 12 --moon-cmd "
 
 - 当前：A 组（v0.2）、B01–B05、C01、C02、D01 已完成；C04 演示与瓶颈选项已备好，等待 C03 与规划者决定；B06 待邀请。参赛方向为“新项目申报-参与季度评选”，申报书已通过初审。
 - 最近验收：C02 增量同步——同文档进度交换、按卡合并的缺失变更传输与历史断档的全量回退。单卡变更回复 338 B/应用 66 µs（2,000 卡看板；全量 122,653 B/42,833 µs）；长离线大面积变更的增量交换 145,164 B/321 ms，高于两份全量快照，边界记录在 `docs/BASELINE.md`。D01 本地三例已加入 `upgrade_test.mbt`，另加固定种子三副本压力测试（61/61 测试，修正旧回复投递对象并让重启分支可达后 40 种子 × 400 步全过，另 100 种子 × 600 步全过），矩阵见 `docs/UPGRADE.md`；`tools/sync_fault_injection.py` 实测 2/2 同步缺陷被测试捕获。2026-12-04 另在 `/tmp/ci-sim` 干净副本按 CI 全流程重跑通过（check、61/61、两项门禁自测、同步故障注入 2/2、bench、差分/轨迹/覆盖率、原语故障注入 2/2、演示与独立消费者）；压力测试修正后又在新干净副本 `/tmp/ci-final` 按同一流程复核通过（check、61/61、两项门禁自测、同步故障注入 2/2、指纹 36 files、bench 4 项、1200 例差分 0 不一致、轨迹样例+30 例种子差分、覆盖率、原语故障注入 2/2、`cmd/main`/`cmd/board`、独立消费者）。C04 准备材料：`moon run cmd/sync` 与 `docs/PHASE_C.md`。2026-12-09：`0.1.0` 发布——`main` 推送后 GitHub CI 全绿，`moon publish` 返回 200，registry 构建 `success`；GitHub pre-release `v0.1.0` 附件 SHA-256 `f11ba1c4…`；空目录消费者 `moon add` 运行输出 `3`。同日 D01 完成：该消费者生成的发布快照进入 `upgrade_test.mbt`，`moon test` 61/61。
-- 下一步：C03 下游接入依赖负责人邀请的真实下游（B06）；C04 需在下游负载上复测并等规划者确认年度优化范围（P1 原型：仅阈值 111 KB/710 ms，阈值+原始快照块 76 KB/81–86 ms，基线 145 KB/364 ms；选项为“P1 + 快照承载改造”或 P3，见 `docs/PHASE_C.md` §2.1）。D01 已完成：0.1.0 快照在 `samples/releases/0.1.0/` 并由 `upgrade_test.mbt` 覆盖。合规材料已补齐（PROPOSAL/PROPOSAL_ALIGNMENT/PROVENANCE/ECOSYSTEM、CI 构建覆盖、`.mailmap`）；下一步是把持续开发主线写进 ROADMAP。
+- 下一步：C03 下游接入依赖负责人邀请的真实下游（B06）；C04 需在下游负载上复测并等规划者确认年度优化范围（P1 原型：仅阈值 111 KB/710 ms，阈值+原始快照块 76 KB/81–86 ms，基线 145 KB/364 ms；选项为“P1 + 快照承载改造”或 P3，见 `docs/PHASE_C.md` §2.1）。D01 已完成：0.1.0 快照在 `samples/releases/0.1.0/` 并由 `upgrade_test.mbt` 覆盖。合规材料已补齐（PROPOSAL/PROPOSAL_ALIGNMENT/PROVENANCE/ECOSYSTEM、CI 构建覆盖、`.mailmap`）；持续开发主线已写入 ROADMAP 第六节，并在 GitHub 建立 milestone `0.2.0`/`0.3.0`/`1.0` 与 Issues #5–#22（S1–S4）。下一步从 #5 开始实现 S1。
 - 外部依赖：B06 需要负责人邀请两位开发者；规划者需确认年度优化范围。浏览器测试使用本机 Chrome（headless）与 WSL 静态服务，已实测。三分钟录像为可选展示材料。
