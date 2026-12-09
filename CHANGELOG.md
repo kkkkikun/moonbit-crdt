@@ -42,6 +42,20 @@ Install with `moon add kkkkikun/moonbit-crdt@0.1.0`.
 - Columns are ordered by `(column, card id)`; no drag-and-drop ordering.
 - External user trials have not happened yet.
 
+## Unreleased — 赛事合规与可追溯性（2026-12-09）
+
+### Added
+
+- `docs/PROPOSAL.md`（已通过初审的申报书存档，联系方式已移除）与 `docs/PROPOSAL_ALIGNMENT.md`（申报承诺 vs 交付、三个使用场景的可运行证据、本期贡献）。
+- `docs/PROVENANCE.md`：原创性、学术参考范围、第三方依赖许可证与仓库生成物来源。
+- `docs/ECOSYSTEM.md`：mooncakes.io 重叠审计与差异化说明。
+- `.mailmap`：统一三个提交身份。
+
+### Changed
+
+- CI 增加 `moon build`（wasm-gc）、`moon build --target js cmd/web` 与 `moon check --target native`，覆盖章程要求的检查、构建与测试。
+- 三分钟演示录像降级为可选展示材料（负责人决定；赛事章程与初审通知均未要求视频）。
+
 ## Unreleased — v0.3 browser host (in progress, 2026-12-04)
 
 ### Added

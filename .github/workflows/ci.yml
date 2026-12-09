@@ -58,6 +58,22 @@ jobs:
           export PATH="$HOME/.moon/bin:$PATH"
           moon check
 
+      # The acceptance checklist requires CI to cover check, build and test.
+      - name: moon build (wasm-gc)
+        run: |
+          export PATH="$HOME/.moon/bin:$PATH"
+          moon build
+
+      - name: moon build --target js cmd/web
+        run: |
+          export PATH="$HOME/.moon/bin:$PATH"
+          moon build --target js cmd/web
+
+      - name: moon check --target native
+        run: |
+          export PATH="$HOME/.moon/bin:$PATH"
+          moon check --target native
+
       # Measured facts about `moon test` (MoonBit 0.1.20261119): removing
       # `moon.pkg` makes both `moon test` and `moon check` exit **255**; only
       # removing the *test file* while `moon.pkg` stays intact makes `moon

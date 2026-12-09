@@ -1,6 +1,6 @@
 # 参赛候选（B05）
 
-状态日期：2026-12-09。`0.1.0` 已发布到 MoonBit registry 与 GitHub pre-release；录像与外部试用仍以 §1 状态表为准。
+状态日期：2026-12-09。`0.1.0` 已发布到 MoonBit registry 与 GitHub pre-release。参赛方向为**新项目申报-参与季度评选**（已通过报名初审）；三分钟录像已由负责人降级为可选展示材料。
 
 ## 1. 本地完成与实际公开状态
 
@@ -10,12 +10,12 @@
 | 空目录安装 | 已完成：`bash tools/candidate_install_smoke.sh` | 不适用（本地） | 解压、校验、独立消费者输出 `todo	A@1	Candidate v2	trial` 与 `snapshots equal: true`；包内 `cmd/trace` 重放固定样例 |
 | 中文快速入门 | 已完成：[QUICKSTART.md](QUICKSTART.md) | 随仓库公开 | 命令均在本机执行过 |
 | 双端演示入口 | 已完成：CLI（`cmd/main`、`cmd/board`、`cmd/trace`）与浏览器（`web/`） | 随仓库公开 | 见 §3；浏览器验收脚本见 §5 |
-| 三分钟录像 | 脚本与旁白已完成（[DEMO_SCRIPT.md](DEMO_SCRIPT.md)） | **未录制**：需要负责人实际录屏并观看 | 录制后把文件/链接填到此处 |
+| 三分钟录像 | 脚本与旁白已完成（[DEMO_SCRIPT.md](DEMO_SCRIPT.md)） | **已降级为可选展示材料**（负责人决定，非验收要求） | 需要时按脚本录制 |
 | 限制说明 | 已完成：§4 | 随仓库公开 | — |
 | 外部试用 | 材料已完成（[TRIAL.md](TRIAL.md)） | **未开始**：需要负责人邀请两位开发者（B06） | 反馈到达后在此记录 |
 | registry 发布 | 已完成 | **已发布 `0.1.0`**（2026-12-09） | https://mooncakes.io/docs/kkkkikun/moonbit-crdt；registry 消费者 `moon add` 实测运行输出 `3` |
 | GitHub Release | 已完成 | **公开 pre-release `v0.1.0`** | 附件 `moonbit-crdt-0.1.0.tar.gz` SHA-256 `f11ba1c4…`；https://github.com/kkkkikun/moonbit-crdt/releases/tag/v0.1.0 |
-| 赛事提交 | 未执行 | **未提交** | 需要赛事账户与提交入口 |
+| 赛事报名 | 已提交申报书 | **已通过报名初审**（新项目申报-参与季度评选） | [PROPOSAL.md](PROPOSAL.md)；组委会初审通过邮件 |
 
 ## 2. 候选包安装（空目录）
 

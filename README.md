@@ -918,9 +918,13 @@ moonbit-crdt/
 ├── docs/CANDIDATE.md            candidate status: local vs. public, install, limits (B05)
 ├── docs/DEMO_SCRIPT.md          three-minute demo storyboard and narration
 ├── docs/TRIAL.md                external trial script, invite draft, feedback form
+├── docs/PROPOSAL.md             approved competition proposal (contact details removed)
+├── docs/PROPOSAL_ALIGNMENT.md   proposal vs. delivery, the three scenarios, this cycle's work
+├── docs/PROVENANCE.md           originality, academic references, dependency licences
+├── docs/ECOSYSTEM.md            registry overlap audit and differentiation
 ├── samples/snapshot_v1.txt      fixed v1 snapshot sample used by the compatibility test
 ├── samples/trace_v1.txt         fixed board-trace-v1 sample downloaded by the demo
-├── .github/workflows/ci.yml     CI: check / test / bench / differential / coverage / fault injection
+├── .github/workflows/ci.yml     CI: check / build / test / bench / differential / coverage / fault injection
 ├── CHANGELOG.md                 the update record: what changed in which version
 ├── tools/
 │   ├── reference_crdt.py        reference implementation (Python)
