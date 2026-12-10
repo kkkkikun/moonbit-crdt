@@ -240,7 +240,7 @@ python3 tools/trace_diff.py --cases 200 --seed 20261124 \
 ## 6. 已知限制（0.1.0）
 
 - 列内顺序按 `(列名, 卡片 ID)` 稳定排序，尚未提供拖拽精确排序。
-- 浏览器宿主已接入库的增量同步（见 §8），但仍限于同一浏览器进程内的 BroadcastChannel；跨设备传输尚未实现。
+- 浏览器宿主已接入库的增量同步（见 §8）；跨设备传输经 relay 已实现并验收（浏览器 + CLI 两个副本，断线期间各编辑一卡，重连后收敛；`tools/cross_device_smoke.cjs` 输出 `[ok] cross-device smoke`，2026-12-11 实测），尚未经真人试用。
 - 变更日志在调用 `Session::forget_history` 前会持续增长；历史被裁剪后，落后太多的副本会收到一次全量快照。
 - 外部接入优先使用 registry；registry 不可达时用 workspace。真人试用尚未发生。
 
