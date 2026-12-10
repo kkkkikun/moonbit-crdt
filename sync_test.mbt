@@ -193,6 +193,42 @@ test "C02: a restarted replica with a history gap falls back to a snapshot" {
   assert_true(b.apply_sync_reply(next).is_ok())
   assert_eq(sync_title(b, second), "Two v3")
   assert_eq(resumed.export_snapshot(), b.export_snapshot())
+  // When the retained change log is persisted too (S1-4), the same restart
+  // answers incrementally instead of falling back.
+  let log = resumed.export_history()
+  assert_true(log.contains("moonbit-crdt-change-log-v1"))
+  assert_true(log.contains("change "))
+  let record2 = match @moonbit-crdt.decode_local(resumed.save_local()).record() {
+    Some(r) => r
+    None => panic()
+  }
+  let rehydrated = @moonbit-crdt.Session::restore(record2)
+  assert_eq(rehydrated.history_length(), 0)
+  rehydrated.import_history(log)
+  assert_eq(rehydrated.export_history(), log)
+  assert_true(rehydrated.rename_card(first, "After rehydrate"))
+  let rehydrated_reply = rehydrated.answer_sync(b.sync_request())
+  assert_true(rehydrated_reply.contains("fallback 0"))
+  assert_true(!rehydrated_reply.contains("snapshot "))
+  assert_true(b.apply_sync_reply(rehydrated_reply).is_ok())
+  assert_eq(sync_title(b, first), "After rehydrate")
+  assert_eq(rehydrated.export_snapshot(), b.export_snapshot())
+  // A delete entry round-trips and travels incrementally too.
+  assert_true(rehydrated.delete_card(second))
+  let with_drop = rehydrated.export_history()
+  assert_true(with_drop.contains("drop "))
+  let record3 = match @moonbit-crdt.decode_local(rehydrated.save_local()).record() {
+    Some(r) => r
+    None => panic()
+  }
+  let rehydrated2 = @moonbit-crdt.Session::restore(record3)
+  rehydrated2.import_history(with_drop)
+  assert_eq(rehydrated2.export_history(), with_drop)
+  let del_reply = rehydrated2.answer_sync(b.sync_request())
+  assert_true(del_reply.contains("fallback 0"))
+  assert_true(b.apply_sync_reply(del_reply).is_ok())
+  assert_eq(b.view().length(), 1)
+  assert_eq(rehydrated2.export_snapshot(), b.export_snapshot())
 }
 
 ///|

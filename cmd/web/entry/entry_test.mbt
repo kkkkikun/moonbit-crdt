@@ -82,3 +82,57 @@ test "S1-2: progress follows an applied reply and malformed lines are ignored" {
   )
   assert_eq(@entry.sync_seen(c, "web-a"), 4L)
 }
+
+///|
+fn entry_restored(a : @moonbit-crdt.Session) -> @moonbit-crdt.Session {
+  match @moonbit-crdt.decode_local(a.save_local()) {
+    @moonbit-crdt.LocalResult::Restored(saved) =>
+      @moonbit-crdt.Session::restore(saved)
+    @moonbit-crdt.LocalResult::LocalFailed(_) => panic()
+  }
+}
+
+///|
+test "S1-4: a seeded history block restores incremental answers" {
+  let a = entry_session("web-a")
+  let _ = a.create_card("First", "todo")
+  let _ = a.create_card("Second", "todo")
+  let b = entry_session("web-b")
+  assert_true(@moonbit-crdt.sync_pair(a, b))
+  // The host rebuilds A from stored text for every operation.
+  let restored = entry_restored(a)
+  @entry.seed_history(restored, @entry.history_payload(a))
+  assert_eq(@entry.history_payload(restored), @entry.history_payload(a))
+  let _ = restored.create_card("Third", "todo")
+  let reply = @entry.sync_answer(restored, @entry.sync_request(b))
+  assert_true(reply.contains("fallback 0"))
+  assert_true(!reply.contains("snapshot "))
+  match @entry.sync_apply(b, reply) {
+    @entry.ApplyOutcome::Applied(record) =>
+      assert_true(entry_view(record).contains("Third"))
+    @entry.ApplyOutcome::Rejected(_) => panic()
+  }
+  assert_eq(b.export_snapshot(), restored.export_snapshot())
+}
+
+///|
+test "S1-4: without a seeded history the answer falls back to a snapshot" {
+  let a = entry_session("web-a")
+  let _ = a.create_card("First", "todo")
+  let b = entry_session("web-b")
+  @entry.seed_progress(b, @entry.progress_text(a))
+  let restored = entry_restored(a)
+  let reply = @entry.sync_answer(restored, @entry.sync_request(b))
+  assert_true(reply.contains("fallback 1"))
+  assert_true(reply.contains("snapshot "))
+  // A malformed payload is ignored and the history stays empty.
+  @entry.seed_history(restored, "not-a-log")
+  let again = @entry.sync_answer(restored, @entry.sync_request(b))
+  assert_true(again.contains("fallback 1"))
+  // A log written by another writer is ignored too.
+  let foreign = entry_session("web-z")
+  let _ = foreign.create_card("Foreign", "todo")
+  @entry.seed_history(restored, @entry.history_payload(foreign))
+  let still = @entry.sync_answer(restored, @entry.sync_request(b))
+  assert_true(still.contains("fallback 1"))
+}

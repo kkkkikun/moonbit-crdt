@@ -139,6 +139,126 @@ pub fn Session::forget_history(self : Session) -> Unit {
 }
 
 ///|
+const CHANGE_LOG_HEADER : String = "moonbit-crdt-change-log-v1"
+
+///|
+/// Encodes the retained change log so a host that rebuilds its session from
+/// stored text (a browser tab, a daemon) can restore it before answering a
+/// sync request.  Without this a restarted replica always falls back to full
+/// snapshots.
+pub fn Session::export_history(self : Session) -> String {
+  let lines = [CHANGE_LOG_HEADER, "writer " + escape_field(self.writer)]
+  for change in self.history.iter() {
+    match change.card {
+      Some(card) => lines.push(
+        "change " + "\{change.seq}" + " " + escape_field(change.card_id) + " " +
+        escape_field(
+          mini_card_snapshot(
+            self.board.doc_id,
+            change.seq,
+            change.card_id,
+            card,
+            false,
+          ),
+        ),
+      )
+      None => lines.push("drop " + "\{change.seq}" + " " + escape_field(change.card_id))
+    }
+  }
+  lines.push("end")
+  join_with(lines, "\n") + "\n"
+}
+
+///|
+fn parse_history_change(line : String, doc : String) -> Change? {
+  let fields = split_fields(line)
+  if fields.length() == 4 && fields[0] == "change" {
+    let seq = match parse_i64(fields[1]) {
+      Some(v) => v
+      None => return None
+    }
+    let id = match unescape_field(fields[2]) {
+      Some(v) => v
+      None => return None
+    }
+    let snapshot = match unescape_field(fields[3]) {
+      Some(v) => v
+      None => return None
+    }
+    let board = match decode_snapshot_for(snapshot, doc) {
+      SnapshotResult::Decoded(b) => b
+      SnapshotResult::Failed(_) => return None
+    }
+    match board.card(id) {
+      Some(card) => return Some(Change::{ seq: seq, card_id: id, card: Some(card) })
+      None => return None
+    }
+  }
+  if fields.length() == 3 && fields[0] == "drop" {
+    let seq = match parse_i64(fields[1]) {
+      Some(v) => v
+      None => return None
+    }
+    let id = match unescape_field(fields[2]) {
+      Some(v) => v
+      None => return None
+    }
+    return Some(Change::{ seq: seq, card_id: id, card: None })
+  }
+  None
+}
+
+///|
+/// Restores a retained change log from `export_history`.  Only entries by this
+/// replica's own writer and within its clock are accepted; malformed lines and
+/// foreign logs are ignored, and entries are kept in ascending sequence order.
+pub fn Session::import_history(self : Session, text : String) -> Unit {
+  let lines = snapshot_lines_of(text)
+  if lines.length() < 3 || lines[0] != CHANGE_LOG_HEADER {
+    return
+  }
+  let writer_fields = split_fields(lines[1])
+  if writer_fields.length() != 2 || writer_fields[0] != "writer" {
+    return
+  }
+  match unescape_field(writer_fields[1]) {
+    Some(writer) => if writer != self.writer {
+      return
+    }
+    None => return
+  }
+  let entries = []
+  let mut i = 2
+  while i < lines.length() && lines[i] != "end" {
+    match parse_history_change(lines[i], self.board.doc_id) {
+      Some(change) => {
+        if change.seq > 0L && change.seq <= self.clock {
+          entries.push(change)
+        }
+      }
+      None => ()
+    }
+    i = i + 1
+  }
+  let merged = []
+  for change in self.history.iter() {
+    merged.push(change)
+  }
+  for entry in entries.iter() {
+    let mut pos = merged.length()
+    while pos > 0 && merged[pos - 1].seq > entry.seq {
+      pos = pos - 1
+    }
+    if pos > 0 && merged[pos - 1].seq == entry.seq {
+      merged[pos - 1] = entry
+    } else {
+      merged.insert(pos, entry)
+    }
+  }
+  self.history = merged
+}
+
+///|
 fn Session::advance_seen(self : Session, writer : String, seq : Int64) -> Unit {
   let current = self.synced_through_value(writer)
   if seq > current {
