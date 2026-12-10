@@ -70,6 +70,6 @@ bash tools/build_web.sh && python3 -m http.server 8765 --directory web
 ## 四、明确不做的部分
 
 - 不做 Yjs 兼容富文本或序列 CRDT；不做 EG-Walker 操作日志；不做数据库行级同步（见 [ECOSYSTEM.md](ECOSYSTEM.md)）。
-- 浏览器宿主仍只交换全量快照，尚未接入库的增量同步；无跨设备传输。
+- 浏览器宿主已接入增量同步，但仍限于同一浏览器进程；无跨设备传输。
 - 长期离线历史未压缩；列内无拖拽排序。
 - 尚无外部试用与真实下游接入。
