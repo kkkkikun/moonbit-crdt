@@ -69,6 +69,11 @@ jobs:
           export PATH="$HOME/.moon/bin:$PATH"
           moon build --target js cmd/web
 
+      - name: moon test --target js cmd/web/entry
+        run: |
+          export PATH="$HOME/.moon/bin:$PATH"
+          moon test --target js cmd/web/entry
+
       - name: moon check --target native
         run: |
           export PATH="$HOME/.moon/bin:$PATH"
