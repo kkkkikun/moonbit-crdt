@@ -35,7 +35,7 @@ end
 
 ```
 moonbit-crdt-relay-v1
-join <room> <auth>
+join <room> <peer> <auth>
 end
 
 moonbit-crdt-relay-v1
@@ -74,7 +74,8 @@ end
 
 ## 4. 鉴权
 
-- **部署级共享令牌**：relay 启动参数或环境变量 `RELAY_TOKEN`；`join` 第三字段携带。比对用常数时间比较，缺失或不匹配 → `error unauthorized` 并关闭。
+- **部署级共享令牌**：relay 启动参数或环境变量 `RELAY_TOKEN`；`join` 第四字段携带。比对用常数时间比较，缺失或不匹配 → `error unauthorized` 并关闭。
+- `peer` 由 `join` 声明并绑定到该连接（§2 的替换语义）；绑定后该连接发出的帧都以它为 `from`。
 - 令牌为空（未配置）时允许任何房间加入——仅限本机开发/演示；公开部署必须配置令牌。
 - relay 本身不终止 TLS：生产部署放在反向代理（wss）之后；relay 只处理明文 ws。
 - **资源上限**（relay 侧强制）：单帧 ≤ 1 MiB；单连接 ≤ 20 帧/秒；单房间 ≤ 64 条连接。超限 → `error too-large` / `error rate-limited`。
