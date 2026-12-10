@@ -20,6 +20,12 @@
 /// B02's acceptance is covered by `tools/web_smoke.cjs`: success is shown only
 /// after the transaction completes, a simulated abort is not shown as saved,
 /// and two tabs of the same configuration get distinct operation times.
+///
+/// S1-1 additionally registers the incremental-sync entry points
+/// (`moonSyncRequest`, `moonSyncAnswer`, `moonSyncApply`, `moonSyncSeen`).
+/// They are thin wrappers over the same `Session` methods the CLI uses; the
+/// host decides when to call them.  `moonSyncApply` answers with a two-part
+/// envelope so a rejected reply can never be mistaken for a successful one.
 
 const DOC_ID : String = "web-board"
 
@@ -86,6 +92,22 @@ extern "js" fn register_trace(f : () -> String) -> Unit =
 ///|
 extern "js" fn register_trace_replay(f : () -> String) -> Unit =
   #| function(f) { globalThis.moonTraceReplay = f; }
+
+///|
+extern "js" fn register_sync_request(f : (String, String) -> String) -> Unit =
+  #| function(f) { globalThis.moonSyncRequest = f; }
+
+///|
+extern "js" fn register_sync_answer(f : (String, String, String) -> String) -> Unit =
+  #| function(f) { globalThis.moonSyncAnswer = f; }
+
+///|
+extern "js" fn register_sync_apply(f : (String, String, String) -> String) -> Unit =
+  #| function(f) { globalThis.moonSyncApply = f; }
+
+///|
+extern "js" fn register_sync_seen(f : (String, String, String) -> String) -> Unit =
+  #| function(f) { globalThis.moonSyncSeen = f; }
 
 ///|
 fn choose_writer() -> String {
@@ -187,6 +209,44 @@ fn merge_records(record : String, fallback_writer : String, remote : String) -> 
 }
 
 ///|
+fn sync_request_of(record : String, fallback_writer : String) -> String {
+  @entry.sync_request(session_from(record, fallback_writer))
+}
+
+///|
+fn sync_answer_of(
+  record : String,
+  fallback_writer : String,
+  request : String,
+) -> String {
+  @entry.sync_answer(session_from(record, fallback_writer), request)
+}
+
+///|
+/// Applies a reply produced by `moonSyncAnswer`.  The first line is `ok` or
+/// `error <message>`; everything after it is the record the host should store,
+/// which is the untouched input record when the reply is rejected.
+fn sync_apply_of(
+  record : String,
+  fallback_writer : String,
+  reply : String,
+) -> String {
+  match @entry.sync_apply(session_from(record, fallback_writer), reply) {
+    @entry.ApplyOutcome::Applied(next) => "ok\n" + next
+    @entry.ApplyOutcome::Rejected(message) => "error " + message + "\n" + record
+  }
+}
+
+///|
+fn sync_seen_of(
+  record : String,
+  fallback_writer : String,
+  writer : String,
+) -> String {
+  "\{@entry.sync_seen(session_from(record, fallback_writer), writer)}"
+}
+
+///|
 fn main {
   register_mutate(fn(record : String, fallback_writer : String, op : Int) -> String {
     mutate(record, fallback_writer, op)
@@ -206,5 +266,29 @@ fn main {
   register_trace(fn() -> String { @moonbit-crdt.sample_trace() })
   register_trace_replay(fn() -> String {
     @moonbit-crdt.replay_trace(@moonbit-crdt.sample_trace())
+  })
+  register_sync_request(fn(record : String, fallback_writer : String) -> String {
+    sync_request_of(record, fallback_writer)
+  })
+  register_sync_answer(fn(
+    record : String,
+    fallback_writer : String,
+    request : String,
+  ) -> String {
+    sync_answer_of(record, fallback_writer, request)
+  })
+  register_sync_apply(fn(
+    record : String,
+    fallback_writer : String,
+    reply : String,
+  ) -> String {
+    sync_apply_of(record, fallback_writer, reply)
+  })
+  register_sync_seen(fn(
+    record : String,
+    fallback_writer : String,
+    writer : String,
+  ) -> String {
+    sync_seen_of(record, fallback_writer, writer)
   })
 }

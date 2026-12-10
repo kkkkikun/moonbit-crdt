@@ -1,5 +1,6 @@
 import {
   "kkkkikun/moonbit-crdt",
+  "kkkkikun/moonbit-crdt/cmd/web/entry" @entry,
 }
 
 supported_targets = "-all+js"
