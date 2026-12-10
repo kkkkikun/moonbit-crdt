@@ -270,3 +270,34 @@ node tools/relay_manual_smoke.mjs
 ```
 
 `moon test --target native cmd/relay/core` 的集成测试用真实 socket 驱动两个 `Session` 经 relay 完成一次成对增量交换（含断线重连后继续收敛），并对 body 做字节级断言；`cmd/relay` 为 native-only 包，不进入默认 wasm-gc 的 61 条门禁。
+
+## 10. 浏览器与 CLI 接入 relay（S2-3）
+
+同一套 `moonboard-sync-request/reply-v1` 消息经 relay 帧运送。浏览器加 `?relay=ws://host:port/ws[&relaytoken=…]`（`room` 固定 `web-board`）；CLI 是独立客户端 `cmd/relayclient`。广播请求由所有同房副本应答（定向回复只对原请求者有效），接收方在请求者缺进度时补一条**定向 pull**（`moonboard-pull-v1\n` 开头的帧），pull 只回一条普通应答——双方各自收敛后交换终止，不会请求/应答乒乓。
+
+```bash
+# relay（见 §9），然后：
+bash tools/build_web.sh && python3 -m http.server 8765 --directory web
+# 浏览器开两个标签：http://localhost:8765/?relay=ws://127.0.0.1:18090/ws&relaytoken=dev&writer=web-a / writer=web-b
+
+# CLI：交互命令 add / rename / move / sync / render / quit
+moon run --target native cmd/relayclient -- --addr ws://127.0.0.1:18090/ws \
+  --room web-board --peer cli-a --token dev
+# 断线按 RFC §5 退避重连；--record <文件> 落盘信封（进度 + 变更历史 + 快照），
+# 重启后从记录恢复，增量应答而不是全量回退。
+```
+
+验收入口：
+
+```bash
+# 1. CLI 客户端测试（7 条，native 目标）
+moon test --target native cmd/relayclient/core
+# 2. relay 门禁（12 条）与一致性门禁（61 条，默认 wasm-gc）不变
+python3 tools/check_relay_tests.py && python3 tools/check_consistency.py
+# 3. 浏览器 relay 烟测（四段 [ok]，含被动读者收敛与交换终止）
+NODE_PATH=<playwright-core-node_modules> node tools/web_relay_smoke.cjs http://localhost:8765 "<chrome.exe>"
+# 4. BroadcastChannel 回归烟测（四段 [ok]）
+NODE_PATH=<playwright-core-node_modules> node tools/web_smoke.cjs http://localhost:8765 "<chrome.exe>"
+```
+
+`web_relay_smoke.cjs` 需要本机先起 relay（127.0.0.1:18090）与静态服务；CLI 真 relay 烟测步骤见 `docs/TASKS.md` E02 下 #12 的进展记录。
