@@ -67,7 +67,7 @@ moon run cmd/board
 moon run cmd/trace
 moon run cmd/sync      # C02/C04: incremental, full fallback, then incremental again
 
-# 3. run the test suite (67 tests: 43 unit + 10 property + 14 regression)
+# 3. run the test suite (72 tests: 43 unit + 10 property + 19 regression)
 moon test
 
 # 3c. the relay suite (S2-2, native target; gated by tools/check_relay_tests.py)
@@ -238,7 +238,7 @@ Total tests: 33, passed: 33, failed: 0.
 ```
 
 (That run predates the three regression tests added by the fourth review —
-**33 was the count at that time**; the current suite has **67**, and the number
+**33 was the count at that time**; the current suite has **72**, and the number
 in `evidence/moon_test.log` is the one that describes the current tree.)
 
 The last two lines matter more than the first one: the coverage report and the
@@ -258,8 +258,8 @@ drift from this document.
 
 ### 4.1 Unit tests — `crdt_test.mbt`
 
-Concrete semantics of every operation, pinned down one by one — **67 tests in
-total** (43 unit, 10 property, 14 regression).  `crdt_test.mbt` covers the four
+Concrete semantics of every operation, pinned down one by one — **72 tests in
+total** (43 unit, 10 property, 19 regression).  `crdt_test.mbt` covers the four
 primitives; `board_test.mbt` covers the v0.2 session, card merge, tags,
 deletion, snapshot v1, restart and clone paths (A02–A06) plus the B04
 application trace replay; `sync_test.mbt` covers C02 incremental sync
@@ -269,7 +269,11 @@ duplicate/out-of-order replies, restart-gap fallback and rejected messages);
 `compaction_test.mbt` covers S3-2 (a certified per-writer barrier trims the
 change log and reclaims covered tombstones, refuses barriers above local
 progress, round-trips the v2 snapshot, and falls back to a full snapshot once
-after trimming); `upgrade_test.mbt` reads the
+after trimming) and S3-3 (the v2 local recovery record keeps the barrier and
+tombstone writers across a restart; a regressed replica resets to the
+compacted world, keeps its post-barrier edits on live cards, drops and counts
+edits on barrier-deleted cards, falls back once and returns to incremental,
+and a past-barrier peer takes the unchanged path); `upgrade_test.mbt` reads the
 fixed v1 legacy snapshot and local record, catches up after a restart, and
 covers the dropped-history fallback (D01 local matrix); `sync_stress_test.mbt`
 runs a fixed-seed three-replica stress with restarts and stale replies,
@@ -701,8 +705,8 @@ A triple whose category names are **outside** the whitelist
 sentence it happens to sit in:
 
 * **sum == the declared count → it is a compliant statement, not an error.**
-  "The 67 tests are organised as 43 unit suites, 10 property suites and 14
-  regression suites." adds up to 67, so the gate leaves it alone even though
+  "The 72 tests are organised as 43 unit suites, 10 property suites and 19
+  regression suites." adds up to 72, so the gate leaves it alone even though
   the category names are not on the whitelist;
 * **sum ≠ the declared count → it is a contradicting breakdown, and it is
   reported.** The scope of that rule is stated exactly, because it is bounded:
@@ -780,10 +784,10 @@ application, because a merge happens on every sync.
 
 | Benchmark | Time (mean ± σ) |
 |---|---|
-| `gcounter merge` (1000 entries) | **82.08 µs ± 3.70 µs** |
-| `orset merge` (1000 elements) | **214.33 µs ± 16.60 µs** |
-| `orset add` (1000 sequential adds) | **8.88 ms ± 1.07 ms** |
-| `lwwregister merge` (1000 keys) | **96.21 µs ± 6.87 µs** |
+| `gcounter merge` (1000 entries) | **81.32 µs ± 4.18 µs** |
+| `orset merge` (1000 elements) | **211.85 µs ± 16.20 µs** |
+| `orset add` (1000 sequential adds) | **7.92 ms ± 598.03 µs** |
+| `lwwregister merge` (1000 keys) | **89.03 µs ± 6.44 µs** |
 
 The benchmark names above are the ones `moon bench` prints. "1000 entries" means 1000
 distinct replica keys (one increment each) — a counter with a single key would make the
