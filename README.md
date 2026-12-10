@@ -70,6 +70,9 @@ moon run cmd/sync      # C02/C04: incremental, full fallback, then incremental a
 # 3. run the test suite (61 tests: 37 unit + 10 property + 14 regression)
 moon test
 
+# 3c. the relay suite (S2-2, native target; gated by tools/check_relay_tests.py)
+python3 tools/check_relay_tests.py
+
 # 3b. candidate source archive + empty-directory install check (B05)
 bash tools/make_candidate.sh
 bash tools/candidate_install_smoke.sh

@@ -1,10 +1,11 @@
 #!/usr/bin/env bash
 # regenerate_evidence.sh — 重新生成 evidence/ 下**本轮**的全部原始日志。
 #
-# 它生成这 12 个文件（全部带 code fingerprint 头，environment.txt 用 code-fp）：
+# 它生成这 13 个文件（全部带 code fingerprint 头，environment.txt 用 code-fp）：
 #   bench.log  coverage_report.log  demo.log  environment.txt  fault_injection.log
 #   fuzz_diff.seed42.log  fuzz_diff.seed777.log  fuzz_diff.seed20261124.log
 #   fuzz_diff.seed31337.log  fuzz_summary.txt  moon_check.log  moon_test.log
+#   relay_test.log
 #
 # 它**不**碰 evidence/archive/ 下的历史留档（那些是被取代的旧件，见各自的 README）。
 #
@@ -132,6 +133,17 @@ python3 tools/check_consistency.py \
   --expected "$EXPECTED_TESTS" \
   --skip-evidence-checks
 
+echo "==> relay suite (moon test --target native cmd/relay/core)"
+# S2-2: relay 只支持 native 目标，不进默认 wasm-gc 门禁；数量断言走同一哲学
+# 的独立入口 tools/check_relay_tests.py（唯一真源在那里）。
+{
+  echo "# moon test --target native cmd/relay/core"
+  echo "# code fingerprint: $FP"
+  echo "\$ moon test --target native cmd/relay/core"
+  moon test --target native cmd/relay/core 2>&1
+} > "$OUT/relay_test.log" || true
+python3 tools/check_relay_tests.py --test-log "$OUT/relay_test.log"
+
 echo "==> moon bench"
 {
   echo "# moon bench"
@@ -202,7 +214,8 @@ echo "==> evidence manifest"
   : > MANIFEST.sha256
   for f in bench.log coverage_report.log demo.log environment.txt fault_injection.log \
            fuzz_diff.seed20261124.log fuzz_diff.seed42.log fuzz_diff.seed777.log \
-           fuzz_diff.seed31337.log fuzz_summary.txt moon_check.log moon_test.log; do
+           fuzz_diff.seed31337.log fuzz_summary.txt moon_check.log moon_test.log \
+           relay_test.log; do
     [ -f "$f" ] || { echo "error: $f was not generated" >&2; exit 1; }
     sha256sum "$f" >> MANIFEST.sha256
   done

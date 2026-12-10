@@ -79,6 +79,15 @@ jobs:
           export PATH="$HOME/.moon/bin:$PATH"
           moon check --target native
 
+      # S2-2: the relay is native-only (`supported_targets = "-all+native"`),
+      # so its suite runs outside the default wasm-gc gate above.  The count
+      # is asserted with the same philosophy: a green exit code is not
+      # evidence that the suite ran.
+      - name: moon test --target native cmd/relay (relay suite)
+        run: |
+          export PATH="$HOME/.moon/bin:$PATH"
+          python3 tools/check_relay_tests.py
+
       # Measured facts about `moon test` (MoonBit 0.1.20261119): removing
       # `moon.pkg` makes both `moon test` and `moon check` exit **255**; only
       # removing the *test file* while `moon.pkg` stays intact makes `moon
