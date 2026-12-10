@@ -153,7 +153,32 @@ http://localhost:8765/?writer=node-a&sync=1
 http://localhost:8765/?writer=node-b&sync=1
 ```
 
-页面底部的 `transport online` 开关控制是否收发消息；取消勾选即断线，重新勾选或重启页面会发起一次增量握手。传输使用库的增量同步协议（§8）：本地修改、重新上线与 `Sync now` 都会发出 `sync-request`，对端回答 `sync-reply` 并附带自己的请求，第三个消息完成成对交换后停止，因此不会形成消息环。回复按请求者地址投递；未知消息类型被忽略，旧的迟到消息不会删除卡片。文档、per-writer 进度与保留变更日志在同一个 IndexedDB `readwrite` 事务内读写；重启后水位仍在、变更日志随记录重建，同步继续增量而不是退回全量快照。消息经 BroadcastChannel 投递，因此两个页面需在同一个浏览器进程内；跨设备传输见 S2。
+页面底部的 `transport online` 开关控制是否收发消息；取消勾选即断线，重新勾选或重启页面会发起一次增量握手。传输使用库的增量同步协议（§8）：本地修改、重新上线与 `Sync now` 都会发出 `sync-request`，对端回答 `sync-reply` 并附带自己的请求，第三个消息完成成对交换后停止，因此不会形成消息环。回复按请求者地址投递；未知消息类型被忽略，旧的迟到消息不会删除卡片。文档、per-writer 进度与保留变更日志在同一个 IndexedDB `readwrite` 事务内读写；重启后水位仍在、变更日志随记录重建，同步继续增量而不是退回全量快照。消息经 BroadcastChannel 投递，因此两个页面需在同一个浏览器进程内。
+
+**经 relay 传输（S2-3）**：加 `?relay=ws://host:port/ws`（可选 `&relaytoken=<令牌>`）后，页面改用 relay 帧传输（`docs/RELAY_RFC.md` §6 映射：`sync-request` → 广播帧、`sync-reply` → 定向 `send` 帧，body 为单行转义载荷），不再使用 BroadcastChannel；房间是 `web-board`（页面的 doc id），peer 是 writer id。断开后按指数退避 + 抖动重连（1 s 起，×2，上限 30 s），重连成功后重新 `join` 并广播自己的请求；收到 `error replaced` 停止重连。relay 用 §9 的命令启动后：
+
+```text
+http://localhost:8765/?writer=relay-a&relay=ws://127.0.0.1:18090/ws&relaytoken=dev
+http://localhost:8765/?writer=relay-b&relay=ws://127.0.0.1:18090/ws&relaytoken=dev
+```
+
+自动验收（真实 relay 进程：SIGKILL 重启后两页退避重连并再次收敛）：
+
+```sh
+NODE_PATH=/path/to/node_modules \
+  node tools/web_relay_smoke.cjs http://localhost:8765 "/path/to/chrome"
+```
+
+实测输出（2026-12-10）：
+
+```text
+[ok] relay smoke: two writers converged through the relay
+[ok] relay smoke: offline edit invisible, reconnect converged
+[ok] relay smoke: SIGKILL restart, backoff reconnect, converged again
+     ids: ["relay-a@1","relay-a@3","relay-a@4","relay-b@2","relay-b@3"]
+```
+
+
 
 自动化验收（本机 Chrome/Edge + `playwright-core`，CI 不带浏览器）：
 
