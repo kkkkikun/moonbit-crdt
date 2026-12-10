@@ -153,7 +153,32 @@ http://localhost:8765/?writer=node-a&sync=1
 http://localhost:8765/?writer=node-b&sync=1
 ```
 
-页面底部的 `transport online` 开关控制是否收发消息；取消勾选即断线，重新勾选或重启页面会发起一次增量握手。传输使用库的增量同步协议（§8）：本地修改、重新上线与 `Sync now` 都会发出 `sync-request`，对端回答 `sync-reply` 并附带自己的请求，第三个消息完成成对交换后停止，因此不会形成消息环。回复按请求者地址投递；未知消息类型被忽略，旧的迟到消息不会删除卡片。文档、per-writer 进度与保留变更日志在同一个 IndexedDB `readwrite` 事务内读写；重启后水位仍在、变更日志随记录重建，同步继续增量而不是退回全量快照。消息经 BroadcastChannel 投递，因此两个页面需在同一个浏览器进程内；跨设备传输见 S2。
+页面底部的 `transport online` 开关控制是否收发消息；取消勾选即断线，重新勾选或重启页面会发起一次增量握手。传输使用库的增量同步协议（§8）：本地修改、重新上线与 `Sync now` 都会发出 `sync-request`，对端回答 `sync-reply` 并附带自己的请求，第三个消息完成成对交换后停止，因此不会形成消息环。回复按请求者地址投递；未知消息类型被忽略，旧的迟到消息不会删除卡片。文档、per-writer 进度与保留变更日志在同一个 IndexedDB `readwrite` 事务内读写；重启后水位仍在、变更日志随记录重建，同步继续增量而不是退回全量快照。消息经 BroadcastChannel 投递，因此两个页面需在同一个浏览器进程内。
+
+**经 relay 传输（S2-3）**：加 `?relay=ws://host:port/ws`（可选 `&relaytoken=<令牌>`）后，页面改用 relay 帧传输（`docs/RELAY_RFC.md` §6 映射：`sync-request` → 广播帧、`sync-reply` → 定向 `send` 帧，body 为单行转义载荷），不再使用 BroadcastChannel；房间是 `web-board`（页面的 doc id），peer 是 writer id。断开后按指数退避 + 抖动重连（1 s 起，×2，上限 30 s），重连成功后重新 `join` 并广播自己的请求；收到 `error replaced` 停止重连。relay 用 §9 的命令启动后：
+
+```text
+http://localhost:8765/?writer=relay-a&relay=ws://127.0.0.1:18090/ws&relaytoken=dev
+http://localhost:8765/?writer=relay-b&relay=ws://127.0.0.1:18090/ws&relaytoken=dev
+```
+
+自动验收（真实 relay 进程：SIGKILL 重启后两页退避重连并再次收敛）：
+
+```sh
+NODE_PATH=/path/to/node_modules \
+  node tools/web_relay_smoke.cjs http://localhost:8765 "/path/to/chrome"
+```
+
+实测输出（2026-12-10）：
+
+```text
+[ok] relay smoke: two writers converged through the relay
+[ok] relay smoke: offline edit invisible, reconnect converged
+[ok] relay smoke: SIGKILL restart, backoff reconnect, converged again
+     ids: ["relay-a@1","relay-a@3","relay-a@4","relay-b@2","relay-b@3"]
+```
+
+
 
 自动化验收（本机 Chrome/Edge + `playwright-core`，CI 不带浏览器）：
 
@@ -215,7 +240,7 @@ python3 tools/trace_diff.py --cases 200 --seed 20261124 \
 ## 6. 已知限制（0.1.0）
 
 - 列内顺序按 `(列名, 卡片 ID)` 稳定排序，尚未提供拖拽精确排序。
-- 浏览器宿主已接入库的增量同步（见 §8），但仍限于同一浏览器进程内的 BroadcastChannel；跨设备传输尚未实现。
+- 浏览器宿主已接入库的增量同步（见 §8）；跨设备传输经 relay 已实现并验收（浏览器 + CLI 两个副本，断线期间各编辑一卡，重连后收敛；`tools/cross_device_smoke.cjs` 输出 `[ok] cross-device smoke`，2026-12-11 实测），尚未经真人试用。
 - 变更日志在调用 `Session::forget_history` 前会持续增长；历史被裁剪后，落后太多的副本会收到一次全量快照。
 - 外部接入优先使用 registry；registry 不可达时用 workspace。真人试用尚未发生。
 
@@ -270,3 +295,34 @@ node tools/relay_manual_smoke.mjs
 ```
 
 `moon test --target native cmd/relay/core` 的集成测试用真实 socket 驱动两个 `Session` 经 relay 完成一次成对增量交换（含断线重连后继续收敛），并对 body 做字节级断言；`cmd/relay` 为 native-only 包，不进入默认 wasm-gc 的 61 条门禁。
+
+## 10. 浏览器与 CLI 接入 relay（S2-3）
+
+同一套 `moonboard-sync-request/reply-v1` 消息经 relay 帧运送。浏览器加 `?relay=ws://host:port/ws[&relaytoken=…]`（`room` 固定 `web-board`）；CLI 是独立客户端 `cmd/relayclient`。广播请求由所有同房副本应答（定向回复只对原请求者有效），接收方在请求者缺进度时补一条**定向 pull**（`moonboard-pull-v1\n` 开头的帧），pull 只回一条普通应答——双方各自收敛后交换终止，不会请求/应答乒乓。
+
+```bash
+# relay（见 §9），然后：
+bash tools/build_web.sh && python3 -m http.server 8765 --directory web
+# 浏览器开两个标签：http://localhost:8765/?relay=ws://127.0.0.1:18090/ws&relaytoken=dev&writer=web-a / writer=web-b
+
+# CLI：交互命令 add / rename / move / sync / render / quit
+moon run --target native cmd/relayclient -- --addr ws://127.0.0.1:18090/ws \
+  --room web-board --peer cli-a --token dev
+# 断线按 RFC §5 退避重连；--record <文件> 落盘信封（进度 + 变更历史 + 快照），
+# 重启后从记录恢复，增量应答而不是全量回退。
+```
+
+验收入口：
+
+```bash
+# 1. CLI 客户端测试（7 条，native 目标）
+moon test --target native cmd/relayclient/core
+# 2. relay 门禁（12 条）与一致性门禁（61 条，默认 wasm-gc）不变
+python3 tools/check_relay_tests.py && python3 tools/check_consistency.py
+# 3. 浏览器 relay 烟测（四段 [ok]，含被动读者收敛与交换终止）
+NODE_PATH=<playwright-core-node_modules> node tools/web_relay_smoke.cjs http://localhost:8765 "<chrome.exe>"
+# 4. BroadcastChannel 回归烟测（四段 [ok]）
+NODE_PATH=<playwright-core-node_modules> node tools/web_smoke.cjs http://localhost:8765 "<chrome.exe>"
+```
+
+`web_relay_smoke.cjs` 需要本机先起 relay（127.0.0.1:18090）与静态服务；CLI 真 relay 烟测步骤见 `docs/TASKS.md` E02 下 #12 的进展记录。
