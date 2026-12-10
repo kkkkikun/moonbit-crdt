@@ -248,3 +248,25 @@ let _ = a.apply_sync_reply(reply)  // 或直接用 sync_pair(a, b)
 | `moonSyncSeen(record, writer, peer, progress)` | 读取对某个 writer 已应用的序号 |
 
 `progress` 与 `history` 是宿主与记录同事务保存的进度块与保留变更日志（`progress` 每行 `progress <writer> <seq>`，`history` 单行转义载荷）。`moonMutateState` 返回与 `moonSyncApply` 相同的信封，并在进度行与 `record` 之间多一行 `history <payload>`，两个信封由同一个宿主解析器处理。入口逻辑在 `cmd/web/entry`，测试用 `moon test --target js cmd/web/entry` 运行。
+
+## 9. WebSocket relay（S2-2）
+
+relay 只转发、不解析业务状态（`docs/RELAY_RFC.md`）。启动：
+
+```bash
+RELAY_TOKEN=dev moon run --target native cmd/relay -- --addr 127.0.0.1:18090
+```
+
+客户端是任意 WebSocket 客户端：先发一行式 `join`，之后 `send` 帧由 relay 按房间投递。信封是 `moonbit-crdt-relay-v1`（`join <room> <peer> <auth>` / `send [<to-peer>]` + `body <单行转义载荷>` / `ok` / `error <原因>` / `from <peer>` + `body`）。`room = doc id`、`peer = writer id`；同 `(room, peer)` 的新连接顶替旧连接（旧连接收到 `error replaced`）。广播不含发送者，定向帧只到目标；body 对 relay 是字节级原样转发。relay 无状态：重启只丢连接，客户端重连后照常同步。不设 `RELAY_TOKEN` 时任何 join 都放行（仅限本地开发）；TLS 由前置反向代理终结。
+
+验收入口（都在仓库根目录）：
+
+```bash
+# 1. 单元 + 集成测试（12 条，native 目标；数量由 tools/check_relay_tests.py 断言）
+python3 tools/check_relay_tests.py
+# 2. 可执行级烟测：驱动真实 relay 进程（auth / 广播 / 定向 / 房间隔离 /
+#    顶替 / SIGKILL 重启后重连），26 项断言，输出 `# all assertions held`
+node tools/relay_manual_smoke.mjs
+```
+
+`moon test --target native cmd/relay/core` 的集成测试用真实 socket 驱动两个 `Session` 经 relay 完成一次成对增量交换（含断线重连后继续收敛），并对 body 做字节级断言；`cmd/relay` 为 native-only 包，不进入默认 wasm-gc 的 61 条门禁。
