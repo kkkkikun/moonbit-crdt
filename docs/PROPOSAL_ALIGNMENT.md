@@ -53,7 +53,7 @@ python3 tools/reference_board.py --trace samples/trace_v1.txt
 bash tools/build_web.sh && python3 -m http.server 8765 --directory web
 ```
 
-断言位置：`trace.mbt` + `tools/trace_diff.py`（200 例差分 0 不一致）；浏览器 `tools/web_smoke.cjs` 覆盖断线、重启、重连、重复与迟到投递收敛。
+断言位置：`trace.mbt` + `tools/trace_diff.py`（200 例差分 0 不一致）；浏览器 `tools/web_smoke.cjs` 覆盖断线、重启、重连、重复与迟到投递收敛，以及增量回复、重复/乱序投递、历史断档回退与回退后恢复增量。
 
 ## 三、本期新增贡献（第二赛季度 11 月—次年 1 月）
 
@@ -61,7 +61,7 @@ bash tools/build_web.sh && python3 -m http.server 8765 --directory web
 |---|---|
 | 离线看板引擎 | `Board` / `Session`、稳定 `writer@time` 卡片 ID、LWW 标题与列、OR-Set 标签、删除墓碑 |
 | 快照与恢复 | 可交换快照 v1 与本机恢复记录分离；未知版本、截断、错文档均报错且不修改本地状态 |
-| 浏览器宿主 | 同一 `Session` API 编译到 JS；IndexedDB 单事务保存文档与时钟；断线重连收敛 |
+| 浏览器宿主 | 同一 `Session` API 编译到 JS；IndexedDB 单事务保存文档、进度与变更日志；断线重连收敛，重启后继续增量同步 |
 | 轨迹重放 | `moonboard-trace-v1` 协议、CLI 重放、独立 Python 参考模型与固定种子差分 |
 | 增量同步 | 按 writer 进度交换、按卡合并、历史断档回退全量快照 |
 | 升级矩阵 | 旧快照/旧本机记录读取、离线追赶、重启再写、历史增长；含真实发布快照样本 |
