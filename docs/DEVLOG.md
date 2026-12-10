@@ -84,6 +84,13 @@
 - 验证：`moon check` 通过；`moon test` 72/72；`bash tools/regenerate_evidence.sh` 全绿（指纹 `f6c22f96…`；门禁第一遍抓出 README 分解 43+10+18=71 与 72 不符——修正为 19 回归并同步 §5 基准表）；`python3 tools/check_consistency.py` RC=0；`python3 tools/check_relay_tests.py` RC=0（12/12）；`python3 tools/sync_fault_injection.py` RC=0（2/2）；`bash tools/build_web.sh` 重建（发现 web/app.js 早于引擎提交——先以旧包烟测通过，重建后重跑，避免假绿）；浏览器烟测四段 `[ok]`；`moon run cmd/board` → `snapshots equal: true`；`tools/trace_diff.py --cases 200` → 0 不一致；`moon run cmd/sync` → 增量 286 B → 回退 1739 B → 恢复增量 285 B，`converged=true`。
 - 文档：README（§4.1 锚点与 `compaction_test.mbt` S3-3 说明、§5 基准表、测试数 72）、QUICKSTART/CANDIDATE/DEMO_SCRIPT/UPGRADE/PROPOSAL_ALIGNMENT 同步到 72（43/10/19）；TASKS.md E03 进展与接续记录更新。
 
+## 2026-12-11（S3-2）
+
+- **#15 完成（feat/s3-2-compaction，两笔提交：引擎 + 测试）**：按 S3-1 RFC 落地因果稳定判定与墓碑回收。`board.mbt` 墓碑升级为 `Tombstone{writer,seq}`（已知写者优先、序号大的确定性合并），新增 `with_deleted_by`（旧原语 `with_deleted` 保留、永不回收）、屏障字段与 `reclaim_tombstones`（仅 `barrier[writer] >= seq` 且 `seq > 0` 时回收墓碑与隐藏卡数据）；`session.mbt` 新增 `Session::compact`（本地进度低于屏障即拒绝且状态不变；按 `barrier[self]` 裁剪变更日志，断档由既有 `fallback 1` 承接）与 `export_snapshot_v2`，`delete_card` 改记带写者序号的墓碑；`snapshot.mbt` 解码接受版本 2（`compact` 行、四字段 `del` 行），新增 `encode_snapshot_v2`，v1 编解码保持保守兼容。
+- 测试：`compaction_test.mbt` 六个黑盒用例断言具体用户数据与收敛（回收报告数字、视图、增量同步不复活、全量快照重加墓碑但卡仍不可见、拒绝不变、v2 往返/v1 保守、裁剪后回退一次再增量、压缩后快照更短）；`board_test.mbt` A05 夹具改 `version 99`。总计 67/67（README、`check_consistency.py`、证据全部同步到 67）。
+- 验证：`moon check` 通过；`moon test` 67/67；`bash tools/regenerate_evidence.sh` 全绿（指纹 `57e0fcf6…`，45 文件；relay 套件 12/12）；`python3 tools/check_consistency.py` 全绿（README §5 基准数已同步本次 bench.log）；浏览器四段烟测全绿（web / transport / trace / incremental，S1 宿主回归）。
+- 文档：README §4.1 增补 `compaction_test.mbt` 说明；QUICKSTART/CANDIDATE/DEMO_SCRIPT/UPGRADE/PROPOSAL_ALIGNMENT 的测试数声明同步到 67；TASKS.md E03 与接续记录更新。
+
 ## 下一步
 
 - S1（E01）完成（#5–#9 关闭，PR #23–#26 合并）。S2（E02）实现与验收全部完成（#10–#13），三支分支待开 PR 与合并：feat/s2-3-web-relay（PR #29）、feat/s2-3-cli-relay、feat/s2-4-cross-device（后两支需先合并前两支，按 #13 的 test(e2e)+docs(demo) 拆分）。下一步 E03（S3 历史压缩与墓碑回收，#14–#18）。
