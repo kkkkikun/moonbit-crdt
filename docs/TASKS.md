@@ -68,6 +68,7 @@
 定位与 Sprint 划分见 `docs/ROADMAP.md` 第六节；Issue 与 PR 拆分见 GitHub milestone。每个 Sprint 结束更新本节验收记录。
 
 - [ ] **E01 S1 浏览器接入库的增量同步**（Issues #5–#9，milestone `0.2.0`）。把 `sync.mbt` 的 `sync_request` / `answer_sync` / `apply_sync_reply` 接到 `cmd/web` 与 `web/host.js`，替换全量广播并保留断档回退。验收：两个浏览器只传变化卡；重复、乱序、断档回退后两端视图与快照一致；`tools/web_smoke.cjs` 覆盖增量路径。
+  - 进展（2026-12-09）：#5 完成（PR #23 已合并）。新增非主包 `cmd/web/entry`，注册 `moonSyncRequest` / `moonSyncAnswer` / `moonSyncApply` / `moonSyncSeen`；应用结果用 `ok` / `error <原因>` 首行信封返回，被拒绝时返回原记录；入口层测试 3/3（`moon test --target js cmd/web/entry`），CI 已覆盖；默认 `moon test` 仍为 61/61；浏览器烟测三项全绿。下一步 #6 与 #7：进度持久化只有在宿主应用回复后才有写入方，建议合并为一个 PR。
 - [ ] **E02 S2 WebSocket relay 与跨设备同步**（Issues #10–#13）。用 MoonBit 实现只转发不合并的 relay，浏览器与 CLI 共用同一套同步消息。验收：两个设备经 relay 同步；relay 断开重连后收敛；relay 不解析业务状态。
 - [ ] **E03 S3 历史压缩与墓碑回收**（Issues #14–#18）。定义长期离线副本回归语义，实现历史压缩与墓碑回收。验收：长期离线副本回归后已删除数据仍不可见；落后太多的副本回退全量；给出压缩前后字节与耗时对照。
 - [ ] **E04 S4 JS/TS SDK、文档站与 0.2.0 发布**（Issues #19–#22）。提供 JS/TS 封装与类型、文档站骨架、示例集，并发布 0.2.0。验收：新项目在 10 分钟内跑通示例；`moon add` 与 npm 安装均可用；`CHANGELOG.md` 记录新增、验证与限制。
