@@ -74,6 +74,7 @@
   - 进展（2026-12-10）：#9 完成（PR #26）。QUICKSTART §3/§8、CANDIDATE、PROPOSAL_ALIGNMENT、DEMO_SCRIPT 与实现对齐：IndexedDB 单事务改为“文档+进度+变更日志”，`moonSyncAnswer` 表项补 `history` 参数并说明 `moonMutateState` 信封的 `history` 行，烟测输出补 `[ok] incremental smoke` 段落（2026-12-10 实测），演示旁白删除“浏览器尚未接入增量同步”与“registry 未发布”两处过期声明。限制清单已无“浏览器只交换全量快照”类表述；ROADMAP 第 61 行“而不是只交换全量快照”为 S2 跨设备目标，保留。
   - 验收（2026-12-10）：S1 完成，Issues #5–#9 全部关闭（PR #23–#26 已合并，CI 全绿）。命令与结果：`moon test` → 61/61；`moon test --target js cmd/web/entry` → 7/7；`bash tools/build_web.sh` + `python3 -m http.server 8765 --directory web` + `NODE_PATH=… node tools/web_smoke.cjs http://localhost:8765 "<chrome>"` → 四段 `[ok]`（web / transport / trace / incremental smoke）。下一步 E02（S2 WebSocket relay 与跨设备同步，Issues #10–#13）。
 - [ ] **E02 S2 WebSocket relay 与跨设备同步**（Issues #10–#13）。用 MoonBit 实现只转发不合并的 relay，浏览器与 CLI 共用同一套同步消息。验收：两个设备经 relay 同步；relay 断开重连后收敛；relay 不解析业务状态。
+  - 进展（2026-12-10）：#10 完成（PR #27）。`docs/RELAY_RFC.md` 定稿：房间模型（`room = doc id`、`peer = writer id`、同 id 新连接顶替旧连接）、行式信封 `moonbit-crdt-relay-v1`（`join` / `send` / `ok` / `error` / `from`+`body`）、部署级令牌与帧率/大小/成员上限、心跳与指数退避重连、与 `moonboard-sync-*` 的复用方式（广播请求 + 定向回复，回复只对原请求者有效）、兼容性影响（核心零改动、BroadcastChannel 不变、relay 不进库包）、六个被否决方案与理由。评审记录：PR #27。下一步 #11（`cmd/relay` 实现）。
 - [ ] **E03 S3 历史压缩与墓碑回收**（Issues #14–#18）。定义长期离线副本回归语义，实现历史压缩与墓碑回收。验收：长期离线副本回归后已删除数据仍不可见；落后太多的副本回退全量；给出压缩前后字节与耗时对照。
 - [ ] **E04 S4 JS/TS SDK、文档站与 0.2.0 发布**（Issues #19–#22）。提供 JS/TS 封装与类型、文档站骨架、示例集，并发布 0.2.0。验收：新项目在 10 分钟内跑通示例；`moon add` 与 npm 安装均可用；`CHANGELOG.md` 记录新增、验证与限制。
 
