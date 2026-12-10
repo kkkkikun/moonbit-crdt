@@ -1,9 +1,9 @@
 # fault injection
-# code fingerprint: 57e0fcf621663e2e18e061264258498bb4496479e1e71dec09e29d95d57a1c66
+# code fingerprint: f6c22f969fdf2d78ecbe0ea5b285ac594f51d2ed3fb256a76006fb890878cc35
 # injects two known defects into the MoonBit side and requires the
 # differential harness to catch both (and shrink them to a minimal case).
 $ python3 tools/fault_injection.py --project . --work /tmp/c05_fault --cases 800 --seed 20261124
-# code fingerprint (pristine source): 57e0fcf621663e2e18e061264258498bb4496479e1e71dec09e29d95d57a1c66
+# code fingerprint (pristine source): f6c22f969fdf2d78ecbe0ea5b285ac594f51d2ed3fb256a76006fb890878cc35
 [DETECTED] S1-orset-resurrection
     exit code : 1
     summary   : [summary] 800 cases compared, 299 mismatch(es)
