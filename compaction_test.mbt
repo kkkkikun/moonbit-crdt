@@ -36,6 +36,84 @@ fn compact_pair_with_deleted() -> (@moonbit-crdt.Session, @moonbit-crdt.Session)
 }
 
 ///|
+/// The S3-3 world: A creates X, B creates Y (both synced everywhere), A
+/// deletes X and compacts with the certified barrier `(A:3, B:2)`, then
+/// creates Z.  R joined before the deletion and went offline; while
+/// offline it renamed X (deleted in the compacted world), renamed Y
+/// (alive) and created K.
+fn regressed_world() -> (@moonbit-crdt.Session, @moonbit-crdt.Session, @moonbit-crdt.Session) raise Error {
+  let a = @moonbit-crdt.Session::start(
+    @moonbit-crdt.Board::new("s3-3"),
+    @moonbit-crdt.ReplicaIdentity::new("A", 0L),
+  )
+  let b = @moonbit-crdt.Session::start(
+    @moonbit-crdt.Board::new("s3-3"),
+    @moonbit-crdt.ReplicaIdentity::new("B", 0L),
+  )
+  let r = @moonbit-crdt.Session::start(
+    @moonbit-crdt.Board::new("s3-3"),
+    @moonbit-crdt.ReplicaIdentity::new("R", 0L),
+  )
+  let x = a.create_card("X", "todo")
+  assert_true(@moonbit-crdt.sync_pair(a, b))
+  assert_true(@moonbit-crdt.sync_pair(a, r))
+  let y = b.create_card("Y", "todo")
+  assert_true(@moonbit-crdt.sync_pair(a, b))
+  assert_true(@moonbit-crdt.sync_pair(b, r))
+  assert_true(a.delete_card(x))
+  assert_true(@moonbit-crdt.sync_pair(a, b))
+  let barrier : Map[String, Int64] = Map([("A", 3L), ("B", 2L)])
+  let _ = a.compact(barrier)
+  let _ = a.create_card("Z", "todo")
+  // R's offline edits: one on a card deleted in the compacted world, one
+  // on a live card, one brand-new card.
+  assert_true(r.rename_card(x, "X2"))
+  assert_true(r.rename_card(y, "Y2"))
+  let _ = r.create_card("K", "todo")
+  (a, b, r)
+}
+
+///|
+/// The same op sequence as `regressed_world` without the compaction.
+fn uncompacted_world() -> (@moonbit-crdt.Session, @moonbit-crdt.Session) raise Error {
+  let a = @moonbit-crdt.Session::start(
+    @moonbit-crdt.Board::new("s3-3"),
+    @moonbit-crdt.ReplicaIdentity::new("A", 0L),
+  )
+  let b = @moonbit-crdt.Session::start(
+    @moonbit-crdt.Board::new("s3-3"),
+    @moonbit-crdt.ReplicaIdentity::new("B", 0L),
+  )
+  let x = a.create_card("X", "todo")
+  assert_true(@moonbit-crdt.sync_pair(a, b))
+  let _ = b.create_card("Y", "todo")
+  assert_true(@moonbit-crdt.sync_pair(a, b))
+  assert_true(a.delete_card(x))
+  assert_true(@moonbit-crdt.sync_pair(a, b))
+  let _ = a.create_card("Z", "todo")
+  (a, b)
+}
+
+///|
+/// Extracts the escaped payload of the first `change` line of a reply
+/// (fields are percent-encoded, so the payload runs to the end of the
+/// line).
+fn change_payload_of(reply : String) -> String {
+  let parts = []
+  for part in reply.split("change ").iter() {
+    parts.push(part.to_owned())
+  }
+  if parts.length() != 2 {
+    return ""
+  }
+  let lines = []
+  for part in parts[1].split("\n").iter() {
+    lines.push(part.to_owned())
+  }
+  lines[0]
+}
+
+///|
 test "S3-2: a certified barrier reclaims tombstones and trims the change log" {
   let (a, b) = compact_pair_with_deleted()
   let barrier : Map[String, Int64] = Map([("A", 3L), ("B", 2L)])
@@ -236,4 +314,80 @@ test "S3-3: the v2 local record restores the barrier and tombstone writers" {
   // Restarting from the record keeps the v2 encoding stable.
   let resumed = @moonbit-crdt.Session::restore(restored)
   assert_eq(resumed.save_local(), v2)
+}
+
+///|
+test "S3-3: a regressed replica resets and keeps its post-barrier edits (I2)" {
+  let (a, _, r) = regressed_world()
+  let first = a.answer_sync_v2(r.sync_request())
+  assert_true(first.contains("fallback 1"))
+  assert_true(first.contains("snapshot "))
+  assert_true(first.contains("compact A 3"))
+  assert_true(first.contains("compact B 2"))
+  assert_true(r.apply_sync_reply(first).is_ok())
+  // The card deleted before the barrier is invisible; the offline edit on
+  // the live card, the offline card and the compacted world's card are all
+  // there.
+  assert_true(!r.view().render().contains("X"))
+  assert_eq(r.view().render(), "todo\tA@4\tZ\t\ntodo\tB@2\tY2\t\ntodo\tR@5\tK\t")
+  // Progress advanced to the barrier (and to the responder's clock).
+  assert_eq(r.synced_through("A"), 4L)
+  assert_eq(r.synced_through("B"), 2L)
+  // The normal exchange then converges both replicas byte-for-byte.
+  assert_true(@moonbit-crdt.sync_pair(a, r))
+  assert_eq(a.export_snapshot(), r.export_snapshot())
+  assert_eq(a.view().render(), r.view().render())
+}
+
+///|
+test "S3-3: post-barrier edits on deleted cards are dropped and counted (I3)" {
+  let (a, b, r) = regressed_world()
+  let first = a.answer_sync_v2(r.sync_request())
+  assert_true(r.apply_sync_reply(first).is_ok())
+  // Exactly the offline rename of the deleted card was dropped.
+  assert_eq(r.reset_dropped_edits(), 1)
+  assert_true(!r.view().render().contains("X"))
+  assert_true(!r.export_snapshot().contains("X2"))
+  // A peer past the barrier applying the same reply drops nothing.
+  let reply_for_b = a.answer_sync_v2(b.sync_request())
+  assert_true(reply_for_b.contains("fallback 0"))
+  assert_true(b.apply_sync_reply(reply_for_b).is_ok())
+  assert_eq(b.reset_dropped_edits(), 0)
+}
+
+///|
+test "S3-3: a peer below the barrier falls back once, then incremental (I4)" {
+  let (a, _, r) = regressed_world()
+  let first = a.answer_sync_v2(r.sync_request())
+  assert_true(first.contains("fallback 1"))
+  assert_true(r.apply_sync_reply(first).is_ok())
+  let second = a.answer_sync_v2(r.sync_request())
+  assert_true(second.contains("fallback 0"))
+  assert_true(!second.contains("snapshot "))
+  assert_true(r.apply_sync_reply(second).is_ok())
+  // The second exchange delivered no changes and changed nothing: the
+  // fallback happened exactly once, and r's own edits are untouched.
+  assert_eq(r.view().render(), "todo\tA@4\tZ\t\ntodo\tB@2\tY2\t\ntodo\tR@5\tK\t")
+  // The next exchange in the other direction then converges normally.
+  assert_true(@moonbit-crdt.sync_pair(a, r))
+  assert_eq(r.view().render(), a.view().render())
+  assert_eq(r.export_snapshot(), a.export_snapshot())
+}
+
+///|
+test "S3-3: a peer past the barrier takes the unchanged incremental path (I5)" {
+  let (a, b, _) = regressed_world()
+  let (ua, ub) = uncompacted_world()
+  let reply_c = a.answer_sync_v2(b.sync_request())
+  let reply_u = ua.answer_sync_v2(ub.sync_request())
+  assert_true(reply_c.contains("fallback 0"))
+  assert_true(!reply_c.contains("snapshot "))
+  // The delivered change payload is byte-identical to the uncompacted
+  // flow; only the barrier hint line differs.
+  assert_eq(change_payload_of(reply_c), change_payload_of(reply_u))
+  assert_true(b.apply_sync_reply(reply_c).is_ok())
+  assert_true(ub.apply_sync_reply(reply_u).is_ok())
+  assert_eq(b.reset_dropped_edits(), 0)
+  assert_eq(b.export_snapshot(), ub.export_snapshot())
+  assert_eq(b.view().render(), ub.view().render())
 }
