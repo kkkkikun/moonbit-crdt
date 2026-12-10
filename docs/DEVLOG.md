@@ -56,7 +56,14 @@
 - 验证（2026-12-11 实测）：`moon test --target native cmd/relayclient/core` → 7/7；`python3 tools/check_relay_tests.py` → 12/12；`python3 tools/check_consistency.py` → 61/61；`tools/web_relay_smoke.cjs` 四段 `[ok]`（双写入者收敛 / 离线重连收敛 / SIGKILL 重启收敛 / 被动读者收敛且交换终止）；`tools/web_smoke.cjs` 四段 `[ok]`（BroadcastChannel 无回归；顺带修复烟测临时副本的 samples 相对路径问题——trace 样本需与脚本同目录树）；真 relay CLI 烟测（`/tmp/cli_relay_smoke.sh`）：A/B 双端收敛到 3 卡、A2 以 `--record` 重启保留全部卡片并追加第 4 卡、退出码全 0、事件日志收敛。
 - 文档：QUICKSTART §10（浏览器与 CLI 接入 relay、验收命令）；TASKS.md E02 #12 进展与接续记录更新。
 
+## 2026-12-11（S2-4）
+
+- **#13 完成（feat/s2-4-cross-device，ebc31ea）**：`tools/cross_device_smoke.cjs` 驱动一个浏览器副本（web-dev）与一个 CLI 副本（cli-dev，`--record` 落盘）经同一真 relay 完成跨设备端到端验收——relay 在线收敛到 2 卡；relay 被杀死后两侧各编辑一卡（CLI 打印 `reconnecting in 0.6s` 退避消息并存活）；relay 恢复后双方重连并收敛到同一四行；重复 sync 与重启重广播不改变已收敛视图；页面无错误且 CLI 退出 0。
+- 烟测过程修掉两个测试基建缺陷：stopRelay 原用 `pkill -f "--addr 127.0.0.1:PORT"` 匹配命令行，会连带 SIGKILL 掉自带同一 `--addr` 的 CLI 进程（表现成 exit 9，一度被误读为客户端缺陷）；改为 `fuser -k` 只杀监听端口的 relay 进程。`lastRender` 助手参数统一为文本串。
+- 验证（2026-12-11 实测）：输出 `[ok] cross-device smoke: relay outage, both sides edited, converged` 与 `[ok] cross-device smoke: duplicate syncs and restart re-broadcast changed nothing`，最终四行 `[cli-dev@2 Card 2, cli-dev@3 Card 3, web-dev@1 Card 1, web-dev@3 Card 3]`。
+- 文档：TASKS.md E02 #13 进展与接续记录、DEMO_SCRIPT.md 限制页更新（“跨设备传输未实现”→“已实现并验收，未做真人试用”）。
+
 ## 下一步
 
-- S1（E01）完成（#5–#9 关闭，PR #23–#26 合并）。S2 进行中：#10 RFC 已合并（PR #27）、#11 实现已开 PR #28（待 CI 与合并）、#12 两步落地 + 步 3 互通烟测完成（web 适配器修复在 PR #29，CLI 客户端与互通烟测在 feat/s2-3-cli-relay，均未合并）；下一步 #13（跨设备端到端验收）。
+- S1（E01）完成（#5–#9 关闭，PR #23–#26 合并）。S2（E02）实现与验收全部完成（#10–#13），三支分支待开 PR 与合并：feat/s2-3-web-relay（PR #29）、feat/s2-3-cli-relay、feat/s2-4-cross-device（后两支需先合并前两支，按 #13 的 test(e2e)+docs(demo) 拆分）。下一步 E03（S3 历史压缩与墓碑回收，#14–#18）。
 - 外部输入：两位开发者试用（B06）、规划者确认年度优化范围。
