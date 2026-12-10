@@ -101,3 +101,21 @@ pub fn progress_text(session : @moonbit-crdt.Session) -> String {
   }
   @moonbit-crdt.join_with(lines, "\n") + "\n"
 }
+
+///|
+/// The retained change log as one escaped line the host can store next to its
+/// record.  Without it, a session rebuilt from storage has an empty history
+/// and every answer falls back to a full snapshot.
+pub fn history_payload(session : @moonbit-crdt.Session) -> String {
+  @moonbit-crdt.escape_field(session.export_history())
+}
+
+///|
+/// Restores a retained change log stored as `history_payload`.  A payload
+/// that is not a valid own-writer log is ignored by the core.
+pub fn seed_history(session : @moonbit-crdt.Session, payload : String) -> Unit {
+  match @moonbit-crdt.unescape_field(payload) {
+    Some(text) => session.import_history(text)
+    None => ()
+  }
+}

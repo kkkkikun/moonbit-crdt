@@ -13,7 +13,11 @@
 //     IndexedDB read-modify-write);
 //   * a simulated transaction abort is shown as "not saved" and is rolled back;
 //   * the page loads offline (service worker cache) and still creates a card,
-//     keeping the saved cards and the writer identity.
+//     keeping the saved cards and the writer identity;
+//   * the incremental sync path (S1-4): a reply carries one changed card and no
+//     full snapshot, a re-delivered reply and an out-of-order reply change
+//     nothing, a restarted replica gets one full snapshot and the next change
+//     is incremental again.
 
 const { chromium } = require("playwright-core");
 const assert = require("assert");
@@ -300,16 +304,160 @@ function waitForCards(page, count) {
     "browser preview, CLI replay and Python reference must agree");
   await download.delete();
 
+  // S1-4: the incremental path itself.  Every posted BroadcastChannel message
+  // is recorded before the page scripts run, so the assertions look at the
+  // wire text, not only at the rendered board.
+  const ctxI = await browser.newContext();
+  const incA = await ctxI.newPage();
+  const incB = await ctxI.newPage();
+  watch(incA);
+  watch(incB);
+  const recordMessages = () => {
+    window.__syncLog = [];
+    const Original = window.BroadcastChannel;
+    window.BroadcastChannel = class extends Original {
+      postMessage(data) {
+        window.__syncLog.push(JSON.parse(JSON.stringify(data)));
+        return super.postMessage(data);
+      }
+    };
+  };
+  await incA.addInitScript(recordMessages);
+  await incB.addInitScript(recordMessages);
+  await incA.goto(`${base}/?writer=inc-a&sync=1`, { waitUntil: "load" });
+  await incB.goto(`${base}/?writer=inc-b&sync=1`, { waitUntil: "load" });
+  await incA.waitForFunction(() => document.querySelector("#writer").textContent === "inc-a");
+  await incB.waitForFunction(() => document.querySelector("#writer").textContent === "inc-b");
+
+  const logOf = (page) => page.evaluate(() => window.__syncLog.slice());
+  const clearLog = (page) => page.evaluate(() => { window.__syncLog.length = 0; });
+  const repliesTo = (log, to) =>
+    log.filter((message) => message.kind === "sync-reply" && message.to === to);
+  const repost = (page, message) =>
+    page.evaluate((payload) => {
+      new BroadcastChannel("moonbit-crdt-transport-v1").postMessage(payload);
+    }, message);
+  const pause = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+
+  // Both sides write once, so each keeps retained history and progress.
+  await incA.click("#add");
+  await waitForCards(incB, 1);
+  await incB.click("#add");
+  await waitForCards(incA, 2);
+  await waitForCards(incB, 2);
+  await clearLog(incA);
+  await clearLog(incB);
+
+  // Incremental: B writes again and A must receive a per-card change only.
+  await incB.click("#add");
+  await waitForCards(incA, 3);
+  const firstReplies = repliesTo(await logOf(incB), "inc-a");
+  assert.ok(firstReplies.length > 0, "B must answer A's request");
+  const incremental = firstReplies[firstReplies.length - 1];
+  assert.ok(incremental.reply.includes("fallback 0"), "expected an incremental reply");
+  assert.ok(!incremental.reply.includes("snapshot "), "an incremental reply carries no full snapshot");
+  const changeLines = incremental.reply
+    .split("\n")
+    .filter((line) => line.startsWith("change "));
+  assert.strictEqual(changeLines.length, 1, "one changed card travels");
+  const boardIds = cardIds(await incB.textContent("#view"));
+  const carried = boardIds.filter((id) => changeLines[0].includes(id));
+  assert.strictEqual(carried.length, 1, "only the changed card travels");
+  assert.ok(carried[0].startsWith("inc-b@"), "the unchanged card stays local");
+  assert.strictEqual(await incA.textContent("#view"), await incB.textContent("#view"));
+
+  // Duplicate delivery: replaying the same reply changes nothing.
+  const viewBeforeDuplicate = await incA.textContent("#view");
+  const snapshotBeforeDuplicate = await snapshotOf(incA);
+  await repost(incA, incremental);
+  await pause(400);
+  assert.strictEqual(await incA.textContent("#view"), viewBeforeDuplicate);
+  assert.strictEqual(await snapshotOf(incA), snapshotBeforeDuplicate);
+
+  // Out-of-order delivery: a newer reply followed by an older one.
+  await clearLog(incB);
+  await incB.click("#add");
+  await waitForCards(incA, 4);
+  const secondReplies = repliesTo(await logOf(incB), "inc-a");
+  const newest = secondReplies[secondReplies.length - 1];
+  assert.ok(newest.reply.includes("fallback 0"), "the second change is incremental too");
+  const secondChanges = newest.reply
+    .split("\n")
+    .filter((line) => line.startsWith("change "));
+  assert.strictEqual(secondChanges.length, 1, "still one changed card per reply");
+  const secondCarried = cardIds(await incB.textContent("#view")).filter((id) =>
+    secondChanges[0].includes(id)
+  );
+  assert.strictEqual(secondCarried.length, 1, "only the newest card travels");
+  assert.notStrictEqual(secondCarried[0], carried[0], "a new card, not the old one");
+  const viewBeforeReorder = await incA.textContent("#view");
+  await repost(incA, newest);
+  await repost(incA, incremental);
+  await pause(400);
+  assert.strictEqual(await incA.textContent("#view"), viewBeforeReorder);
+  assert.strictEqual(await incA.textContent("#view"), await incB.textContent("#view"));
+
+  // History gap: a replica whose retained change log is gone (storage
+  // cleared, or a future compaction) is answered with one full snapshot.
+  // The fix for S1-4 persists the log, so the loss is simulated here by
+  // deleting the stored history block before the reload.
+  await incA.evaluate(() =>
+    new Promise((resolve, reject) => {
+      const writer = document.querySelector("#writer").textContent;
+      const request = indexedDB.open("moonbit-crdt-web-" + writer);
+      request.onerror = () => reject(request.error);
+      request.onsuccess = () => {
+        const tx = request.result.transaction("state", "readwrite");
+        tx.objectStore("state").delete("history");
+        tx.oncomplete = () => resolve();
+        tx.onerror = () => reject(tx.error);
+      };
+    })
+  );
+  await incA.reload({ waitUntil: "load" });
+  await incA.waitForFunction(() => document.querySelector("#writer").textContent === "inc-a");
+  await incA.waitForFunction(() =>
+    window.__syncLog.some(
+      (message) => message.kind === "sync-reply" && message.reply.includes("fallback 1")
+    )
+  );
+  const gapReply = repliesTo(await logOf(incA), "inc-b").pop();
+  assert.ok(gapReply.reply.includes("snapshot "), "the gap fallback carries a full snapshot");
+  await waitForCards(incB, 4);
+  assert.strictEqual(await incA.textContent("#view"), await incB.textContent("#view"));
+
+  // After the fallback the next change is contiguous again and travels
+  // incrementally.
+  await clearLog(incA);
+  await incA.click("#add");
+  await waitForCards(incB, 5);
+  const resumed = repliesTo(await logOf(incA), "inc-b").pop();
+  assert.ok(resumed.reply.includes("fallback 0"), "the change after a fallback is incremental");
+  assert.ok(!resumed.reply.includes("snapshot "), "no second full snapshot");
+  const resumedChanges = resumed.reply
+    .split("\n")
+    .filter((line) => line.startsWith("change "));
+  assert.strictEqual(resumedChanges.length, 1, "one changed card travels after the fallback");
+  assert.ok(resumedChanges[0].includes("inc-a@"), "the resumed change is the restarted card");
+  assert.strictEqual(await incA.textContent("#view"), await incB.textContent("#view"));
+
   assert.deepStrictEqual(errors, [], `page errors: ${errors.join(" | ")}`);
   console.log("[ok] web smoke: isolated writers; atomic two-tab times; failed tx rolled back; offline add");
   console.log(
     "[ok] transport smoke: disconnect / restart / reconnect / duplicate sync / stale re-delivery converged"
   );
   console.log("[ok] trace smoke: browser download, CLI and Python reference agree");
+  console.log(
+    "[ok] incremental smoke: incremental reply / duplicate / out-of-order / history-gap fallback / incremental again"
+  );
   console.log(`     ids online : ${JSON.stringify(ids)}`);
   console.log(`     ids offline: ${JSON.stringify(offlineIds)}`);
   await browser.close();
 })().catch((error) => {
   console.error(error);
+  console.error(
+    "repro: bash tools/build_web.sh && (python3 -m http.server 8765 --directory web &) && " +
+      "NODE_PATH=<node_modules> node tools/web_smoke.cjs http://localhost:8765 <chrome>"
+  );
   process.exit(1);
 });

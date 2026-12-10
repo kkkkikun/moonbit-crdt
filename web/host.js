@@ -11,7 +11,8 @@
 //
 // S1-2: the per-writer sync progress is stored next to the record in the same
 // transaction, so a restarted tab keeps its watermarks and does not fall back
-// to a full snapshot.
+// to a full snapshot.  The retained change log is stored the same way, so a
+// rebuilt session can answer incrementally instead of always falling back.
 //
 // S1-3: with `?sync=1` the page joins a BroadcastChannel and exchanges
 // incremental sync messages instead of full snapshots:
@@ -30,6 +31,7 @@
   const STORE = "state";
   const KEY = "record";
   const PROGRESS_KEY = "progress";
+  const HISTORY_KEY = "history";
   const WRITER_KEY = "moonbit-crdt.web.writer";
   const CHANNEL = "moonbit-crdt-transport-v1";
 
@@ -110,10 +112,11 @@
     const store = tx.objectStore(STORE);
     const record = (await requestValue(store.get(KEY))) || "";
     const progress = (await requestValue(store.get(PROGRESS_KEY))) || "";
-    return { record: record, progress: progress };
+    const history = (await requestValue(store.get(HISTORY_KEY))) || "";
+    return { record: record, progress: progress, history: history };
   }
 
-  // `transform(record, progress)` returns `{ record, progress }` to store, or
+  // `transform(previous)` returns `{ record, progress, history }` to store, or
   // `null` to leave the stored state untouched.
   async function updateState(transform) {
     const database = await db();
@@ -122,10 +125,11 @@
     const previous = {
       record: (await requestValue(store.get(KEY))) || "",
       progress: (await requestValue(store.get(PROGRESS_KEY))) || "",
+      history: (await requestValue(store.get(HISTORY_KEY))) || "",
     };
     let next;
     try {
-      next = transform(previous.record, previous.progress);
+      next = transform(previous);
     } catch (error) {
       tx.abort();
       throw error;
@@ -133,6 +137,7 @@
     if (next) {
       store.put(next.record, KEY);
       store.put(next.progress, PROGRESS_KEY);
+      store.put(next.history, HISTORY_KEY);
     }
     if (simulateFailure) {
       tx.abort();
@@ -154,6 +159,11 @@
       progressLines.push(lines[i]);
       i = i + 1;
     }
+    let history = "";
+    if (i < lines.length && lines[i].startsWith("history ")) {
+      history = lines[i].slice("history ".length);
+      i = i + 1;
+    }
     if (lines[i] !== "record") {
       return { ok: false, error: "malformed apply envelope" };
     }
@@ -161,6 +171,7 @@
       ok: true,
       record: lines.slice(i + 1).join("\n"),
       progress: progressLines.length ? progressLines.join("\n") + "\n" : "",
+      history: history,
     };
   }
 
@@ -181,7 +192,7 @@
   async function answerRequest(message, withOwnRequest) {
     const state = await readState();
     const reply = globalThis.moonSyncAnswer(
-      state.record, fallback, message.request, state.progress
+      state.record, fallback, message.request, state.progress, state.history
     );
     const payload = { kind: "sync-reply", from: myWriter, to: message.from, reply: reply };
     if (withOwnRequest) {
@@ -192,11 +203,11 @@
 
   async function applyReply(reply) {
     let outcome = null;
-    const result = await updateState(function (record, progress) {
-      const envelope = globalThis.moonSyncApply(record, fallback, reply, progress);
+    const result = await updateState(function (previous) {
+      const envelope = globalThis.moonSyncApply(previous.record, fallback, reply, previous.progress);
       outcome = parseApplyEnvelope(envelope);
       if (!outcome.ok) return null;
-      return { record: outcome.record, progress: outcome.progress };
+      return { record: outcome.record, progress: outcome.progress, history: previous.history };
     });
     if (!outcome || !outcome.ok) {
       status("sync rejected: " + (outcome ? outcome.error : "unknown"));
@@ -288,11 +299,13 @@
   async function mutate(op) {
     status("saving…");
     try {
-      const result = await updateState(function (record, progress) {
-        return {
-          record: globalThis.moonMutate(record, fallback, op),
-          progress: progress,
-        };
+      const result = await updateState(function (previous) {
+        const envelope = globalThis.moonMutateState(
+          previous.record, fallback, previous.progress, previous.history, op
+        );
+        const outcome = parseApplyEnvelope(envelope);
+        if (!outcome.ok) return null;
+        return { record: outcome.record, progress: outcome.progress, history: outcome.history };
       });
       globalThis.moonRender(result.next.record, fallback, true);
       await sendRequest();

@@ -7,10 +7,10 @@
 /// button wiring.
 ///
 /// Storage is orchestrated by `web/host.js` in one IndexedDB read-modify-write
-/// transaction: the document snapshot and the writer clock live in the same
-/// local record, so a tab either commits both or neither.  The MoonBit side
-/// stays synchronous and pure over record strings; this file registers the
-/// two functions the host calls (`moonMutate`, `moonRender`).
+/// transaction: the document snapshot, the per-writer progress and the
+/// retained change log live in the same store, so a tab either commits all of
+/// them or none.  The MoonBit side stays synchronous and pure over record
+/// strings; this file registers the functions the host calls.
 ///
 /// Identity:
 /// * `?writer=<id>` injects a stable id (used by the isolated-config test);
@@ -23,7 +23,10 @@
 ///
 /// S1-1/S1-2 register the incremental-sync entry points (`moonSyncRequest`,
 /// `moonSyncAnswer`, `moonSyncApply`, `moonSyncSeen`).  Each takes the stored
-/// progress block so a restarted tab keeps its per-writer watermarks.  They
+/// progress block so a restarted tab keeps its per-writer watermarks, and
+/// S1-4 adds the stored change log: `moonSyncAnswer` rehydrates it before
+/// answering, and `moonMutateState` returns it, so a rebuilt session answers
+/// incrementally instead of always falling back to a full snapshot.  They
 /// are thin wrappers over the same `Session` methods the CLI uses; the host
 /// decides when to call them.  `moonSyncApply` answers with an envelope whose
 /// first line is `ok` or `error <reason>`, so a rejected reply can never be
@@ -68,8 +71,8 @@ extern "js" fn generated_writer() -> String =
   #| }
 
 ///|
-extern "js" fn register_mutate(f : (String, String, Int) -> String) -> Unit =
-  #| function(f) { globalThis.moonMutate = f; }
+extern "js" fn register_mutate(f : (String, String, String, String, Int) -> String) -> Unit =
+  #| function(f) { globalThis.moonMutateState = f; }
 
 ///|
 extern "js" fn register_render(f : (String, String, Bool) -> Unit) -> Unit =
@@ -101,7 +104,7 @@ extern "js" fn register_sync_request(f : (String, String, String) -> String) -> 
 
 ///|
 extern "js" fn register_sync_answer(
-  f : (String, String, String, String) -> String,
+  f : (String, String, String, String, String) -> String,
 ) -> Unit =
   #| function(f) { globalThis.moonSyncAnswer = f; }
 
@@ -176,10 +179,24 @@ fn apply_op(session : @moonbit-crdt.Session, op : Int) -> Unit {
 }
 
 ///|
-fn mutate(record : String, fallback_writer : String, op : Int) -> String {
+/// Applies one local operation and returns the state envelope the host
+/// stores: progress, the retained change log, and the local record.  The
+/// envelope matches `moonSyncApply`'s so one host-side parser serves both.
+fn mutate_state(
+  record : String,
+  fallback_writer : String,
+  progress : String,
+  history : String,
+  op : Int,
+) -> String {
   let session = session_from(record, fallback_writer)
+  @entry.seed_progress(session, progress)
+  @entry.seed_history(session, history)
   apply_op(session, op)
-  session.save_local()
+  "ok\n" +
+    @entry.progress_text(session) +
+    "history " + @entry.history_payload(session) + "\n" +
+    "record\n" + session.save_local()
 }
 
 ///|
@@ -233,9 +250,11 @@ fn sync_answer_of(
   fallback_writer : String,
   request : String,
   progress : String,
+  history : String,
 ) -> String {
   let session = session_from(record, fallback_writer)
   @entry.seed_progress(session, progress)
+  @entry.seed_history(session, history)
   @entry.sync_answer(session, request)
 }
 
@@ -250,7 +269,10 @@ fn sync_answer_of(
 /// ```
 ///
 /// or a single `error <reason>` line, in which case the host keeps both its
-/// record and its progress untouched.
+/// record and its progress untouched.  `moonMutateState` returns the same
+/// envelope with one extra `history <payload>` line between progress and
+/// record: the retained change log, so the host can answer incrementally
+/// after a restart.
 fn sync_apply_of(
   record : String,
   fallback_writer : String,
@@ -280,8 +302,14 @@ fn sync_seen_of(
 
 ///|
 fn main {
-  register_mutate(fn(record : String, fallback_writer : String, op : Int) -> String {
-    mutate(record, fallback_writer, op)
+  register_mutate(fn(
+    record : String,
+    fallback_writer : String,
+    progress : String,
+    history : String,
+    op : Int,
+  ) -> String {
+    mutate_state(record, fallback_writer, progress, history, op)
   })
   register_render(fn(record : String, fallback_writer : String, saved : Bool) -> Unit {
     render_record(record, fallback_writer, saved)
@@ -311,8 +339,9 @@ fn main {
     fallback_writer : String,
     request : String,
     progress : String,
+    history : String,
   ) -> String {
-    sync_answer_of(record, fallback_writer, request, progress)
+    sync_answer_of(record, fallback_writer, request, progress, history)
   })
   register_sync_apply(fn(
     record : String,
