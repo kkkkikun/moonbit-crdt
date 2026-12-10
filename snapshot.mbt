@@ -387,6 +387,59 @@ pub fn Board::encode_snapshot(self : Board) -> String {
 }
 
 ///|
+/// The v2 exchangeable snapshot (S3-1 RFC §8.1): same content as v1 plus
+/// the compaction barrier (`compact` lines) and tombstone writers and
+/// sequence numbers (`del <id> <writer> <seq>`), so a receiving replica can
+/// detect regression.  Tombstones without a known writer (v1 imports) are
+/// emitted in the plain v1 `del <id>` form.
+pub fn Board::encode_snapshot_v2(self : Board) -> String {
+  let lines = []
+  lines.push(SNAPSHOT_HEADER)
+  lines.push("version 2")
+  lines.push("doc " + escape_field(self.doc_id))
+  lines.push("clock " + "\{self.clock_hint}")
+  let barrier_writers = []
+  for (writer, _) in self.compact.iter() {
+    barrier_writers.push(writer)
+  }
+  for writer in sort_strings(barrier_writers).iter() {
+    match self.compact.get(writer) {
+      Some(seq) => lines.push("compact " + escape_field(writer) + " " + "\{seq}")
+      None => ()
+    }
+  }
+  let deleted_ids = []
+  for (id, _) in self.deleted.iter() {
+    deleted_ids.push(id)
+  }
+  for id in sort_strings(deleted_ids).iter() {
+    match self.deleted.get(id) {
+      Some(tomb) =>
+        if tomb.writer != "" && tomb.seq > 0L {
+          lines.push(
+            "del " + escape_field(id) + " " + escape_field(tomb.writer) + " " + "\{tomb.seq}",
+          )
+        } else {
+          lines.push("del " + escape_field(id))
+        }
+      None => ()
+    }
+  }
+  let card_ids = []
+  for (id, _) in self.cards.iter() {
+    card_ids.push(id)
+  }
+  for id in sort_strings(card_ids).iter() {
+    match self.cards.get(id) {
+      Some(card) => emit_card(lines, id, card)
+      None => ()
+    }
+  }
+  lines.push("end")
+  join_with(lines, "\n") + "\n"
+}
+
+///|
 /// Decodes an exchangeable document snapshot.  Unknown versions, truncated
 /// input and malformed fields are reported as errors; the function never
 /// mutates existing state.
@@ -402,9 +455,10 @@ pub fn decode_snapshot(text : String) -> SnapshotResult {
   if version_fields.length() != 2 || version_fields[0] != "version" {
     return SnapshotResult::Failed(SnapshotError::Truncated)
   }
-  if version_fields[1] != SNAPSHOT_VERSION {
+  if version_fields[1] != "1" && version_fields[1] != "2" {
     return SnapshotResult::Failed(SnapshotError::UnknownVersion(version_fields[1]))
   }
+  let v2 = version_fields[1] == "2"
   if lines.length() < 4 {
     return SnapshotResult::Failed(SnapshotError::Truncated)
   }
@@ -443,14 +497,41 @@ pub fn decode_snapshot(text : String) -> SnapshotResult {
       return SnapshotResult::Failed(SnapshotError::Truncated)
     }
     if fields[0] == "del" {
-      if fields.length() != 2 {
+      if fields.length() != 2 && fields.length() != 4 {
         return SnapshotResult::Failed(SnapshotError::Truncated)
       }
       let id = match unescape_field(fields[1]) {
         Some(v) => v
         None => return SnapshotResult::Failed(SnapshotError::Truncated)
       }
-      board = board.with_deleted(id)
+      if fields.length() == 4 {
+        let writer = match unescape_field(fields[2]) {
+          Some(v) => v
+          None => return SnapshotResult::Failed(SnapshotError::Truncated)
+        }
+        let seq = match parse_i64(fields[3]) {
+          Some(v) => v
+          None => return SnapshotResult::Failed(SnapshotError::Truncated)
+        }
+        board = board.with_deleted_by(id, writer, seq)
+      } else {
+        board = board.with_deleted(id)
+      }
+      i = i + 1
+    } else if fields[0] == "compact" {
+      if !v2 || fields.length() != 3 {
+        return SnapshotResult::Failed(SnapshotError::Truncated)
+      }
+      let writer = match unescape_field(fields[1]) {
+        Some(v) => v
+        None => return SnapshotResult::Failed(SnapshotError::Truncated)
+      }
+      let seq = match parse_i64(fields[2]) {
+        Some(v) => v
+        None => return SnapshotResult::Failed(SnapshotError::Truncated)
+      }
+      let one : Map[String, Int64] = Map([(writer, seq)])
+      board = board.with_compact_barrier(one)
       i = i + 1
     } else if fields[0] == "card" {
       if fields.length() != 2 {

@@ -18,6 +18,55 @@
 /// A replica session raises its clock to this value before the next write, so
 /// receiving a snapshot with a later time makes the next local write strictly
 /// later.
+///|
+/// A deletion tombstone with the deleting writer and its sequence number
+/// (S3-2).  The writer is needed for the compaction reclaim check
+/// `barrier[writer] >= seq`; tombstones read from a v1 snapshot have no
+/// writer and are never reclaimable.
+pub struct Tombstone {
+  writer : String
+  seq : Int64
+}
+
+///|
+pub fn Tombstone::new(writer : String, seq : Int64) -> Tombstone {
+  Tombstone::{ writer: writer, seq: seq }
+}
+
+///|
+pub fn Tombstone::writer(self : Tombstone) -> String {
+  self.writer
+}
+
+///|
+pub fn Tombstone::seq(self : Tombstone) -> Int64 {
+  self.seq
+}
+
+///|
+/// Keeps the tombstone that is easier to reclaim: a known writer beats an
+/// unknown one, then the larger sequence number, then the lexically larger
+/// writer (deterministic tie-break).
+fn Tombstone::merge(a : Tombstone, b : Tombstone) -> Tombstone {
+  if a.writer == "" {
+    return b
+  }
+  if b.writer == "" {
+    return a
+  }
+  if b.seq > a.seq {
+    return b
+  }
+  if a.seq > b.seq {
+    return a
+  }
+  if b.writer > a.writer {
+    return b
+  }
+  a
+}
+
+///|
 pub struct Card {
   title : LWWRegister
   column : LWWRegister
@@ -91,7 +140,8 @@ pub struct Board {
   doc_id : String
   clock_hint : Int64
   cards : Map[String, Card]
-  deleted : Map[String, Bool]
+  deleted : Map[String, Tombstone]
+  compact : Map[String, Int64]
 }
 
 ///|
@@ -101,6 +151,7 @@ pub fn Board::new(doc_id : String) -> Board {
     clock_hint: 0L,
     cards: Map([]),
     deleted: Map([]),
+    compact: Map([]),
   }
 }
 
@@ -121,6 +172,7 @@ pub fn Board::with_clock_hint(self : Board, hint : Int64) -> Board {
     clock_hint: hint,
     cards: self.cards,
     deleted: self.deleted,
+    compact: self.compact,
   }
 }
 
@@ -154,18 +206,70 @@ pub fn Board::with_card(self : Board, id : String, card : Card) -> Board {
     clock_hint: self.clock_hint,
     cards: cards,
     deleted: self.deleted,
+    compact: self.compact,
   }
 }
 
 ///|
+/// The old deletion primitive: a tombstone without a deleting writer, which
+/// is never reclaimable by compaction.  New callers should use
+/// `with_deleted_by`.
 pub fn Board::with_deleted(self : Board, id : String) -> Board {
+  self.with_tombstone(id, Tombstone::new("", 0L))
+}
+
+///|
+/// Records a deletion with its writer and sequence number, so compaction
+/// can reclaim it once a certified barrier covers it (S3-2).
+pub fn Board::with_deleted_by(self : Board, id : String, writer : String, seq : Int64) -> Board {
+  self.with_tombstone(id, Tombstone::new(writer, seq))
+}
+
+///|
+fn Board::with_tombstone(self : Board, id : String, tomb : Tombstone) -> Board {
   let deleted = self.deleted.copy()
-  deleted.set(id, true)
+  deleted.set(id, tomb)
   Board::{
     doc_id: self.doc_id,
     clock_hint: self.clock_hint,
     cards: self.cards,
     deleted: deleted,
+    compact: self.compact,
+  }
+}
+
+///|
+pub fn Board::tombstone(self : Board, id : String) -> Tombstone? {
+  self.deleted.get(id)
+}
+
+///|
+/// The compaction barrier certified by the host: `barrier[writer]` is the
+/// sequence number up to which every replica has applied `writer`'s
+/// operations (S3-1 RFC §3).  Empty until the host certifies one.
+pub fn Board::compact_barrier(self : Board) -> Map[String, Int64] {
+  self.compact
+}
+
+///|
+/// Merges a certified barrier into the board's barrier (per-writer max;
+/// barriers are monotonic knowledge).
+pub fn Board::with_compact_barrier(self : Board, barrier : Map[String, Int64]) -> Board {
+  let merged = self.compact.copy()
+  for (writer, seq) in barrier.iter() {
+    match merged.get(writer) {
+      Some(current) => if seq > current {
+        merged.set(writer, seq)
+      }
+      None => merged.set(writer, seq)
+    }
+  }
+  Board::{
+    doc_id: self.doc_id,
+    clock_hint: self.clock_hint,
+    cards: self.cards,
+    deleted: self.deleted,
+    compact: merged,
   }
 }
 
@@ -184,8 +288,20 @@ pub fn Board::merge(a : Board, b : Board) -> Board {
     }
   }
   let deleted = a.deleted.copy()
-  for (id, _) in b.deleted.iter() {
-    deleted.set(id, true)
+  for (id, other) in b.deleted.iter() {
+    match deleted.get(id) {
+      Some(mine) => deleted.set(id, Tombstone::merge(mine, other))
+      None => deleted.set(id, other)
+    }
+  }
+  let compact = a.compact.copy()
+  for (writer, seq) in b.compact.iter() {
+    match compact.get(writer) {
+      Some(current) => if seq > current {
+        compact.set(writer, seq)
+      }
+      None => compact.set(writer, seq)
+    }
   }
   let hint = if b.clock_hint > a.clock_hint {
     b.clock_hint
@@ -197,7 +313,44 @@ pub fn Board::merge(a : Board, b : Board) -> Board {
     clock_hint: hint,
     cards: cards,
     deleted: deleted,
+    compact: compact,
   }
+}
+
+///|
+/// Reclaims tombstones covered by the certified barrier: a tombstone
+/// `(writer, seq)` is removed — together with the card data it was hiding —
+/// when `barrier[writer] >= seq`.  Tombstones without a known writer (v1
+/// imports) are never reclaimable.  Returns the new board and the number of
+/// reclaimed tombstones.
+pub fn Board::reclaim_tombstones(
+  self : Board,
+  barrier : Map[String, Int64]
+) -> (Board, Int) {
+  let deleted = self.deleted.copy()
+  let cards = self.cards.copy()
+  let mut reclaimed = 0
+  for (id, tomb) in self.deleted.iter() {
+    let covered = match barrier.get(tomb.writer) {
+      Some(s) => s >= tomb.seq
+      None => false
+    }
+    if covered && tomb.seq > 0L {
+      deleted.remove(id)
+      cards.remove(id)
+      reclaimed = reclaimed + 1
+    }
+  }
+  (
+    Board::{
+      doc_id: self.doc_id,
+      clock_hint: self.clock_hint,
+      cards: cards,
+      deleted: deleted,
+      compact: self.compact,
+    },
+    reclaimed,
+  )
 }
 
 ///|

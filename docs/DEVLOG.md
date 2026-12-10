@@ -52,7 +52,14 @@
 - **#14 完成（docs/s3-1-compaction-rfc，两笔提交）**：`docs/HISTORY_COMPACTION_RFC.md` 定稿历史压缩与墓碑回收语义。以引擎现状为事实基础：变更日志任意前缀回收永远安全（最坏 `fallback 1`，C02 已测）；墓碑回收仅限宿主认证的闭合写者集屏障（每写者序号，引擎绝不自动压缩）；回归副本检测（屏障随 v2 快照/应答传播）与重置（丢弃屏障内操作效果、保留屏障外自身变更）；冲突裁决默认删除胜（唯一待规划者确认的语义决策，RFC §9）；八条可测试不变量 I1–I8；兼容性：快照/本机记录/应答升 v2、v1 永远可读、请求格式不变、屏障认证要求 W̄ 内副本支持 v2；六个被否决方案。
 - 验证：纯文档改动；下一步 #15（S3-2 因果稳定判定与墓碑回收）。
 
+## 2026-12-11（S3-2）
+
+- **#15 完成（feat/s3-2-compaction，两笔提交：引擎 + 测试）**：按 S3-1 RFC 落地因果稳定判定与墓碑回收。`board.mbt` 墓碑升级为 `Tombstone{writer,seq}`（已知写者优先、序号大的确定性合并），新增 `with_deleted_by`（旧原语 `with_deleted` 保留、永不回收）、屏障字段与 `reclaim_tombstones`（仅 `barrier[writer] >= seq` 且 `seq > 0` 时回收墓碑与隐藏卡数据）；`session.mbt` 新增 `Session::compact`（本地进度低于屏障即拒绝且状态不变；按 `barrier[self]` 裁剪变更日志，断档由既有 `fallback 1` 承接）与 `export_snapshot_v2`，`delete_card` 改记带写者序号的墓碑；`snapshot.mbt` 解码接受版本 2（`compact` 行、四字段 `del` 行），新增 `encode_snapshot_v2`，v1 编解码保持保守兼容。
+- 测试：`compaction_test.mbt` 六个黑盒用例断言具体用户数据与收敛（回收报告数字、视图、增量同步不复活、全量快照重加墓碑但卡仍不可见、拒绝不变、v2 往返/v1 保守、裁剪后回退一次再增量、压缩后快照更短）；`board_test.mbt` A05 夹具改 `version 99`。总计 67/67（README、`check_consistency.py`、证据全部同步到 67）。
+- 验证：`moon check` 通过；`moon test` 67/67；`bash tools/regenerate_evidence.sh` 全绿（指纹 `57e0fcf6…`，45 文件；relay 套件 12/12）；`python3 tools/check_consistency.py` 全绿（README §5 基准数已同步本次 bench.log）；浏览器四段烟测全绿（web / transport / trace / incremental，S1 宿主回归）。
+- 文档：README §4.1 增补 `compaction_test.mbt` 说明；QUICKSTART/CANDIDATE/DEMO_SCRIPT/UPGRADE/PROPOSAL_ALIGNMENT 的测试数声明同步到 67；TASKS.md E03 与接续记录更新。
+
 ## 下一步
 
-- S1（E01）完成（#5–#9 关闭，PR #23–#26 合并）。S2 进行中：#10 RFC 已合并（PR #27）、#11 实现已开 PR #28（待 CI 与合并）；下一步 #12（浏览器与 CLI 接入 relay）、#13（跨设备端到端验收）。S3 已开工：#14 RFC 完成，下一步 #15（S3-2）。
+- S1（E01）完成（#5–#9 关闭，PR #23–#26 合并）。S2 进行中：#10 RFC 已合并（PR #27）、#11 实现已开 PR #28（待 CI 与合并）、#12/#13 的 PR #29/#30/#31 待负责人按序合并（#29 → #30 → #31），合并后在 main 上重跑跨设备烟测。S3 进行中：#14 RFC（PR #32 待合并）、#15 实现与测试完成（feat/s3-2-compaction 已推送，PR 因 GitHub 创建接口 500 待补开，依赖 #14 先合并）；下一步 #16（S3-3 历史压缩实现与回退全量路径：reply v2、回归检测/重置、I4/I5）。
 - 外部输入：两位开发者试用（B06）、规划者确认年度优化范围、规划者确认 RFC §9 冲突裁决（默认删除胜）。
