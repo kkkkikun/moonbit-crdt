@@ -30,7 +30,12 @@
 - 覆盖过程发现真实缺陷：浏览器宿主每次操作都从存储重建会话，保留变更日志永远为空，`answer_sync` 每次都回退全量——S1-2/S1-3 交付的传输其实从未走过增量分支。修复：核心新增 `Session::export_history` / `import_history`（变更日志 v1：只接受本 writer、seq ≤ clock 的条目，按 seq 重排，外来/畸形日志忽略）；入口包新增 `history_payload` / `seed_history`；`web/host.js` 把变更日志与记录、进度放进同一个 IndexedDB 事务，`moonMutateState` 信封新增 `history` 行。
 - 验证：入口层 7/7；默认 61/61（`C02` 重启断档测试扩充日志往返与再水化断言）；`tools/web_smoke.cjs` 四项场景全绿（`[ok] incremental smoke`，逐场景断言卡片数据与两端收敛）；证据重生成。
 
+## 2026-12-10（S1-5）
+
+- **PR #26 合并，Issue #9 关闭**：文档与演示收尾——QUICKSTART §3/§8、CANDIDATE、PROPOSAL_ALIGNMENT、DEMO_SCRIPT 与实现对齐。IndexedDB 单事务改为“文档+进度+变更日志”；`moonSyncAnswer` 表项补 `history` 参数并说明 `moonMutateState` 信封的 `history` 行；QUICKSTART 增补增量烟测段落与 `[ok] incremental smoke` 输出；演示旁白删除“浏览器尚未接入增量同步”“registry 未发布”两处过期声明（S1-4 后浏览器已走增量，0.1.0 已发布）。
+- 验证：文档命令均为实际执行过的命令；限制清单已无“浏览器只交换全量快照”类表述（ROADMAP 第 61 行为 S2 跨设备目标，保留）。
+
 ## 下一步
 
-- S1 收尾：#9 文档与演示收尾。
+- S1（E01）完成（#5–#9 关闭，PR #23–#26 合并）。下一步 S2：#10 WebSocket relay 的协议与设计（RFC）。
 - 外部输入：两位开发者试用（B06）、规划者确认年度优化范围。
