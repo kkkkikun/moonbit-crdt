@@ -153,7 +153,7 @@ http://localhost:8765/?writer=node-a&sync=1
 http://localhost:8765/?writer=node-b&sync=1
 ```
 
-页面底部的 `transport online` 开关控制是否收发消息；取消勾选即断线，重新勾选或重启页面会发起一次增量握手。传输使用库的增量同步协议（§8）：本地修改、重新上线与 `Sync now` 都会发出 `sync-request`，对端回答 `sync-reply` 并附带自己的请求，第三个消息完成成对交换后停止，因此不会形成消息环。回复按请求者地址投递；未知消息类型被忽略，旧的迟到消息不会删除卡片。文档与 per-writer 进度在同一个 IndexedDB `readwrite` 事务内读写，重启后水位仍在。消息经 BroadcastChannel 投递，因此两个页面需在同一个浏览器进程内；跨设备传输见 S2。
+页面底部的 `transport online` 开关控制是否收发消息；取消勾选即断线，重新勾选或重启页面会发起一次增量握手。传输使用库的增量同步协议（§8）：本地修改、重新上线与 `Sync now` 都会发出 `sync-request`，对端回答 `sync-reply` 并附带自己的请求，第三个消息完成成对交换后停止，因此不会形成消息环。回复按请求者地址投递；未知消息类型被忽略，旧的迟到消息不会删除卡片。文档、per-writer 进度与保留变更日志在同一个 IndexedDB `readwrite` 事务内读写；重启后水位仍在、变更日志随记录重建，同步继续增量而不是退回全量快照。消息经 BroadcastChannel 投递，因此两个页面需在同一个浏览器进程内；跨设备传输见 S2。
 
 自动化验收（本机 Chrome/Edge + `playwright-core`，CI 不带浏览器）：
 
@@ -175,6 +175,12 @@ NODE_PATH=/path/to/node_modules \
 它覆盖 B02 的四条验收：同一配置两个标签页并发写入得到不同操作时间；`?failtx=1` 的事务 abort 显示 `not saved` 且回滚；离线刷新后继续创建卡片；强制关闭标签页再打开仍保有 4 张卡与 `web-a` 身份。
 
 B03 部分：`node-a`/`node-b` 断线期间各加一张卡，彼此不可见；重启 `node-b` 后自动重连并收敛到 4 张；再次断线、各加一张后重连收敛到 6 张；三次重复同步并晚投递一份早期 2 卡旧快照后，两侧视图仍逐行相同：`node-a@1 Card 1`、`node-a@3 Card 3`、`node-a@4 Card 5`、`node-b@2 Card 2`、`node-b@3 Card 3`、`node-b@4 Card 5`。
+
+增量路径（S1-4，实测于 2026-12-10）：`inc-a`/`inc-b` 各写一张并收敛后，`inc-b` 再加一张——A 收到的回复是 `fallback 0`、恰一条 `change` 行、无 `snapshot `，且只携带变化卡；重复投递与乱序投递后视图和存储快照不变；删除 A 存储里的变更日志再刷新，开机交换回退为一次 `fallback 1` 全量快照并收敛，随后再加一张恢复 `fallback 0` 增量。输出：
+
+```text
+[ok] incremental smoke: incremental reply / duplicate / out-of-order / history-gap fallback / incremental again
+```
 
 ## 4. 应用轨迹重放（B04）
 
@@ -237,8 +243,8 @@ let _ = a.apply_sync_reply(reply)  // 或直接用 sync_pair(a, b)
 | JS 入口 | 作用 |
 |---|---|
 | `moonSyncRequest(record, writer, progress)` | 生成 `moonboard-sync-request-v1` |
-| `moonSyncAnswer(record, writer, request, progress)` | 生成 `moonboard-sync-reply-v1` |
+| `moonSyncAnswer(record, writer, request, progress, history)` | 生成 `moonboard-sync-reply-v1`；`history` 是保留变更日志，重建会话后先恢复再回答，避免每次全量回退 |
 | `moonSyncApply(record, writer, reply, progress)` | 应用回复；成功时返回 `ok`、`progress <writer> <seq>` 行、`record` 行与本机记录；失败时只返回 `error <原因>`，宿主保持原记录与进度 |
 | `moonSyncSeen(record, writer, peer, progress)` | 读取对某个 writer 已应用的序号 |
 
-`progress` 是宿主与记录同事务保存的进度块（每行 `progress <writer> <seq>`）。入口逻辑在 `cmd/web/entry`，测试用 `moon test --target js cmd/web/entry` 运行。
+`progress` 与 `history` 是宿主与记录同事务保存的进度块与保留变更日志（`progress` 每行 `progress <writer> <seq>`，`history` 单行转义载荷）。`moonMutateState` 返回与 `moonSyncApply` 相同的信封，并在进度行与 `record` 之间多一行 `history <payload>`，两个信封由同一个宿主解析器处理。入口逻辑在 `cmd/web/entry`，测试用 `moon test --target js cmd/web/entry` 运行。
