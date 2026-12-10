@@ -40,7 +40,14 @@
 - **PR #27 合并，Issue #10 关闭**：relay 协议与房间模型 RFC（`docs/RELAY_RFC.md`）——房间模型、`moonbit-crdt-relay-v1` 信封、部署级令牌与上限、心跳与退避重连、与现有 `moonboard-sync-*` 的复用方式、兼容性影响、六个被否决方案。评审记录在 PR 讨论。
 - 验证：纯文档改动，无代码影响；`moon test` 61/61 不变。
 
+## 2026-12-10（S2-2）
+
+- **PR #28 已开，Issue #11 关闭待合并**：`cmd/relay` 实现——`core/relay_core.mbt`（帧编解码 + 房间注册表，纯逻辑）、`core/server.mbt`（`/ws` 服务层：30s idle ping、20 fps 限流、同 `(room, peer)` 顶替、无状态）、`main.mbt`（`--addr`、`RELAY_TOKEN`）；relay 不解析业务状态，body 字节级原样转发。
+- 验证：`python3 tools/check_relay_tests.py` → 12/12（8 条单元 + 3 条真实 socket 集成 + 1 条编码往返，native 目标，数量由门禁断言）；`node tools/relay_manual_smoke.mjs` → 26/26 断言（auth / 广播无回显 / 定向 / 房间隔离 / 顶替 / SIGKILL 重启后重连）；`moon test` 61/61 不变；`python3 tools/check_consistency.py` 全绿。证据管线新增 `relay_test.log`，指纹范围纳入 `cmd/relay`（provenance.py 现在 44 个文件）。
+- 集成测试用真实 socket 驱动两个 `Session` 经 relay 完成成对增量交换，含断线重连后继续收敛，并对 body 做字节级断言。
+- 文档：QUICKSTART §9（启动、信封、验收命令）；TASKS.md E02 进展与接续记录更新。
+
 ## 下一步
 
-- S1（E01）完成（#5–#9 关闭，PR #23–#26 合并）。S2 进行中：#10 RFC 已合并（PR #27）；下一步 #11 `cmd/relay` 实现。
+- S1（E01）完成（#5–#9 关闭，PR #23–#26 合并）。S2 进行中：#10 RFC 已合并（PR #27）、#11 实现已开 PR #28（待 CI 与合并）；下一步 #12（浏览器与 CLI 接入 relay）、#13（跨设备端到端验收）。
 - 外部输入：两位开发者试用（B06）、规划者确认年度优化范围。
