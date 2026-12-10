@@ -52,10 +52,11 @@
 - **#12 两步落地（分支未合并）**：
   - **web 适配器修复**（feat/s2-3-web-relay，a0dcbb3，PR #29 第二笔）：BroadcastChannel 的捎带请求映射为 `moonboard-pull-v1\n` 开头、指向单人的 relay 帧，接收方只回一条普通应答；广播请求的应答附带条件 pull（请求方见过而我们没有的写入者）。交换各自收敛后终止，不再乒乓触发 relay 限流。`tools/web_relay_smoke.cjs` 新增被动读者 + 交换终止断言。
   - **CLI 客户端**（feat/s2-3-cli-relay，44efe96，基于 main 03fb541）：`cmd/relayclient`（9 文件）——add/rename/move/sync/render/quit 交互、RFC §5 退避重连、`--record` 信封落盘（进度 + 变更历史 + 快照）、重启后增量应答。
+- **#12 步 3 完成**（feat/s2-3-cli-relay，0d2c403）：`tools/web_cli_interop_smoke.cjs` 驱动一个浏览器副本（web-x）与一个 CLI 副本（cli-x）经同一真 relay 互通——CLI `render` 显示页面卡片，CLI 的 add/rename/move 全部到达页面，双方收敛到相同具体行（`doing cli-x@2 Renamed` + `todo web-x@1 Card 1`），CLI 退出码 0、无页面错误。可观察语义：后加入方采用先加入方应答的 clock hint（与两浏览器一致），故 CLI 首卡为 `cli-x@2`。首次运行暴露脚本缺陷（CLI 自身补 `ws://` 前缀，传完整 URL 导致 `ws://ws://…` 持续重连），修正后通过。
 - 验证（2026-12-11 实测）：`moon test --target native cmd/relayclient/core` → 7/7；`python3 tools/check_relay_tests.py` → 12/12；`python3 tools/check_consistency.py` → 61/61；`tools/web_relay_smoke.cjs` 四段 `[ok]`（双写入者收敛 / 离线重连收敛 / SIGKILL 重启收敛 / 被动读者收敛且交换终止）；`tools/web_smoke.cjs` 四段 `[ok]`（BroadcastChannel 无回归；顺带修复烟测临时副本的 samples 相对路径问题——trace 样本需与脚本同目录树）；真 relay CLI 烟测（`/tmp/cli_relay_smoke.sh`）：A/B 双端收敛到 3 卡、A2 以 `--record` 重启保留全部卡片并追加第 4 卡、退出码全 0、事件日志收敛。
 - 文档：QUICKSTART §10（浏览器与 CLI 接入 relay、验收命令）；TASKS.md E02 #12 进展与接续记录更新。
 
 ## 下一步
 
-- S1（E01）完成（#5–#9 关闭，PR #23–#26 合并）。S2 进行中：#10 RFC 已合并（PR #27）、#11 实现已开 PR #28（待 CI 与合并）、#12 两步落地（web 适配器修复在 PR #29，CLI 客户端在 feat/s2-3-cli-relay，均未合并）；下一步 #12 步 3（浏览器与 CLI 经同一 relay 互通烟测）、#13（跨设备端到端验收）。
+- S1（E01）完成（#5–#9 关闭，PR #23–#26 合并）。S2 进行中：#10 RFC 已合并（PR #27）、#11 实现已开 PR #28（待 CI 与合并）、#12 两步落地 + 步 3 互通烟测完成（web 适配器修复在 PR #29，CLI 客户端与互通烟测在 feat/s2-3-cli-relay，均未合并）；下一步 #13（跨设备端到端验收）。
 - 外部输入：两位开发者试用（B06）、规划者确认年度优化范围。
