@@ -52,3 +52,33 @@ test "S1-1: progress reading reports the local watermark" {
   assert_eq(@entry.sync_seen(a, "web-a"), 1L)
   assert_eq(@entry.sync_seen(a, "web-z"), 0L)
 }
+
+///|
+test "S1-2: a seeded progress block restores the request watermarks" {
+  let a = entry_session("web-a")
+  let _ = a.create_card("Card", "todo")
+  let text = @entry.progress_text(a)
+  assert_true(text.contains("progress web-a 1"))
+  let b = entry_session("web-b")
+  @entry.seed_progress(b, text)
+  assert_eq(@entry.sync_seen(b, "web-a"), 1L)
+  assert_true(@entry.sync_request(b).contains("have web-a 1"))
+}
+
+///|
+test "S1-2: progress follows an applied reply and malformed lines are ignored" {
+  let a = entry_session("web-a")
+  let _ = a.create_card("From A", "todo")
+  let b = entry_session("web-b")
+  let reply = @entry.sync_answer(a, @entry.sync_request(b))
+  match @entry.sync_apply(b, reply) {
+    @entry.ApplyOutcome::Applied(_) => ()
+    @entry.ApplyOutcome::Rejected(_) => panic()
+  }
+  assert_true(@entry.progress_text(b).contains("progress web-a 1"))
+  let c = entry_session("web-c")
+  @entry.seed_progress(
+    c, "garbage\nprogress web-a notanumber\nprogress web-a 4\n",
+  )
+  assert_eq(@entry.sync_seen(c, "web-a"), 4L)
+}
