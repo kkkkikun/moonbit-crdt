@@ -1,0 +1,13 @@
+import {
+  "moonbitlang/core/async" @async,
+  "moonbitlang/core/async/http" @http,
+  "moonbitlang/core/async/websocket" @websocket,
+  "moonbitlang/core/env" @env,
+}
+
+import {
+  "kkkkikun/moonbit-crdt" @moonbit-crdt,
+  "moonbitlang/core/async/socket" @socket,
+} for "test"
+
+supported_targets = "-all+native"

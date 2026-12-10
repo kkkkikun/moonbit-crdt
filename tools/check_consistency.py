@@ -137,6 +137,8 @@ EVIDENCE_FILES = (
     # included, but the tuple did not list it — so one of the twelve evidence
     # files was never checked for freshness.
     "environment.txt",
+    # S2-2: the relay suite's native-target run (see tools/check_relay_tests.py).
+    "relay_test.log",
 )
 
 # The README's test-suite breakdown.  It must add up to the declared count.
