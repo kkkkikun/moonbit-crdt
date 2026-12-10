@@ -29,8 +29,13 @@
 // S2-3: with `?relay=ws://host:port/ws` the same two message kinds travel as
 // relay frames instead (docs/RELAY_RFC.md §6): a sync-request is a broadcast
 // `send`, a sync-reply is a targeted `send <to>`; the payload is the same
-// single-line escaped text.  Reconnect follows RFC §5 (backoff + jitter, 1 s
-// start, 30 s cap; `error replaced` stops the client).
+// single-line escaped text.  The BroadcastChannel third message (the
+// piggybacked request) becomes a targeted frame whose body starts with
+// `moonboard-pull-v1`; a pull is answered with one plain reply and nothing
+// else, so the exchange terminates instead of ping-ponging.  A broadcast
+// request is answered with a reply plus, when the requester has seen changes
+// of some writer we have not, one targeted pull.  Reconnect follows RFC §5
+// (backoff + jitter, 1 s start, 30 s cap; `error replaced` stops the client).
 
 (function () {
   const DB_PREFIX = "moonbit-crdt-web-";
@@ -52,6 +57,10 @@
   const relayUrl = params.get("relay") || "";
   const relayToken = params.get("relaytoken") || "";
   const RELAY_ROOM = "web-board";
+  // A targeted frame whose body starts with this carries a piggybacked sync
+  // request (the BroadcastChannel third message, RELAY_RFC §6): the receiver
+  // answers with a plain reply and nothing else, which terminates the pair.
+  const PULL_HEADER = "moonboard-pull-v1\n";
   let online = (syncEnabled || relayUrl !== "") && params.get("offline") !== "1";
   let fallback = "";
   let myWriter = "";
@@ -287,14 +296,17 @@
   }
 
   function transportSend(message) {
-    if (channel) channel.postMessage(message);
-    if (!relay) return;
-    if (message.kind === "sync-request") {
-      relay.send(relaySend(null, message.request));
-    } else if (message.kind === "sync-reply") {
-      relay.send(relaySend(message.to, message.reply));
-      if (message.request) relay.send(relaySend(null, message.request));
+    if (relay) {
+      if (message.kind === "sync-request") {
+        relay.send(relaySend(null, message.request));
+      } else if (message.kind === "sync-reply") {
+        relay.send(relaySend(message.to, message.reply));
+      } else if (message.kind === "pull") {
+        relay.send(relaySend(message.to, PULL_HEADER + message.request));
+      }
+      return;
     }
+    if (channel) channel.postMessage(message);
   }
 
   async function readState() {
@@ -392,6 +404,53 @@
     transportSend(payload);
   }
 
+  // Parses the `have <writer> <seq>` lines of a sync request.
+  function requestHaves(request) {
+    const haves = {};
+    for (const line of request.split("\n")) {
+      const match = /^have (\S+) (\d+)$/.exec(line);
+      if (match) {
+        const writer = relayUnescape(match[1]);
+        if (writer !== null) haves[writer] = Number(match[2]);
+      }
+    }
+    return haves;
+  }
+
+  function syncedThrough(state, writer) {
+    try {
+      return Number(globalThis.moonSyncSeen(state.record, fallback, writer, state.progress));
+    } catch (e) {
+      return 0;
+    }
+  }
+
+  // The requester has applied changes of some other writer we have not: a
+  // targeted pull would bring them over.
+  function needsPull(request, state, selfWriter) {
+    const haves = requestHaves(request);
+    for (const writer in haves) {
+      if (writer === selfWriter) continue;
+      if (haves[writer] > syncedThrough(state, writer)) return true;
+    }
+    return false;
+  }
+
+  // A broadcast request over the relay: reply targeted at the requester, and
+  // when the requester knows changes we lack, one targeted pull.  Pulls are
+  // answered with a plain reply, closing the pair (see the header comment).
+  async function answerRelayRequest(from, request) {
+    const state = await readState();
+    const reply = globalThis.moonSyncAnswer(
+      state.record, fallback, request, state.progress, state.history
+    );
+    transportSend({ kind: "sync-reply", from: myWriter, to: from, reply: reply });
+    if (needsPull(request, state, myWriter)) {
+      const pull = globalThis.moonSyncRequest(state.record, fallback, state.progress);
+      transportSend({ kind: "pull", from: myWriter, to: from, request: pull });
+    }
+  }
+
   async function applyReply(reply) {
     let outcome = null;
     const result = await updateState(function (previous) {
@@ -470,9 +529,12 @@
         relay = startRelay(function (from, payload) {
           if (!online) return;
           if (payload.startsWith("moonboard-sync-request-v1")) {
-            answerRequest({ from: from, request: payload }, true).catch(function (error) {
+            answerRelayRequest(from, payload).catch(function (error) {
               status("sync error: " + error);
             });
+          } else if (payload.startsWith(PULL_HEADER)) {
+            answerRequest({ from: from, request: payload.slice(PULL_HEADER.length) }, false)
+              .catch(function (error) { status("sync error: " + error); });
           } else if (payload.startsWith("moonboard-sync-reply-v1")) {
             applyReply(payload).catch(function (error) { status("sync error: " + error); });
           }

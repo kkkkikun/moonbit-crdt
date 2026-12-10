@@ -17,6 +17,10 @@
 //   * after a SIGKILL relay restart both pages observe the drop, reconnect
 //     with backoff (the first delay is 0.5–1.5 s; the cap is 30 s in host.js)
 //     and converge again;
+//   * a passive reader that only joins (no edits) converges on its own —
+//     the targeted pull answers the join broadcast and closes the pair;
+//   * after the exchange settles the transport stays joined (a request/reply
+//     ping-pong would hit the relay rate limit and force reconnects);
 //   * the final views carry the expected concrete card rows on both sides.
 
 const { chromium } = require("playwright-core");
@@ -197,10 +201,36 @@ function stopRelay() {
     assert.deepStrictEqual(cardRows(await view(pageA)), expected);
     assert.deepStrictEqual(cardRows(await view(pageB)), expected);
 
+    // Passive reader: a fresh replica that only joins must converge without
+    // any local edit — its join broadcast is answered, and each answer may
+    // carry one targeted pull, so both directions settle by themselves.
+    const ctxC = await browser.newContext();
+    const pageC = await ctxC.newPage();
+    watch(pageC);
+    await pageC.goto(`${base}/?writer=relay-c${relayParams}`, { waitUntil: "load" });
+    await pageC.waitForFunction(() => document.querySelector("#writer").textContent === "relay-c");
+    await joined(pageC);
+    await waitCards(pageC, 5);
+    assert.strictEqual(await view(pageC), await view(pageA));
+    assert.strictEqual(await view(pageC), await view(pageB));
+
+    // The exchange must settle: with the pair closed, no frames keep flowing,
+    // so the transport stays joined instead of hitting the relay rate limit.
+    await new Promise((resolve) => setTimeout(resolve, 1500));
+    for (const page of [pageA, pageB, pageC]) {
+      assert.strictEqual(
+        await page.textContent("#transport-status"),
+        "relay joined",
+        "transport must stay joined after the exchange settles"
+      );
+    }
+    await ctxC.close();
+
     assert.deepStrictEqual(errors, [], `page errors: ${errors.join(" | ")}`);
     console.log("[ok] relay smoke: two writers converged through the relay");
     console.log("[ok] relay smoke: offline edit invisible, reconnect converged");
     console.log("[ok] relay smoke: SIGKILL restart, backoff reconnect, converged again");
+    console.log("[ok] relay smoke: passive reader converged, exchange settled");
     console.log("     ids: " + JSON.stringify(cardIds(await view(pageA))));
   } finally {
     await browser.close();
