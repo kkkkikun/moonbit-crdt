@@ -59,7 +59,14 @@
 - 验证：`moon check` 通过；`moon test` 67/67；`bash tools/regenerate_evidence.sh` 全绿（指纹 `57e0fcf6…`，45 文件；relay 套件 12/12）；`python3 tools/check_consistency.py` 全绿（README §5 基准数已同步本次 bench.log）；浏览器四段烟测全绿（web / transport / trace / incremental，S1 宿主回归）。
 - 文档：README §4.1 增补 `compaction_test.mbt` 说明；QUICKSTART/CANDIDATE/DEMO_SCRIPT/UPGRADE/PROPOSAL_ALIGNMENT 的测试数声明同步到 67；TASKS.md E03 与接续记录更新。
 
+## 2026-12-11（S3-3）
+
+- **#16 完成（feat/s3-3-regression，三笔提交：引擎重置 + reply v2 + I2–I5 测试；PR #34 已开，依赖 #15）**：按 S3-1 RFC §8.2/§8.3/§5 落地回退全量路径。`sync.mbt` 新增 `answer_sync_v2`（`moonboard-sync-reply-v2`：`fallback 1` 时先发全屏障 `compact` 行再发 v2 快照，`fallback 0` 时发 `compact B[self]` 行；请求保持 v1），`parse_sync_reply` 双头接受、仅 v2 解析 `compact` 行；`session.mbt` 新增 `is_past_barrier`（∀w 水位 ≥ B[w]）、`reset_for_barrier`（过滤屏障内已删卡 → 裁剪自身历史到 seq > B[self] → 合并快照 → 水位推进）、`reset_dropped_edits` 计数（删除胜，RFC §9 默认）；`board.mbt` 新增 `card_created` / `covered_by_barrier` / `filtered_for_barrier`；本地记录 v2（`compact` 信封行 + 内嵌 v2 快照，无压缩状态仍逐字节 v1，`decode_local` 接受 v1/v2）。
+- 测试：`compaction_test.mbt` 五个新用例（v2 记录重启往返；I2 回归重置保留屏障后编辑、快照逐字节收敛；I3 丢弃计数；I4 回退一次后恢复增量；I5 已越屏障对端路径与未压缩逐字节相同）。72/72（43 单元 + 10 属性 + 19 回归）。
+- 验证：`moon check` 通过；`moon test` 72/72；`bash tools/regenerate_evidence.sh` 全绿（指纹 `f6c22f96…`；门禁第一遍抓出 README 分解 43+10+18=71 与 72 不符——修正为 19 回归并同步 §5 基准表）；`python3 tools/check_consistency.py` RC=0；`python3 tools/check_relay_tests.py` RC=0（12/12）；`python3 tools/sync_fault_injection.py` RC=0（2/2）；`bash tools/build_web.sh` 重建（发现 web/app.js 早于引擎提交——先以旧包烟测通过，重建后重跑，避免假绿）；浏览器烟测四段 `[ok]`；`moon run cmd/board` → `snapshots equal: true`；`tools/trace_diff.py --cases 200` → 0 不一致；`moon run cmd/sync` → 增量 286 B → 回退 1739 B → 恢复增量 285 B，`converged=true`。
+- 文档：README（§4.1 锚点与 `compaction_test.mbt` S3-3 说明、§5 基准表、测试数 72）、QUICKSTART/CANDIDATE/DEMO_SCRIPT/UPGRADE/PROPOSAL_ALIGNMENT 同步到 72（43/10/19）；TASKS.md E03 进展与接续记录更新。
+
 ## 下一步
 
-- S1（E01）完成（#5–#9 关闭，PR #23–#26 合并）。S2 进行中：#10 RFC 已合并（PR #27）、#11 实现已开 PR #28（待 CI 与合并）、#12/#13 的 PR #29/#30/#31 待负责人按序合并（#29 → #30 → #31），合并后在 main 上重跑跨设备烟测。S3 进行中：#14 RFC（PR #32 待合并）、#15 实现与测试完成（feat/s3-2-compaction 已推送，PR 因 GitHub 创建接口 500 待补开，依赖 #14 先合并）；下一步 #16（S3-3 历史压缩实现与回退全量路径：reply v2、回归检测/重置、I4/I5）。
-- 外部输入：两位开发者试用（B06）、规划者确认年度优化范围、规划者确认 RFC §9 冲突裁决（默认删除胜）。
+- S1（E01）完成（#5–#9 关闭，PR #23–#26 合并）。S2 进行中：#10 RFC 已合并（PR #27）、#11 实现已开 PR #28（待 CI 与合并）、#12/#13 的 PR #29/#30/#31 待负责人按序合并（#29 → #30 → #31），合并后在 main 上重跑跨设备烟测。S3 进行中：#14 RFC（PR #32 待合并）、#15 实现与测试完成（PR #33 已开，依赖 #14 先合并；GitHub 的 PR 创建 500 已于 2026-12-11 恢复）、#16 完成（PR #34 已开，依赖 #15）；下一步 #17（S3-4 压缩正确性测试与故障注入：回收过早/回收过晚变体、I6/I7 断言与最小复现）。
+- 外部输入：两位开发者试用（B06）、规划者确认年度优化范围、规划者确认 RFC §9 冲突裁决（默认删除胜，已按默认实现）。
