@@ -8,7 +8,7 @@
 |---|---|---|
 | 四种状态型 CRDT、`Int64`、dot+墓碑、`(wall, counter, node)` 全序 | 全部实现 | `gcounter.mbt`、`pncounter.mbt`、`orset.mbt`、`lwwregister.mbt` |
 | `canonical` 确定性输出 + `cmd/main` + `cmd/replay` | 已实现，旧 replay 协议未破坏 | `canonical.mbt`；差分 harness 仍通过 |
-| 37 个测试（16 单元 + 10 属性 + 11 回归） | 61 个（37 单元 + 10 属性 + 14 回归） | `moon test` 61/61 |
+| 37 个测试（16 单元 + 10 属性 + 11 回归） | 67 个（43 单元 + 10 属性 + 14 回归） | `moon test` 67/67 |
 | 4 项 `moon bench` | 4 项 | `evidence/bench.log` |
 | 18,000+ 差分用例零分歧、失败自动缩减 | 保持 | `tools/regenerate_evidence.sh`；CI 跑 1,200 例子集 |
 | 故障注入与覆盖率门禁 | 保持，并新增同步故障注入 | `tools/fault_injection.py`、`tools/sync_fault_injection.py`、`tools/coverage_report.py` |
