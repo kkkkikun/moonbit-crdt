@@ -35,7 +35,12 @@
 - **PR #26 合并，Issue #9 关闭**：文档与演示收尾——QUICKSTART §3/§8、CANDIDATE、PROPOSAL_ALIGNMENT、DEMO_SCRIPT 与实现对齐。IndexedDB 单事务改为“文档+进度+变更日志”；`moonSyncAnswer` 表项补 `history` 参数并说明 `moonMutateState` 信封的 `history` 行；QUICKSTART 增补增量烟测段落与 `[ok] incremental smoke` 输出；演示旁白删除“浏览器尚未接入增量同步”“registry 未发布”两处过期声明（S1-4 后浏览器已走增量，0.1.0 已发布）。
 - 验证：文档命令均为实际执行过的命令；限制清单已无“浏览器只交换全量快照”类表述（ROADMAP 第 61 行为 S2 跨设备目标，保留）。
 
+## 2026-12-10（S2-1）
+
+- **PR #27 合并，Issue #10 关闭**：relay 协议与房间模型 RFC（`docs/RELAY_RFC.md`）——房间模型、`moonbit-crdt-relay-v1` 信封、部署级令牌与上限、心跳与退避重连、与现有 `moonboard-sync-*` 的复用方式、兼容性影响、六个被否决方案。评审记录在 PR 讨论。
+- 验证：纯文档改动，无代码影响；`moon test` 61/61 不变。
+
 ## 下一步
 
-- S1（E01）完成（#5–#9 关闭，PR #23–#26 合并）。下一步 S2：#10 WebSocket relay 的协议与设计（RFC）。
+- S1（E01）完成（#5–#9 关闭，PR #23–#26 合并）。S2 进行中：#10 RFC 已合并（PR #27）；下一步 #11 `cmd/relay` 实现。
 - 外部输入：两位开发者试用（B06）、规划者确认年度优化范围。
