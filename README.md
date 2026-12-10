@@ -773,10 +773,10 @@ application, because a merge happens on every sync.
 
 | Benchmark | Time (mean ± σ) |
 |---|---|
-| `gcounter merge` (1000 entries) | **79.74 µs ± 4.97 µs** |
-| `orset merge` (1000 elements) | **203.57 µs ± 17.33 µs** |
-| `orset add` (1000 sequential adds) | **9.04 ms ± 2.02 ms** |
-| `lwwregister merge` (1000 keys) | **90.14 µs ± 3.47 µs** |
+| `gcounter merge` (1000 entries) | **83.98 µs ± 4.50 µs** |
+| `orset merge` (1000 elements) | **214.64 µs ± 14.11 µs** |
+| `orset add` (1000 sequential adds) | **8.74 ms ± 1.22 ms** |
+| `lwwregister merge` (1000 keys) | **97.91 µs ± 3.68 µs** |
 
 The benchmark names above are the ones `moon bench` prints. "1000 entries" means 1000
 distinct replica keys (one increment each) — a counter with a single key would make the
@@ -790,7 +790,7 @@ verbatim from `evidence/bench.log`; regenerate them with `bash tools/regenerate_
 > fingerprint, so a log can always be traced to the tree that produced it.
 >
 > The load the machine was under during this particular run is recorded in
-> `evidence/environment.txt` as `load-average`; this run was taken at **0.53**
+> `evidence/environment.txt` as `load-average`; this run was taken at **0.36**
 > on a 16-core WSL2 host. Earlier recorded runs on a shared 32-core server at a
 > load average around 120 were roughly twice as slow for the same code, so the
 > absolute numbers are only comparable within one log. **If you re-run

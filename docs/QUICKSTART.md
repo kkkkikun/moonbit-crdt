@@ -153,7 +153,7 @@ http://localhost:8765/?writer=node-a&sync=1
 http://localhost:8765/?writer=node-b&sync=1
 ```
 
-页面底部的 `transport online` 开关控制是否收发消息；取消勾选即断线，重新勾选或重启页面会广播当前全量快照。传输只交换同一文档的可交换快照，合并调用核心 `Session::receive_snapshot`，本机 writer/clock 记录不会离开本机。全量快照以 BroadcastChannel 投递，因此两个页面需在同一个浏览器进程内；跨设备传输不在 B03 范围。
+页面底部的 `transport online` 开关控制是否收发消息；取消勾选即断线，重新勾选或重启页面会发起一次增量握手。传输使用库的增量同步协议（§8）：本地修改、重新上线与 `Sync now` 都会发出 `sync-request`，对端回答 `sync-reply` 并附带自己的请求，第三个消息完成成对交换后停止，因此不会形成消息环。回复按请求者地址投递；未知消息类型被忽略，旧的迟到消息不会删除卡片。文档与 per-writer 进度在同一个 IndexedDB `readwrite` 事务内读写，重启后水位仍在。消息经 BroadcastChannel 投递，因此两个页面需在同一个浏览器进程内；跨设备传输见 S2。
 
 自动化验收（本机 Chrome/Edge + `playwright-core`，CI 不带浏览器）：
 
@@ -209,7 +209,7 @@ python3 tools/trace_diff.py --cases 200 --seed 20261124 \
 ## 6. 已知限制（0.1.0）
 
 - 列内顺序按 `(列名, 卡片 ID)` 稳定排序，尚未提供拖拽精确排序。
-- 库已提供增量同步（见 §8），但浏览器宿主仍只交换全量快照；跨设备传输与浏览器端增量接入尚未实现。
+- 浏览器宿主已接入库的增量同步（见 §8），但仍限于同一浏览器进程内的 BroadcastChannel；跨设备传输尚未实现。
 - 变更日志在调用 `Session::forget_history` 前会持续增长；历史被裁剪后，落后太多的副本会收到一次全量快照。
 - 外部接入优先使用 registry；registry 不可达时用 workspace。真人试用尚未发生。
 
@@ -232,13 +232,13 @@ let _ = a.apply_sync_reply(reply)  // 或直接用 sync_pair(a, b)
 
 协议是 `moonboard-sync-request-v1` / `moonboard-sync-reply-v1` 文本：请求列出每个 writer 已应用的序号；回答按卡只发最新状态（删除发墓碑）。首次同步、历史为空或请求落在已裁剪断档时，回答回退为一次全量快照并把进度推进到该时钟。变更序号取本地写入时钟，重启后严格递增，不复用。`Session::history_length` / `forget_history` 用于观察和模拟历史裁剪。同步是成对的：每个副本只回答自己的 writer，只导入过快照的副本不能替第三方转发另一个 writer 的历史。一条回复只对产生它的请求有效：请求携带请求者已应用的序号，回答按这些序号裁剪；把回复转交另一个副本会让它跳过未确认的变更，旧回复重投只应回到原请求者。实测边界：2,000 卡的单卡变更回复 338 B、应用 66 µs；长离线大面积变更时增量可能大于全量快照，见 BASELINE。`moon run cmd/sync` 用 20 卡演示“增量 → 丢历史回退 → 恢复增量”，任一步视图不符即退出 1；收益、代价和待规划者确认的年度优化选项见 [PHASE_C.md](PHASE_C.md)。`python3 tools/sync_fault_injection.py` 在临时副本注入“删除不再记录墓碑”和“去掉历史断档回退”两个缺陷，要求对应测试失败并点名，实测输出 `[verdict] 2/2 sync faults detected`。
 
-浏览器入口（`cmd/web`）已注册同一套同步接口，供 `web/host.js` 后续接入：
+浏览器入口（`cmd/web`）注册同一套同步接口，`web/host.js` 已接入：
 
 | JS 入口 | 作用 |
 |---|---|
-| `moonSyncRequest(record, writer)` | 生成 `moonboard-sync-request-v1` |
-| `moonSyncAnswer(record, writer, request)` | 生成 `moonboard-sync-reply-v1` |
-| `moonSyncApply(record, writer, reply)` | 应用回复；首行是 `ok` 或 `error <原因>`，其后是应存储的本机记录（被拒绝时为原记录） |
-| `moonSyncSeen(record, writer, peer)` | 读取对某个 writer 已应用的序号 |
+| `moonSyncRequest(record, writer, progress)` | 生成 `moonboard-sync-request-v1` |
+| `moonSyncAnswer(record, writer, request, progress)` | 生成 `moonboard-sync-reply-v1` |
+| `moonSyncApply(record, writer, reply, progress)` | 应用回复；成功时返回 `ok`、`progress <writer> <seq>` 行、`record` 行与本机记录；失败时只返回 `error <原因>`，宿主保持原记录与进度 |
+| `moonSyncSeen(record, writer, peer, progress)` | 读取对某个 writer 已应用的序号 |
 
-入口逻辑在 `cmd/web/entry`，测试用 `moon test --target js cmd/web/entry` 运行；宿主传输与持久化在后续 Issue 中接入。
+`progress` 是宿主与记录同事务保存的进度块（每行 `progress <writer> <seq>`）。入口逻辑在 `cmd/web/entry`，测试用 `moon test --target js cmd/web/entry` 运行。

@@ -106,6 +106,24 @@ pub fn Session::synced_through(self : Session, writer : String) -> Int64 {
 }
 
 ///|
+/// Records progress for `writer` as if its changes up to `seq` had been
+/// applied.  A host that persists per-writer progress outside the local record
+/// restores it with this before building a request or applying a reply.
+pub fn Session::note_progress(self : Session, writer : String, seq : Int64) -> Unit {
+  self.advance_seen(writer, seq)
+}
+
+///|
+/// The writers this replica has progress for, in lexical order.
+pub fn Session::progress_writers(self : Session) -> Array[String] {
+  let writers = []
+  for (writer, _) in self.seen.iter() {
+    writers.push(writer)
+  }
+  sort_strings(writers)
+}
+
+///|
 /// Number of changes kept for peers.  Local writes append; applying a reply
 /// does not, because the receiver does not forward another writer's history.
 pub fn Session::history_length(self : Session) -> Int {

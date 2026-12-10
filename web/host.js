@@ -1,26 +1,35 @@
-// IndexedDB + full-snapshot transport orchestration for the browser host.
+// IndexedDB + incremental-sync transport orchestration for the browser host.
 //
 // B02: the whole read-modify-write is one transaction on the "state" store:
 //
-//   read the local record  ->  MoonBit mutate(record, writer, op)
-//   ->  write the new record  ->  commit
+//   read record + progress  ->  MoonBit transform  ->  write both  ->  commit
 //
 // IndexedDB serialises readwrite transactions for the same store across tabs,
 // so two tabs of the same configuration cannot read the same clock twice.  The
 // UI shows "saved" only after the transaction's `oncomplete` fires; an abort
-// leaves the stored record untouched and shows "not saved".
+// leaves the stored state untouched and shows "not saved".
 //
-// B03: with `?sync=1` the page joins a BroadcastChannel and exchanges the
-// *exchangeable document snapshot* only (never the local identity record).
-// `moonMerge` reuses the core board merge.  The "transport online" switch
-// drops messages; reconnecting broadcasts the current full state.  Merging a
-// state that does not change the local record does not rebroadcast, so two
-// peers converge without a message loop.
+// S1-2: the per-writer sync progress is stored next to the record in the same
+// transaction, so a restarted tab keeps its watermarks and does not fall back
+// to a full snapshot.
+//
+// S1-3: with `?sync=1` the page joins a BroadcastChannel and exchanges
+// incremental sync messages instead of full snapshots:
+//
+//   A: { kind: "sync-request", from, request }
+//   B: { kind: "sync-reply",   from, to, reply, request }   (reply + own pull)
+//   A: { kind: "sync-reply",   from, to, reply }            (no further pull)
+//
+// The third message closes the pair without looping.  Replies are addressed to
+// the requester, because a reply is computed against that requester's progress.
+// Unknown message kinds are ignored, so a late message from an older transport
+// cannot remove cards.
 
 (function () {
   const DB_PREFIX = "moonbit-crdt-web-";
   const STORE = "state";
   const KEY = "record";
+  const PROGRESS_KEY = "progress";
   const WRITER_KEY = "moonbit-crdt.web.writer";
   const CHANNEL = "moonbit-crdt-transport-v1";
 
@@ -95,58 +104,106 @@
     if (el) el.textContent = online ? "transport online" : "transport offline";
   }
 
-  async function readRecord() {
+  async function readState() {
     const database = await db();
     const tx = database.transaction(STORE, "readonly");
-    return (await requestValue(tx.objectStore(STORE).get(KEY))) || "";
+    const store = tx.objectStore(STORE);
+    const record = (await requestValue(store.get(KEY))) || "";
+    const progress = (await requestValue(store.get(PROGRESS_KEY))) || "";
+    return { record: record, progress: progress };
   }
 
-  async function updateRecord(transform) {
+  // `transform(record, progress)` returns `{ record, progress }` to store, or
+  // `null` to leave the stored state untouched.
+  async function updateState(transform) {
     const database = await db();
     const tx = database.transaction(STORE, "readwrite");
     const store = tx.objectStore(STORE);
-    const previous = (await requestValue(store.get(KEY))) || "";
+    const previous = {
+      record: (await requestValue(store.get(KEY))) || "",
+      progress: (await requestValue(store.get(PROGRESS_KEY))) || "",
+    };
     let next;
     try {
-      next = transform(previous);
+      next = transform(previous.record, previous.progress);
     } catch (error) {
       tx.abort();
       throw error;
     }
-    store.put(next, KEY);
+    if (next) {
+      store.put(next.record, KEY);
+      store.put(next.progress, PROGRESS_KEY);
+    }
     if (simulateFailure) {
       tx.abort();
       await transactionDone(tx);
       throw new Error("simulated transaction failure");
     }
     await transactionDone(tx);
-    return { previous, next };
+    return { previous: previous, next: next };
   }
 
-  async function broadcast() {
+  function parseApplyEnvelope(envelope) {
+    const lines = envelope.split("\n");
+    if (lines[0] !== "ok") {
+      return { ok: false, error: envelope.trim() };
+    }
+    const progressLines = [];
+    let i = 1;
+    while (i < lines.length && lines[i].startsWith("progress ")) {
+      progressLines.push(lines[i]);
+      i = i + 1;
+    }
+    if (lines[i] !== "record") {
+      return { ok: false, error: "malformed apply envelope" };
+    }
+    return {
+      ok: true,
+      record: lines.slice(i + 1).join("\n"),
+      progress: progressLines.length ? progressLines.join("\n") + "\n" : "",
+    };
+  }
+
+  async function sendRequest() {
     if (!online || !channel) return;
     try {
-      const record = await readRecord();
+      const state = await readState();
       channel.postMessage({
-        writer: myWriter,
-        snapshot: globalThis.moonSnapshot(record, fallback),
+        kind: "sync-request",
+        from: myWriter,
+        request: globalThis.moonSyncRequest(state.record, fallback, state.progress),
       });
     } catch (error) {
       status("transport error: " + error);
     }
   }
 
-  async function mergeRemote(snapshot) {
-    try {
-      const result = await updateRecord(function (record) {
-        return globalThis.moonMerge(record, fallback, snapshot);
-      });
-      globalThis.moonRender(result.next, fallback, true);
-      if (result.next !== result.previous) {
-        await broadcast();
-      }
-    } catch (error) {
-      status("merge failed: " + error);
+  async function answerRequest(message, withOwnRequest) {
+    const state = await readState();
+    const reply = globalThis.moonSyncAnswer(
+      state.record, fallback, message.request, state.progress
+    );
+    const payload = { kind: "sync-reply", from: myWriter, to: message.from, reply: reply };
+    if (withOwnRequest) {
+      payload.request = globalThis.moonSyncRequest(state.record, fallback, state.progress);
+    }
+    channel.postMessage(payload);
+  }
+
+  async function applyReply(reply) {
+    let outcome = null;
+    const result = await updateState(function (record, progress) {
+      const envelope = globalThis.moonSyncApply(record, fallback, reply, progress);
+      outcome = parseApplyEnvelope(envelope);
+      if (!outcome.ok) return null;
+      return { record: outcome.record, progress: outcome.progress };
+    });
+    if (!outcome || !outcome.ok) {
+      status("sync rejected: " + (outcome ? outcome.error : "unknown"));
+      return;
+    }
+    if (result.next) {
+      globalThis.moonRender(result.next.record, fallback, true);
     }
   }
 
@@ -154,7 +211,8 @@
     fallback = fallbackWriter();
     let record = "";
     try {
-      record = await readRecord();
+      const state = await readState();
+      record = state.record;
       myWriter = record ? globalThis.moonWriter(record, fallback) : fallback;
       globalThis.moonRender(record, fallback, record !== "");
     } catch (error) {
@@ -196,20 +254,31 @@
         toggle.addEventListener("change", function () {
           online = toggle.checked;
           transportStatus();
-          if (online) broadcast();
+          if (online) sendRequest();
         });
       }
       const sync = document.getElementById("sync");
-      if (sync) sync.addEventListener("click", function () { broadcast(); });
+      if (sync) sync.addEventListener("click", function () { sendRequest(); });
       transportStatus();
       try {
         channel = new BroadcastChannel(CHANNEL);
         channel.onmessage = function (event) {
           const message = event.data;
-          if (!online || !message || message.writer === myWriter) return;
-          mergeRemote(message.snapshot);
+          if (!online || !message || message.from === myWriter) return;
+          if (message.kind === "sync-request") {
+            answerRequest(message, true).catch(function (error) {
+              status("sync error: " + error);
+            });
+          } else if (message.kind === "sync-reply" && message.to === myWriter) {
+            applyReply(message.reply)
+              .then(function () {
+                if (message.request) return answerRequest(message, false);
+                return null;
+              })
+              .catch(function (error) { status("sync error: " + error); });
+          }
         };
-        if (online) broadcast();
+        if (online) sendRequest();
       } catch (error) {
         status("transport unavailable: " + error);
       }
@@ -219,14 +288,17 @@
   async function mutate(op) {
     status("saving…");
     try {
-      const result = await updateRecord(function (record) {
-        return globalThis.moonMutate(record, fallback, op);
+      const result = await updateState(function (record, progress) {
+        return {
+          record: globalThis.moonMutate(record, fallback, op),
+          progress: progress,
+        };
       });
-      globalThis.moonRender(result.next, fallback, true);
-      await broadcast();
+      globalThis.moonRender(result.next.record, fallback, true);
+      await sendRequest();
     } catch (error) {
-      const record = await readRecord().catch(function () { return ""; });
-      globalThis.moonRender(record, fallback, false);
+      const state = await readState().catch(function () { return { record: "" }; });
+      globalThis.moonRender(state.record, fallback, false);
       status("not saved: " + error);
     }
   }
