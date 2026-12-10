@@ -675,15 +675,56 @@ pub fn decode_snapshot_for(text : String, expected_doc : String) -> SnapshotResu
 }
 
 ///|
+/// True when the board carries state a v1 record cannot express: a certified
+/// compaction barrier or a tombstone with a known writer.
+fn Board::has_compaction_state(self : Board) -> Bool {
+  for (_, _) in self.compact.iter() {
+    return true
+  }
+  for (_, tomb) in self.deleted.iter() {
+    if tomb.writer != "" {
+      return true
+    }
+  }
+  false
+}
+
+///|
 /// Encodes the local recovery record: the document snapshot plus the local
 /// writer identity and its next-write clock.
+///
+/// A board without compaction state is written in the v1 format exactly as
+/// before.  A board with compaction state is written as a v2 record (S3-1
+/// RFC §8.3): the envelope carries `compact <writer> <seq>` lines and the
+/// embedded snapshot is the v2 form, so the barrier and the tombstone
+/// writers survive a restart.  Old readers reject v2 records with
+/// `UnknownVersion` instead of silently dropping the barrier.
 pub fn encode_local(board : Board, writer : String, clock : Int64) -> String {
+  if !board.has_compaction_state() {
+    let mut out = LOCAL_HEADER + "\n"
+    out = out + "version " + SNAPSHOT_VERSION + "\n"
+    out = out + "writer " + escape_field(writer) + "\n"
+    out = out + "clock " + "\{clock}" + "\n"
+    out = out + "snapshot\n"
+    return out + board.encode_snapshot()
+  }
   let mut out = LOCAL_HEADER + "\n"
-  out = out + "version " + SNAPSHOT_VERSION + "\n"
+  out = out + "version 2\n"
   out = out + "writer " + escape_field(writer) + "\n"
   out = out + "clock " + "\{clock}" + "\n"
+  let barrier = board.compact_barrier()
+  let writers = []
+  for (w, _) in barrier.iter() {
+    writers.push(w)
+  }
+  for w in sort_strings(writers).iter() {
+    match barrier.get(w) {
+      Some(seq) => out = out + "compact " + escape_field(w) + " " + "\{seq}" + "\n"
+      None => ()
+    }
+  }
   out = out + "snapshot\n"
-  out + board.encode_snapshot()
+  out + board.encode_snapshot_v2()
 }
 
 ///|
@@ -699,7 +740,8 @@ pub fn decode_local(text : String) -> LocalResult {
   if version_fields.length() != 2 || version_fields[0] != "version" {
     return LocalResult::LocalFailed(SnapshotError::Truncated)
   }
-  if version_fields[1] != SNAPSHOT_VERSION {
+  let v2 = version_fields[1] == "2"
+  if !v2 && version_fields[1] != SNAPSHOT_VERSION {
     return LocalResult::LocalFailed(SnapshotError::UnknownVersion(version_fields[1]))
   }
   let writer_fields = split_fields(lines[2])
@@ -718,16 +760,40 @@ pub fn decode_local(text : String) -> LocalResult {
     Some(v) => v
     None => return LocalResult::LocalFailed(SnapshotError::Truncated)
   }
-  if lines[4] != "snapshot" {
+  let mut snapshot_at = 4
+  let barrier : Map[String, Int64] = Map([])
+  if v2 {
+    while snapshot_at < lines.length() {
+      let fields = split_fields(lines[snapshot_at])
+      if fields.length() == 3 && fields[0] == "compact" {
+        let w = match unescape_field(fields[1]) {
+          Some(v) => v
+          None => return LocalResult::LocalFailed(SnapshotError::Truncated)
+        }
+        let seq = match parse_i64(fields[2]) {
+          Some(v) => v
+          None => return LocalResult::LocalFailed(SnapshotError::Truncated)
+        }
+        barrier.set(w, seq)
+        snapshot_at = snapshot_at + 1
+      } else {
+        break
+      }
+    }
+  }
+  if snapshot_at >= lines.length() || lines[snapshot_at] != "snapshot" {
     return LocalResult::LocalFailed(SnapshotError::Truncated)
   }
-  let embedded = join_from(lines, 5, "\n")
+  let embedded = join_from(lines, snapshot_at + 1, "\n")
   match decode_snapshot(embedded) {
-    SnapshotResult::Decoded(board) => LocalResult::Restored(LocalRecord::{
-      writer: writer,
-      clock: clock,
-      board: board,
-    })
+    SnapshotResult::Decoded(board) => {
+      let board = if v2 {
+        board.with_compact_barrier(barrier)
+      } else {
+        board
+      }
+      LocalResult::Restored(LocalRecord::{ writer: writer, clock: clock, board: board })
+    }
     SnapshotResult::Failed(e) => LocalResult::LocalFailed(e)
   }
 }

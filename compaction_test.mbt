@@ -1,10 +1,11 @@
-// Compaction tests (S3-2, Issue #15).
+// Compaction tests (S3-2/S3-3, Issues #15/#16).
 //
 // These assert the engine mechanics of the S3-1 RFC: a host-certified
 // per-writer barrier reclaims only tombstones it covers, trims the own
 // change log, refuses barriers this replica has not reached, and the v2
 // snapshot carries the barrier and tombstone metadata so regression can be
-// detected.  Invisibility of deleted cards is asserted on concrete card
+// detected.  The v2 local recovery record keeps the same metadata across a
+// restart.  Invisibility of deleted cards is asserted on concrete card
 // data, and convergence byte-for-byte.
 
 ///|
@@ -193,4 +194,46 @@ test "S3-2: a trimmed log falls back once and then returns to incremental" {
   assert_true(b.export_snapshot().contains("A@1"))
   assert_true(!a.export_snapshot().contains("A@1"))
   assert_true(a.export_snapshot().length() < b.export_snapshot().length())
+}
+
+///|
+test "S3-3: the v2 local record restores the barrier and tombstone writers" {
+  let (a, b) = compact_pair_with_deleted()
+  // A replica without compaction state still writes the v1 record.
+  let v1 = b.save_local()
+  assert_true(v1.contains("version 1\n"))
+  assert_true(!v1.contains("compact "))
+  // After compaction the record upgrades to v2 and keeps the barrier and
+  // the tombstone writer, so a restart cannot lose them.  The barrier
+  // covers seq 2 but not the delete at seq 3, so the tombstone survives.
+  let barrier : Map[String, Int64] = Map([("A", 2L), ("B", 2L)])
+  let _ = a.compact(barrier)
+  let v2 = a.save_local()
+  assert_true(v2.contains("version 2\n"))
+  assert_true(v2.contains("compact A 2"))
+  assert_true(v2.contains("compact B 2"))
+  assert_true(v2.contains("del A@1 A 3"))
+  let restored = match @moonbit-crdt.decode_local(v2).record() {
+    Some(r) => r
+    None => panic()
+  }
+  match restored.board().compact_barrier().get("A") {
+    Some(v) => assert_eq(v, 2L)
+    None => assert_true(false)
+  }
+  match restored.board().tombstone("A@1") {
+    Some(tomb) => {
+      assert_eq(tomb.writer(), "A")
+      assert_eq(tomb.seq(), 3L)
+    }
+    None => assert_true(false)
+  }
+  assert_eq(restored.writer(), "A")
+  assert_eq(restored.clock(), 3L)
+  // The user-visible board survives the restart unchanged.
+  assert_eq(restored.board().view().render(), "todo\tB@2\tY\t")
+  assert_eq(restored.board().view().render(), a.view().render())
+  // Restarting from the record keeps the v2 encoding stable.
+  let resumed = @moonbit-crdt.Session::restore(restored)
+  assert_eq(resumed.save_local(), v2)
 }
