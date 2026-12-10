@@ -1,0 +1,13 @@
+import {
+  "kkkkikun/moonbit-crdt" @moonbit-crdt,
+  "kkkkikun/moonbit-crdt/cmd/relay/core" @relaycore,
+  "moonbitlang/core/async" @async,
+  "moonbitlang/core/async/websocket" @websocket,
+}
+
+import {
+  "moonbitlang/core/async/http" @http,
+  "moonbitlang/core/async/socket" @socket,
+} for "test"
+
+supported_targets = "-all+native"
