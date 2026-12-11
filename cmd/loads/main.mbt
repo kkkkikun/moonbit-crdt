@@ -1,14 +1,17 @@
 ///|
 /// C01 full-state baselines.
 ///
-/// Three fixed loads, all built from the public `Session` API:
+/// Five fixed loads, all built from the public `Session` API:
 ///
 /// * small board — 20 cards with renames, moves and tags; snapshot size and
 ///   snapshot-decode + session-start time;
 /// * large board, single-card change — 2000 cards; full snapshot merge and the
 ///   merge of a snapshot that differs by one card;
 /// * long offline catch-up — 500 shared cards, 1000 offline operations by each
-///   of two replicas, then a full-snapshot exchange and a convergence check.
+///   of two replicas, then a full-snapshot exchange and a convergence check;
+/// * incremental sync — the C02 equivalents of the three loads above;
+/// * compaction — the S3-5 baseline: the same load before and after a
+///   certified compaction (bytes, timings, and the regressed-peer fallback).
 ///
 /// The scenario construction is deterministic (`seed=20261204` drives an LCG
 /// that chooses targets and operation kinds), so the printed numbers can be
@@ -405,6 +408,194 @@ fn long_offline(seed : Int64) -> Unit {
 }
 
 ///|
+/// S3-5 compaction baseline: one load, measured before and after a certified
+/// compaction (deterministic, same seed as the other scenarios).
+///
+/// A builds 2000 cards, renames three survivors and deletes ~40% of the rest.
+/// Measured before compaction: the v1 snapshot bytes, the change-log length,
+/// the decode+start and full-merge times, and the incremental catch-up reply
+/// for a peer that saw only the creates.  After `compact({A: clock})`: the v2
+/// snapshot bytes, the same timings, the compaction report, and the same
+/// peer's catch-up reply — the peer is now below the barrier, so the reply is
+/// forced to a full fallback (the documented worse case) — plus a fresh-peer
+/// bootstrap reply and a single-card-change reply for a peer that synced
+/// before compaction (stays incremental, I5).
+fn compaction_bench(seed : Int64) -> Unit {
+  let a = @moonbit-crdt.Session::start(
+    @moonbit-crdt.Board::new("load-compact"),
+    @moonbit-crdt.ReplicaIdentity::new("A", 0L),
+  )
+  let rng = Lcg::new(seed)
+  let columns = ["todo", "doing", "done"]
+  let ids = []
+  let mut i = 0
+  while i < 2000 {
+    ids.push(a.create_card("Card \{i}", columns[rng.below(3)]))
+    i = i + 1
+  }
+  // The catch-up peer saw only the creates; its later request must travel
+  // incrementally before the compaction and fall back after it.
+  let r = @moonbit-crdt.Session::start(
+    @moonbit-crdt.Board::new("load-compact"),
+    @moonbit-crdt.ReplicaIdentity::new("R", 0L),
+  )
+  let bootstrap = a.answer_sync(r.sync_request())
+  if !r.apply_sync_reply(bootstrap).is_ok() {
+    fail("compaction_bench", "catch-up peer bootstrap failed")
+  }
+  let _ = a.rename_card(ids[3], "Survivor 3")
+  let _ = a.rename_card(ids[7], "Survivor 7")
+  let _ = a.rename_card(ids[11], "Survivor 11")
+  let doomed = []
+  let mut k = 0
+  while k < 2000 {
+    if k != 3 && k != 5 && k != 7 && k != 11 && rng.below(100) < 40 {
+      doomed.push(k)
+    }
+    k = k + 1
+  }
+  let deleted = doomed.length()
+  if deleted < 2 {
+    fail("compaction_bench", "deterministic load produced too few deletes")
+  }
+  // All deletes but the last one.  Peer E then bootstraps: it is missing
+  // exactly one delete — the near-barrier lag that compaction makes worse.
+  let mut di = 0
+  while di < deleted - 1 {
+    if !a.delete_card(ids[doomed[di]]) {
+      fail("compaction_bench", "deterministic delete failed")
+    }
+    di = di + 1
+  }
+  let e = @moonbit-crdt.Session::start(
+    @moonbit-crdt.Board::new("load-compact"),
+    @moonbit-crdt.ReplicaIdentity::new("E", 0L),
+  )
+  if !e.apply_sync_reply(a.answer_sync_v2(e.sync_request())).is_ok() {
+    fail("compaction_bench", "near-barrier peer bootstrap failed")
+  }
+  if !a.delete_card(ids[doomed[deleted - 1]]) {
+    fail("compaction_bench", "last deterministic delete failed")
+  }
+  let v1_before = a.export_snapshot()
+  let history_before = a.history_length()
+  let pre_reply = a.answer_sync(r.sync_request())
+  if pre_reply.contains("fallback 1") {
+    fail("compaction_bench", "pre-compaction catch-up fell back to a snapshot")
+  }
+  let near_pre_reply = a.answer_sync(e.sync_request())
+  if near_pre_reply.contains("fallback 1") {
+    fail("compaction_bench", "pre-compaction near catch-up fell back to a snapshot")
+  }
+  // The past-barrier peer: synced with everything that exists before the
+  // compaction, so its later request must stay incremental (I5).
+  let c = @moonbit-crdt.Session::start(
+    @moonbit-crdt.Board::new("load-compact"),
+    @moonbit-crdt.ReplicaIdentity::new("C", 0L),
+  )
+  if !c.apply_sync_reply(a.answer_sync_v2(c.sync_request())).is_ok() {
+    fail("compaction_bench", "past-barrier peer bootstrap failed")
+  }
+  let barrier : Map[String, Int64] = Map([("A", a.clock())])
+  let start = now_ms()
+  let result = a.compact(barrier)
+  let compact_ms = now_ms() - start
+  let mut reclaimed = -1
+  let mut trimmed = -1
+  match result.report() {
+    Some(report) => {
+      reclaimed = report.tombstones()
+      trimmed = report.log_entries()
+    }
+    None => fail("compaction_bench", "compaction was refused")
+  }
+  if reclaimed != deleted || trimmed != history_before {
+    fail("compaction_bench", "unexpected compaction report")
+  }
+  let _ = a.rename_card(ids[5], "Post-compact edit")
+  let v2_after = a.export_snapshot_v2()
+  let v1_after = a.export_snapshot()
+  let history_after = a.history_length()
+  if history_after != 1 {
+    fail("compaction_bench", "post-compaction log should hold one entry")
+  }
+  let post_reply = a.answer_sync_v2(r.sync_request())
+  if !post_reply.contains("fallback 1") || !post_reply.contains("compact A") {
+    fail("compaction_bench", "regressed catch-up was not forced to fall back")
+  }
+  let near_post_reply = a.answer_sync_v2(e.sync_request())
+  if !near_post_reply.contains("fallback 1") {
+    fail("compaction_bench", "near-barrier lag was not forced to fall back")
+  }
+  let fresh = @moonbit-crdt.Session::start(
+    @moonbit-crdt.Board::new("load-compact"),
+    @moonbit-crdt.ReplicaIdentity::new("F", 0L),
+  )
+  let fresh_reply = a.answer_sync_v2(fresh.sync_request())
+  if !fresh.apply_sync_reply(fresh_reply).is_ok() {
+    fail("compaction_bench", "fresh-peer bootstrap failed")
+  }
+  let single_reply = a.answer_sync_v2(c.sync_request())
+  if single_reply.contains("fallback 1") {
+    fail("compaction_bench", "past-barrier peer lost the incremental path")
+  }
+  if !c.apply_sync_reply(single_reply).is_ok() {
+    fail("compaction_bench", "single-change reply was rejected")
+  }
+  if c.view().render() != a.view().render() {
+    fail("compaction_bench", "past-barrier peer did not converge")
+  }
+  let expected_view = 2000 - deleted
+  if a.view().length() != expected_view || fresh.view().length() != expected_view {
+    fail("compaction_bench", "wrong visible-card count after compaction")
+  }
+  let recover_v1_us = avg_us(300, fn() -> Unit {
+    match @moonbit-crdt.decode_snapshot(v1_before) {
+      @moonbit-crdt.SnapshotResult::Decoded(board) => {
+        let _ = @moonbit-crdt.Session::start(
+          board,
+          @moonbit-crdt.ReplicaIdentity::new("R", 0L),
+        )
+        ()
+      }
+      @moonbit-crdt.SnapshotResult::Failed(_) => ()
+    }
+  })
+  let recover_v2_us = avg_us(300, fn() -> Unit {
+    match @moonbit-crdt.decode_snapshot(v2_after) {
+      @moonbit-crdt.SnapshotResult::Decoded(board) => {
+        let _ = @moonbit-crdt.Session::start(
+          board,
+          @moonbit-crdt.ReplicaIdentity::new("R", 0L),
+        )
+        ()
+      }
+      @moonbit-crdt.SnapshotResult::Failed(_) => ()
+    }
+  })
+  let merge_v1_us = avg_us(60, fn() -> Unit {
+    let receiver = @moonbit-crdt.Session::start(
+      @moonbit-crdt.Board::new("load-compact"),
+      @moonbit-crdt.ReplicaIdentity::new("R", 0L),
+    )
+    let _ = receiver.receive_snapshot(v1_before)
+  })
+  let merge_v2_us = avg_us(60, fn() -> Unit {
+    let receiver = @moonbit-crdt.Session::start(
+      @moonbit-crdt.Board::new("load-compact"),
+      @moonbit-crdt.ReplicaIdentity::new("R", 0L),
+    )
+    let _ = receiver.receive_snapshot(v2_after)
+  })
+  println(
+    "scenario=compaction_bench cards=2000 deleted=\{deleted} snapshot_v1_bytes=\{v1_before.length()} snapshot_v1_after_bytes=\{v1_after.length()} snapshot_v2_bytes=\{v2_after.length()} history_before=\{history_before} history_after=\{history_after} tombstones_reclaimed=\{reclaimed} log_entries_trimmed=\{trimmed} compact_ms=\{compact_ms} recover_v1_avg_us=\{recover_v1_us} recover_v2_avg_us=\{recover_v2_us} merge_v1_avg_us=\{merge_v1_us} merge_v2_avg_us=\{merge_v2_us}",
+  )
+  println(
+    "scenario=compaction_sync_bench pre_catchup_incremental_reply_bytes=\{pre_reply.length()} pre_near_catchup_reply_bytes=\{near_pre_reply.length()} post_catchup_fallback_reply_bytes=\{post_reply.length()} post_near_catchup_fallback_reply_bytes=\{near_post_reply.length()} post_bootstrap_reply_bytes=\{fresh_reply.length()} post_single_change_reply_bytes=\{single_reply.length()} converged=true",
+  )
+}
+
+///|
 fn main {
   println("# moonbit-crdt C01 board load baseline")
   println("# seed=20261204 (deterministic LCG; times are wall-clock on this host)")
@@ -415,4 +606,6 @@ fn main {
   small_incremental()
   large_incremental()
   offline_incremental(20261204L)
+  println("# moonbit-crdt S3-5 compaction baseline")
+  compaction_bench(20261204L)
 }
