@@ -164,6 +164,12 @@
 - 文档：README 验证步骤增补 6c、§4.1 增补 S3-4 用例与压缩故障注入工具说明、§5 基准表同步本次 bench.log；QUICKSTART/CANDIDATE/PROPOSAL_ALIGNMENT 同步。
 - 验证：`python3 tools/compaction_fault_injection.py` → 2/2；`python3 tools/sync_fault_injection.py` → RC=0（2/2，回归）；`bash tools/regenerate_evidence.sh` → RC=0（指纹 `d149b60c…`，46 文件；门禁第一遍抓出 §4.1 新句被 `(\d+)\s+tests` 误读为 3 tests 的 README 漂移，改写后复跑全绿）；`python3 tools/check_consistency.py` → RC=0。引擎无改动，`moon test` 77/77 不变。
 
+## 2026-12-11（S3-5-1）
+
+- **#18 第一步：压缩基准场景（cmd/loads 新增 S3-5 两场景，Issue #18 进行中）**：同一确定性负载（2,000 卡、3 改名、840 删除）在压缩前后对照。实测：快照 125,109 B → 67,570 B（v2，−46%）；解码+启动 44,936 → 14,620 µs（3.1×）；全量合并 47,250 → 14,933 µs（3.2×）；压缩单次 1 ms（回收 840 墓碑、裁剪 2,843 条日志）。同步侧：接近屏障的落后副本（只差 1 条删除）追赶回复 272 B → 97,853 B 强制回退（约 360×，变差场景）；落后 843 条的副本 162,333 B 增量 → 97,853 B 回退反而更省（对照）；已越屏障副本单卡变更 273 B 不受影响（I5）。全部写入 `docs/BASELINE.md` S3-5 节（含变差原因：屏障不区分落后 1 条还是 1,000 条，缓解手段是宿主控制屏障推进时机）。
+- 验证：`moon check` 通过；`moon run cmd/loads` RC=0（十场景全部内部断言通过）；`bash tools/regenerate_evidence.sh` RC=0（指纹 `d149b60c…` 不变——provenance 显式枚举不含 cmd/loads，属预期）；`python3 tools/check_consistency.py` RC=0（第一遍抓出 regen 重写 bench.log 后的 §5 漂移，同步后全绿：gcounter 80.17 µs ± 4.97 µs、orset merge 209.90 µs ± 13.93 µs、orset add 9.04 ms ± 379.28 µs、lwwregister 93.48 µs ± 3.13 µs）。引擎无改动，`moon test` 77/77 不变。
+- 剩余：推送分支开 PR #37（base feat/s3-4-fault-injection）。
+
 ## 下一步
 
 - S1（E01）完成（#5–#9 关闭，PR #23–#26 合并）。S2（E02）实现与验收全部完成（#10–#13），三支分支待开 PR 与合并：feat/s2-3-web-relay（PR #29）、feat/s2-3-cli-relay、feat/s2-4-cross-device（后两支需先合并前两支，按 #13 的 test(e2e)+docs(demo) 拆分）。下一步 E03（S3 历史压缩与墓碑回收，#14–#18）。
