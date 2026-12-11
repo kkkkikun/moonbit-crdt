@@ -81,7 +81,12 @@
 - 文档：README 验证步骤增补 6c、§4.1 增补 S3-4 用例与压缩故障注入工具说明、§5 基准表同步本次 bench.log；QUICKSTART/CANDIDATE/PROPOSAL_ALIGNMENT 同步。
 - 验证：`python3 tools/compaction_fault_injection.py` → 2/2；`python3 tools/sync_fault_injection.py` → RC=0（2/2，回归）；`bash tools/regenerate_evidence.sh` → RC=0（指纹 `d149b60c…`，46 文件；门禁第一遍抓出 §4.1 新句被 `(\d+)\s+tests` 误读为 3 tests 的 README 漂移，改写后复跑全绿）；`python3 tools/check_consistency.py` → RC=0。引擎无改动，`moon test` 77/77 不变。
 
+## 2026-12-11（S3-5-1）
+
+- **#18 完成（压缩基准场景 + BASELINE 对照，PR #37 已开，base feat/s3-4-fault-injection）**：同一确定性负载（2,000 卡、3 改名、840 删除）在压缩前后对照。实测：快照 125,109 B → 67,570 B（v2，−46%）；解码+启动 44,936 → 14,620 µs（3.1×）；全量合并 47,250 → 14,933 µs（3.2×）；压缩单次 1 ms（回收 840 墓碑、裁剪 2,843 条日志）。同步侧：接近屏障的落后副本（只差 1 条删除）追赶回复 272 B → 97,853 B 强制回退（约 360×，变差场景）；落后 843 条的副本 162,333 B 增量 → 97,853 B 回退反而更省（对照）；已越屏障副本单卡变更 273 B 不受影响（I5）。全部写入 `docs/BASELINE.md` S3-5 节（含变差原因：屏障不区分落后 1 条还是 1,000 条，缓解手段是宿主控制屏障推进时机）。
+- 验证：`moon check` 通过；`moon run cmd/loads` RC=0（十场景全部内部断言通过）；`bash tools/regenerate_evidence.sh` RC=0（指纹 `d149b60c…` 不变——provenance 显式枚举不含 cmd/loads，属预期）；`python3 tools/check_consistency.py` RC=0（第一遍抓出 regen 重写 bench.log 后的 §5 漂移，同步后全绿：gcounter 80.17 µs ± 4.97 µs、orset merge 209.90 µs ± 13.93 µs、orset add 9.04 ms ± 379.28 µs、lwwregister 93.48 µs ± 3.13 µs）。引擎无改动，`moon test` 77/77 不变。
+
 ## 下一步
 
-- S1（E01）完成（#5–#9 关闭，PR #23–#26 合并）。S2 进行中：#10 RFC 已合并（PR #27）、#11 实现已开 PR #28（待 CI 与合并）、#12/#13 的 PR #29/#30/#31 待负责人按序合并（#29 → #30 → #31），合并后在 main 上重跑跨设备烟测。S3 进行中：#14 RFC（PR #32 待合并）、#15 实现与测试完成（PR #33 已开，依赖 #14 先合并）、#16 完成（PR #34 已开，依赖 #15）、#17 完成（第一步 PR #35 已开、第二步 PR #36 已开，base 链 feat/s3-3-regression → feat/s3-4-regression-matrix → feat/s3-4-fault-injection）；下一步 #18（S3-5 基准与文档：docs/BASELINE.md + evidence/）。
+- S1（E01）完成（#5–#9 关闭，PR #23–#26 合并）。S2 进行中：#10 RFC 已合并（PR #27）、#11 实现已开 PR #28（待 CI 与合并）、#12/#13 的 PR #29/#30/#31 待负责人按序合并（#29 → #30 → #31），合并后在 main 上重跑跨设备烟测。S3 进行中：#14 RFC（PR #32 待合并）、#15 实现与测试完成（PR #33 已开，依赖 #14 先合并）、#16 完成（PR #34 已开，依赖 #15）、#17 完成（第一步 PR #35 已开、第二步 PR #36 已开，base 链 feat/s3-3-regression → feat/s3-4-regression-matrix → feat/s3-4-fault-injection）；#18 完成（PR #37 已开，base feat/s3-4-fault-injection），S3（E03）实现全部完成待合并，下一步 E04（S4，Issues #19–#22）。
 - 外部输入：两位开发者试用（B06）、规划者确认年度优化范围、规划者确认 RFC §9 冲突裁决（默认删除胜，已按默认实现）。
