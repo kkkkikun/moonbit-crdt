@@ -1,0 +1,97 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>API — moonbit-crdt</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+<nav class="top">
+  <a href="index.html" class="brand">moonbit-crdt</a>
+  <a href="install.html">安装</a>
+  <a href="quickstart.html">快速开始</a>
+  <a href="api.html">API</a>
+  <a href="examples.html">示例集</a>
+  <a href="limits.html">限制</a>
+  <a href="upgrade.html">升级</a>
+</nav>
+<main>
+<h1>API</h1>
+
+<h2>四种原语</h2>
+<table>
+  <tr><th>类型</th><th>合并规则</th><th>典型方法</th></tr>
+  <tr>
+    <td><code>GCounter</code></td>
+    <td>每副本键值取最大</td>
+    <td><code>inc(replica, n)</code> · <code>merge(a, b)</code> · <code>value()</code></td>
+  </tr>
+  <tr>
+    <td><code>PNCounter</code></td>
+    <td>两个只增计数器相减</td>
+    <td><code>inc(replica, n)</code> · <code>dec(replica, n)</code> · <code>value()</code></td>
+  </tr>
+  <tr>
+    <td><code>ORSet</code></td>
+    <td>dot 并集 + 墓碑并集，减去被墓碑覆盖的 dot</td>
+    <td><code>add(replica, e)</code> · <code>remove(replica, e)</code> · <code>elements()</code></td>
+  </tr>
+  <tr>
+    <td><code>LWWRegister</code></td>
+    <td><code>(wall, counter, node)</code> 全序取大</td>
+    <td><code>set(node, v, wall, counter)</code> · <code>merge(a, b)</code> · <code>get()</code></td>
+  </tr>
+</table>
+<p class="muted">
+  前置条件（写者键唯一、节点 id 唯一）见 <a href="limits.html">限制</a>。
+</p>
+
+<h2>离线看板：Board / Session</h2>
+<p>
+  <code>Board</code> 是文档状态（卡片 id 形如 <code>writer@time</code>，字段：列、标题、
+  标签，删除为带写者与序号的墓碑）；<code>Session</code> 持有写者身份与单调写时钟。
+</p>
+<table>
+  <tr><th>方法</th><th>说明</th></tr>
+  <tr><td><code>Session::start(board, ReplicaIdentity::new(writer, clock))</code></td><td>新会话（写者唯一由调用方保证）</td></tr>
+  <tr><td><code>create_card(title, column)</code></td><td>返回稳定 id <code>writer@time</code></td></tr>
+  <tr><td><code>rename_card / move_card / add_tag / remove_tag / delete_card</code></td><td>对不存在或已删卡片返回 <code>false</code>（no-op）</td></tr>
+  <tr><td><code>view()</code> · <code>view().render()</code></td><td>稳定视图；<code>render</code> 为展示格式，收敛断言请用 <code>export_snapshot</code></td></tr>
+  <tr><td><code>export_snapshot()</code> · <code>receive_snapshot(text)</code></td><td>交换用快照（v1/v2 均可读）；不同 doc id 拒绝合并</td></tr>
+  <tr><td><code>save_local()</code> · <code>decode_local(text)</code> + <code>Session::restore(record)</code></td><td>本机恢复记录（含写者身份与时钟）</td></tr>
+  <tr><td><code>sync_request()</code> · <code>answer_sync_v2(request)</code> · <code>apply_sync_reply(reply)</code></td><td>增量同步：<code>have</code> 水位、按卡变更、断档回退全量（协议见下）</td></tr>
+  <tr><td><code>compact(barrier)</code></td><td>宿主认证屏障下回收墓碑、裁剪变更日志；屏障未满足则整体拒绝</td></tr>
+  <tr><td><code>export_snapshot_v2()</code> · <code>reset_dropped_edits()</code></td><td>携带屏障的快照；回归重置丢弃计数（删除胜）</td></tr>
+</table>
+
+<h2>同步协议</h2>
+<p>
+  请求 <code>moonboard-sync-request-v1</code>：<code>doc</code> 行 + 每写者
+  <code>have &lt;writer&gt; &lt;seq&gt;</code> 行。应答 v2（<code>moonboard-sync-reply-v2</code>）：
+  <code>fallback 0</code> + 每卡一行 <code>change &lt;mini-snapshot&gt;</code>，或
+  <code>fallback 1</code> + 全屏障 <code>compact</code> 行 + v2 快照；v1 请求者收到
+  降级应答。重复、乱序投递幂等。详见 <code>docs/RELAY_RFC.md</code> 与
+  <code>docs/HISTORY_COMPACTION_RFC.md</code>。
+</p>
+
+<h2>JS/TS SDK</h2>
+<pre><code class="lang-js">import { Session } from "@moonbit-crdt/sdk";
+
+const alice = new Session("board-doc", "alice");
+const id = alice.createCard("Hello", "todo");   // → "alice@1"
+const bob = new Session("board-doc", "bob");
+bob.applySync(alice.answerSync(bob.syncRequest()));
+bob.renameCard(id, "Hello from Bob");
+alice.applySync(bob.answerSync(alice.syncRequest()));
+// alice.render() === bob.render()，alice.snapshot() === bob.snapshot()
+</code></pre>
+<p>
+  <code>Session</code> 类封装了 SDK 的三元组状态（本机记录 / 每写者进度 /
+  保留变更日志），<code>toJSON()</code> / <code>Session.fromJSON(stored)</code>
+  用于持久化；<code>raw</code> 暴露底层纯函数面。完整类型见
+  <code>sdk/index.d.ts</code>。
+</p>
+</main>
+</body>
+</html>

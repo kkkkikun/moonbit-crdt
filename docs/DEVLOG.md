@@ -93,7 +93,13 @@
 - 测试：`cmd/sdk/core/core_test.mbt` 六个白盒用例——空会话渲染 + create 返回 `alice@1`；六种变更经信封往返（含未知 id 无操作）；两副本经 v2 同步信封收敛（bootstrap 回退全量 → 增量改名 → 回传全量 → 渲染/快照逐字节相同）；保留日志决定增量 vs 全量（有日志 `fallback 0`、无日志 `fallback 1`）；不可解码记录 `error undecodable record`；被拒应答不改动记录。首版判别用例挂在"全新副本第一次请求必回退全量"（`have alice 0` 即全量）上，改为请求方先 bootstrap 到 alice@1 后再比较。
 - 验证：`moon test --target js cmd/sdk/core` → 6/6；`bash tools/build_sdk.sh` → sdk/dist/sdk.js；Windows `node sdk/examples/minimal.mjs` → RC=0（双向收敛渲染+快照相等、重启后 toJSON/fromJSON 恢复、重启后 `fallback 0` 增量含 `change ` 且无 `snapshot `）；WSL 静态服务 + Windows `node tools/sdk_smoke.cjs` → `[ok]`（`converged=true`、板面 `todo\talice@1\tSeen in the browser\t`、无页面错误、raw API 可用）。CI 新增 SDK build + test（计数断言 6/6）。README 更新 §1/§2(2b)/§8 布局。
 
+## 2026-12-11（S4-2-1）
+
+- **#20 完成：文档站骨架与示例集（S4-2）**：`docs/site/` 7 页静态 HTML（index/install/quickstart/api/examples/limits/upgrade，同一导航、无构建步骤）；`cmd/examples/main.mbt` 把三个申报场景做成一个可执行示例，内部断言具体用户数据与最终收敛；`tools/check_site_links.py` 校验每页本地链接、锚点与七链接导航（外链不抓取，CI 无网络依赖）。
+- 踩坑：内建 `assert_*` 要求 error 型调用签名、可执行 `main` 无法提供 → 自带 `check`/`check_eq` 走 `abort`；`not` 已弃用（改 `!`）；泛型函数语法是 `fn[T] f` 而非 `fn f[T]`。
+- 验证：`moon run cmd/examples` → RC=0（场景 1 终态 `todo\tphone@1\tTrip plan 2027\tbudget,travel` 且 `family` 不复活；场景 2 `views=14 quota=11`；场景 3 bootstrap `fallback 1`、增量 `fallback 0` + `change ` 无 `snapshot `、终态两行且两端视图/快照逐字节相同）；`python3 tools/check_site_links.py` → `[ok] doc site links: 7 pages`；`moon test` 77/77、SDK 6/6；`bash tools/regenerate_evidence.sh` → RC=0（`check_site_links.py` 属指纹范围，指纹变为 `5cf44e9c…`，README §5 基准同步 79.56/216.68/9.24/95.52）；`python3 tools/check_consistency.py` → RC=0。
+
 ## 下一步
 
-- S1（E01）完成（#5–#9 关闭，PR #23–#26 合并）。S2 进行中：#10 RFC 已合并（PR #27）、#11 实现已开 PR #28（待 CI 与合并）、#12/#13 的 PR #29/#30/#31 待负责人按序合并（#29 → #30 → #31），合并后在 main 上重跑跨设备烟测。S3（E03）：实现、测试、故障注入与基准全部完成，PR #32–#37 成链待合并。E04（S4）进行中：#19（S4-1 JS/TS SDK）完成（PR #38 已开，base feat/s3-5-compaction-bench），下一步 #20（S4-2 文档站骨架与示例集）。
+- S1（E01）完成（#5–#9 关闭，PR #23–#26 合并）。S2 进行中：#10 RFC 已合并（PR #27）、#11 实现已开 PR #28（待 CI 与合并）、#12/#13 的 PR #29/#30/#31 待负责人按序合并（#29 → #30 → #31），合并后在 main 上重跑跨设备烟测。S3（E03）：实现、测试、故障注入与基准全部完成，PR #32–#37 成链待合并。E04（S4）进行中：#19（S4-1 JS/TS SDK）完成（PR #38 已开，base feat/s3-5-compaction-bench）；#20（S4-2 文档站骨架与示例集）完成，待开 PR #39，下一步 #21（S4-3：0.2.0 发布准备与样本归档）。
 - 外部输入：两位开发者试用（B06）、规划者确认年度优化范围、规划者确认 RFC §9 冲突裁决（默认删除胜，已按默认实现）。

@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>升级 — moonbit-crdt</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+<nav class="top">
+  <a href="index.html" class="brand">moonbit-crdt</a>
+  <a href="install.html">安装</a>
+  <a href="quickstart.html">快速开始</a>
+  <a href="api.html">API</a>
+  <a href="examples.html">示例集</a>
+  <a href="limits.html">限制</a>
+  <a href="upgrade.html">升级</a>
+</nav>
+<main>
+<h1>升级</h1>
+
+<h2>0.1.0 → 0.2.0（本赛季度）</h2>
+<ul>
+  <li><strong>读兼容</strong>：v2 引擎读 v1 快照/本机记录/同步应答，保守处理
+      （无屏障 = 不回收墓碑）。</li>
+  <li><strong>新写格式</strong>：存在压缩状态时本机记录升 v2（<code>compact</code>
+      信封行 + 内嵌 v2 快照），无压缩状态仍逐字节 v1。</li>
+  <li><strong>同步应答</strong>：新增 <code>moonboard-sync-reply-v2</code>；v1 请求者
+      收到降级应答（无 <code>compact</code> 行、不触发回归重置——文档化降级）。
+      请求格式不变。</li>
+  <li><strong>墓碑升级</strong>：删除墓碑带写者与序号；旧式墓碑（写者为空）永不回收。</li>
+  <li><strong>公共原语未变</strong>：四种 CRDT 的公开 API、<code>replay</code> 协议、
+      既有快照 v1 语义均保留。</li>
+</ul>
+<p>
+  升级矩阵与本地样例见 <code>docs/UPGRADE.md</code> 与
+  <code>upgrade_test.mbt</code>（固定种子三副本压力测试）；
+  版本历史见 <code>CHANGELOG.md</code>。
+</p>
+
+<h2>发布节奏</h2>
+<ul>
+  <li>每月一个可运行 release；0.2.0 目标"新项目 10 分钟内跑通示例"。</li>
+  <li>发布前按 <code>.github/workflows/ci.yml</code> 全流程验证，候选版走
+      <code>tools/make_candidate.sh</code> + <code>tools/candidate_install_smoke.sh</code>。</li>
+</ul>
+</main>
+</body>
+</html>

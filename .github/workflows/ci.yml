@@ -204,6 +204,8 @@ jobs:
           export PATH="$HOME/.moon/bin:$PATH"
           moon run cmd/main
           moon run cmd/board
+          # S4-2: the three proposal scenarios whose output the doc site quotes.
+          moon run cmd/examples
 
       # A07: a *separate* module (in a temporary workspace) imports the local
       # package, restarts a session from a local record and prints the view.
@@ -212,3 +214,11 @@ jobs:
         run: |
           export PATH="$HOME/.moon/bin:$PATH"
           bash tools/consumer_smoke.sh
+
+      # S4-2: the doc site is static HTML; every local href/src and anchor
+      # must resolve, and every page must carry the same seven navigation
+      # links.  The examples page quotes the output of
+      # `moon run cmd/examples`, which the CI demo step already runs.
+      - name: Doc site links (pages, anchors, navigation)
+        run: |
+          python3 tools/check_site_links.py
