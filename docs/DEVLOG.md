@@ -304,6 +304,12 @@
 - 踩坑：内建 `assert_*` 要求 error 型调用签名、可执行 `main` 无法提供 → 自带 `check`/`check_eq` 走 `abort`；`not` 已弃用（改 `!`）；泛型函数语法是 `fn[T] f` 而非 `fn f[T]`。
 - 验证：`moon run cmd/examples` → RC=0（场景 1 终态 `todo\tphone@1\tTrip plan 2027\tbudget,travel` 且 `family` 不复活；场景 2 `views=14 quota=11`；场景 3 bootstrap `fallback 1`、增量 `fallback 0` + `change ` 无 `snapshot `、终态两行且两端视图/快照逐字节相同）；`python3 tools/check_site_links.py` → `[ok] doc site links: 7 pages`；`moon test` 77/77、SDK 6/6；`bash tools/regenerate_evidence.sh` → RC=0（`check_site_links.py` 属指纹范围，指纹变为 `5cf44e9c…`，README §5 基准同步 79.56/216.68/9.24/95.52）；`python3 tools/check_consistency.py` → RC=0。
 
+## 2026-12-11（S4-3-1）
+
+- **#21 第一步完成：0.2.0 发布准备（可先行部分）**：CHANGELOG 新增 0.2.0 候选节（Added / Verification / Known limitations，发布时补日期与快照归档信息——逐里程碑细录仍在下方的 Unreleased 开发记录里）；PROPOSAL_ALIGNMENT 同步 §一 CI/registry 行、§三 S2–S4 四行与 §四（跨设备传输由 relay 提供、历史经屏障压缩，均标注"待合并进 main"）。
+- 依赖记录：0.2.0 实际发布与快照样本归档需 S1–S3 PR（#28–#37）合并进 main；README/ECOSYSTEM 已核对与实现一致。
+- 验证：纯文档修改，`python3 tools/check_consistency.py` RC=0、`moon test` 77/77 不变。
+
 ## 下一步
 
 - S1（E01）完成（#5–#9 关闭，PR #23–#26 合并）。S2（E02）实现与验收全部完成（#10–#13），三支分支待开 PR 与合并：feat/s2-3-web-relay（PR #29）、feat/s2-3-cli-relay、feat/s2-4-cross-device（后两支需先合并前两支，按 #13 的 test(e2e)+docs(demo) 拆分）。下一步 E03（S3 历史压缩与墓碑回收，#14–#18）。
