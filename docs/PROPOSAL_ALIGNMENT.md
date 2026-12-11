@@ -11,7 +11,7 @@
 | 37 个测试（16 单元 + 10 属性 + 11 回归） | 77 个（43 单元 + 10 属性 + 24 回归） | `moon test` 77/77 |
 | 4 项 `moon bench` | 4 项 | `evidence/bench.log` |
 | 18,000+ 差分用例零分歧、失败自动缩减 | 保持 | `tools/regenerate_evidence.sh`；CI 跑 1,200 例子集 |
-| 故障注入与覆盖率门禁 | 保持，并新增同步故障注入 | `tools/fault_injection.py`、`tools/sync_fault_injection.py`、`tools/coverage_report.py` |
+| 故障注入与覆盖率门禁 | 保持，并新增同步与压缩故障注入 | `tools/fault_injection.py`、`tools/sync_fault_injection.py`、`tools/compaction_fault_injection.py`、`tools/coverage_report.py` |
 | 仅依赖标准库、不绑定传输/存储/前端 | 核心库仍无第三方依赖；同步协议与浏览器宿主为适配层与示例 | `moon.mod` 无第三方 import |
 | 多后端（wasm-gc / JS / native） | 实测通过 | `moon build`、`moon build --target js cmd/web`、`moon check --target native` |
 | GitHub Actions CI | 覆盖 check、build、test、bench、差分、故障注入 | `.github/workflows/ci.yml` |
