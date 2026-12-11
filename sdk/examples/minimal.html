@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>moonbit-crdt SDK — minimal browser example</title>
+</head>
+<body>
+  <h1>moonbit-crdt SDK (browser)</h1>
+  <pre id="out">running…</pre>
+  <script type="module">
+    import { Session } from "../index.js";
+
+    const alice = new Session("sdk-example-browser", "alice");
+    const bob = new Session("sdk-example-browser", "bob");
+    const id = alice.createCard("Hello from the browser", "todo");
+    bob.applySync(alice.answerSync(bob.syncRequest()));
+    bob.renameCard(id, "Seen in the browser");
+    alice.applySync(bob.answerSync(alice.syncRequest()));
+
+    const lines = [
+      `converged=${alice.render() === bob.render() && alice.snapshot() === bob.snapshot()}`,
+      `cards=${alice.cardCount()}`,
+      alice.render(),
+    ];
+    document.getElementById("out").textContent = lines.join("\n");
+  </script>
+</body>
+</html>
