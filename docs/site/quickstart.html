@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>快速开始 — moonbit-crdt</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+<nav class="top">
+  <a href="index.html" class="brand">moonbit-crdt</a>
+  <a href="install.html">安装</a>
+  <a href="quickstart.html">快速开始</a>
+  <a href="api.html">API</a>
+  <a href="examples.html">示例集</a>
+  <a href="limits.html">限制</a>
+  <a href="upgrade.html">升级</a>
+</nav>
+<main>
+<h1>快速开始</h1>
+
+<h2>1. CLI 演示</h2>
+<pre><code>moon run cmd/main      # 四种原语
+moon run cmd/board     # 看板：编辑、保存、重启、交换快照
+moon run cmd/sync      # 增量同步 → 断档回退 → 恢复增量
+moon run cmd/examples  # 三个申报场景（见示例集页）</code></pre>
+
+<h2>2. SDK：Node</h2>
+<pre><code>node sdk/examples/minimal.mjs</code></pre>
+<p>
+  示例断言了双向收敛（渲染与快照逐字节相同）、重启后身份与日志保留、
+  以及重启后下一次同步仍是增量（<code>fallback 0</code> + 单卡变更）。
+</p>
+
+<h2>3. SDK：浏览器</h2>
+<p>静态服务 <code>sdk/</code> 目录后打开 <code>examples/minimal.html</code>：</p>
+<pre><code>python3 -m http.server 8766 --directory sdk
+# 浏览器访问 http://localhost:8766/examples/minimal.html</code></pre>
+
+<h2>4. 浏览器看板（完整宿主）</h2>
+<pre><code>bash tools/build_web.sh
+python3 -m http.server 8765 --directory web
+# 浏览器访问 http://localhost:8765/</code></pre>
+<p>
+  离线优先看板：IndexedDB 原子事务、service worker 离线缓存、增量同步。
+  完整复现步骤见 <code>docs/QUICKSTART.md</code>。
+</p>
+
+<h2>5. 验证套件</h2>
+<pre><code>moon test                                 # 根套件（数量由门禁断言）
+moon test --target js cmd/sdk/core         # SDK 白盒套件
+python3 tools/check_consistency.py         # README/测试数/证据一致性门禁</code></pre>
+<p class="muted">
+  数值与证据的对应关系见仓库 README §4/§5 与 <code>docs/BASELINE.md</code>。
+</p>
+</main>
+</body>
+</html>

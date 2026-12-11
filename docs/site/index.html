@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>moonbit-crdt — 文档站</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+<nav class="top">
+  <a href="index.html" class="brand">moonbit-crdt</a>
+  <a href="install.html">安装</a>
+  <a href="quickstart.html">快速开始</a>
+  <a href="api.html">API</a>
+  <a href="examples.html">示例集</a>
+  <a href="limits.html">限制</a>
+  <a href="upgrade.html">升级</a>
+</nav>
+<main>
+<h1>moonbit-crdt</h1>
+<p>
+  用 MoonBit 写的状态型 CRDT 库：<code>GCounter</code>（只增计数）、
+  <code>PNCounter</code>（可增可减）、<code>ORSet</code>（可观察移除集合，删除持久不复活）、
+  <code>LWWRegister</code>（最后写入者胜）。同一核心之上还有 v0.2 的
+  <strong>离线看板</strong>（<code>Board</code>/<code>Session</code>）：卡片、列、标签、
+  删除墓碑、增量同步、历史压缩与墓碑回收，以及 Node/浏览器可用的 JS/TS SDK。
+</p>
+<p>
+  所有状态合并满足交换律、结合律与幂等律；验证由单元/属性测试、跨实现差分
+  harness、故障注入、覆盖率门禁与证据管线共同完成（见仓库 README §4）。
+</p>
+<h2>从哪里开始</h2>
+<ul>
+  <li><a href="install.html">安装</a> — <code>moon add</code> 或 npm 装 SDK</li>
+  <li><a href="quickstart.html">快速开始</a> — CLI 演示、SDK Node/浏览器示例</li>
+  <li><a href="api.html">API</a> — 四种原语、Board/Session、同步协议、SDK</li>
+  <li><a href="examples.html">示例集</a> — 三个申报场景的可运行示例</li>
+  <li><a href="limits.html">限制</a> — 前置条件、协议版本、已知边界</li>
+  <li><a href="upgrade.html">升级</a> — 版本间迁移与兼容矩阵</li>
+</ul>
+<h2>仓库</h2>
+<p>
+  <a href="https://github.com/kkkkikun/moonbit-crdt">github.com/kkkkikun/moonbit-crdt</a> ·
+  许可证 Apache-2.0 · 本站在 <code>docs/site/</code>，静态 HTML，无构建步骤。
+</p>
+</main>
+</body>
+</html>
