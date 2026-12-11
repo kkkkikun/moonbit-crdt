@@ -1,6 +1,6 @@
 # 外部试用脚本与邀请草稿（B05/B06）
 
-状态：材料已完成，**尚未邀请、尚未获得反馈**。负责人确认后按本文件执行；反馈到达后由实施者修复首个接入障碍并复测。
+状态：材料已完成（2026-12-11 更新至 0.2.0 候选：registry 安装、SDK、relay 三步均实测通过），**尚未邀请、尚未获得反馈**。负责人确认后按本文件执行；反馈到达后由实施者修复首个接入障碍并复测。
 
 ## 1. 邀请对象与目标
 
@@ -14,6 +14,8 @@
 - 候选包：`bash tools/make_candidate.sh` 生成的 `dist/moonbit-crdt-0.1.0-candidate.tar.gz` 与 `.sha256`。
 - 阅读顺序：`docs/QUICKSTART.md` → `docs/CANDIDATE.md` §2–§4 → `docs/DEMO_SCRIPT.md`。
 - 验收脚本：`tools/candidate_install_smoke.sh`（可独立运行）；浏览器部分用 `tools/web_smoke.cjs`（需要本机 Chrome + playwright-core）。
+- SDK：`bash tools/build_sdk.sh` 后 `node sdk/examples/minimal.mjs`（Node ≥ 18）。
+- 跨设备 relay：`node tools/relay_manual_smoke.mjs`（自带 relay 进程，26 项断言）。
 - 反馈表：§5 的五个问题，用任意文本回复即可。
 
 ## 3. 试用步骤（照抄执行）
@@ -36,13 +38,27 @@ moon test
 moon run cmd/board
 moon run cmd/trace
 
-# 4) 空目录消费者（registry 安装）
-#    按 docs/QUICKSTART.md §2：
-#    moon add kkkkikun/moonbit-crdt@0.1.0
-#    预期视图：todo	C@1	Consumer card v2
-#    registry 不可达时，再用同一节的 workspace 方式。
+# 4) 独立消费者（registry 安装）
+#    空目录直接 moon add 会报 not in a Moon project；先 moon new consumer
+#    （或照 docs/QUICKSTART.md §2 手写 moon.mod），再：
+#    cd consumer && moon add kkkkikun/moonbit-crdt@0.1.0
+#    然后按 QUICKSTART §2 写 moon.pkg 与 main.mbt，moon run .
+#    预期视图：todo	C@1	Consumer card v2（2026-12-11 实测 RC=0）
+#    registry 不可达时，改用 QUICKSTART §2 的 workspace 方式。
 
-# 5) 浏览器（可选，需要本机 Chrome）
+# 5) JS/TS SDK（可选，需要 Node ≥ 18）
+#    bash tools/build_sdk.sh
+#    node sdk/examples/minimal.mjs
+#    预期末尾：[ok] minimal Node example finished，退出码 0
+
+# 6) 跨设备 relay（可选，不依赖浏览器）
+#    node tools/relay_manual_smoke.mjs
+#    预期末尾：# all assertions held（26 项断言；脚本自带 relay 进程，
+#    端口 127.0.0.1:18090，结束自行停止）
+#    手工起 relay 的方式（QUICKSTART §9）：
+#    RELAY_TOKEN=dev moon run --target native cmd/relay -- --addr 127.0.0.1:18090
+
+# 7) 浏览器（可选，需要本机 Chrome）
 bash tools/build_web.sh
 python3 -m http.server 8765 --directory web
 # 打开 http://localhost:8765/?writer=trial-a&sync=1
@@ -51,7 +67,7 @@ python3 -m http.server 8765 --directory web
 # 重新勾选后两端收敛；刷新页面，writer 与卡片仍在。
 ```
 
-通过标准：§3 的 2–3 步成功；第 4 步输出预期视图；第 5 步两端收敛且刷新保留。遇到失败时记录**原命令、完整报错、操作系统、`moon version --all`**。
+通过标准：§3 的 2–3 步成功；第 4 步输出预期视图；第 7 步两端收敛且刷新保留。第 5/6 步可选，失败不阻塞通过，但请记录。遇到失败时记录**原命令、完整报错、操作系统、`moon version --all`**。
 
 ## 4. 复测
 
@@ -63,7 +79,7 @@ python3 -m http.server 8765 --directory web
 2. 是否出现文档与命令不一致（给出原文与终端输出）？
 3. 空目录消费者是否一次成功？失败在哪一行？
 4. 浏览器两端是否收敛？刷新后编辑是否保留？
-5. 你希望下一版优先补什么（跨设备传输、增量同步、发布到 registry、其他）？
+5. 你希望下一版优先补什么（更多 SDK 语言、浏览器直连 relay、历史压缩调优、列内拖拽排序、其他）？
 
 ## 5.1 常见卡点与已实测处理
 
@@ -72,6 +88,10 @@ python3 -m http.server 8765 --directory web
 - 端口 8765 被占用：换端口，例如 `python3 -m http.server 8766 --directory web`，并同步修改浏览器地址；浏览器自动化是可选项，手工双端操作即可。
 - 在 WSL 内启动 Windows Chrome 做 Playwright 自动化会报远程调试管道错误：改为在 Windows 侧运行 Node/Chrome，访问 WSL 的静态服务；试用本身不需要这一步。
 - 重复解压后出现旧 `_build` 或临时目录混用：删掉旧目录，从空的解压目录重新开始。
+- 空目录直接 `moon add ...`：报 `not in a Moon project`——先 `moon new consumer` 或照 QUICKSTART §2 手写 `moon.mod` 再 add（2026-12-11 实测）。
+- `moon add` / `moon view` 偶发 `registry module request failed ... 404`：mooncakes.io 清单服务偶发波动，重试一次通常恢复；仍失败时改用 QUICKSTART §2 的 workspace 方式（本地源码兜底，不依赖 registry）。
+- relay 烟测报端口占用（18090）：先停掉占用进程；`node tools/relay_manual_smoke.mjs` 会自己拉起并停止 relay。
+- SDK 步骤报 Node 语法错误：需要 Node ≥ 18（ESM）；先用 `node --version` 确认。
 
 ## 6. 邀请草稿（供负责人发送）
 
@@ -89,6 +109,7 @@ python3 -m http.server 8765 --directory web
 
 | 项目 | 状态 | 日期/备注 |
 |---|---|---|
+| 0.2.0 候选试用材料更新（registry/SDK/relay 步骤实测） | 已完成 | 2026-12-11，见 §3 第 4–6 步实测记录 |
 | 负责人确认邀请对象 | 未开始 | |
 | 开发者 1 独立跑通 | 未开始 | |
 | 开发者 2 独立跑通 | 未开始 | |
