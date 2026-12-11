@@ -72,9 +72,16 @@
 - 测试：`compaction_test.mbt` +5——I4 外写者回归（回退 1 + 全屏障行、重置后无 B@1、水位 A=3/B=2/C=2、第二次回增量、逐字节收敛）；I1 迟到改名与旧快照不复活（v2 变更流、`receive_snapshot` v1、回退快照三条入口均不复活，随后 v2 交换重置 R 且 `reset_dropped_edits()==1`、逐字节收敛）；多副本并发删除 + 回归矩阵（A/B/C 互删、A 压缩 (A:2,B:2,C:2)、R 离线改名三张已删卡并新建 K；过期状态两次到达 A 不复活、R 重置丢 3 计数、四副本视图收敛 `todo\tA@3\tZ\t\ntodo\tR@5\tK\t`、压缩报告 tombstones=1/log_entries=2——B/C 的删除经 v1 变更负载到达 A 为旧式墓碑，按 RFC §8.2 永不回收）；I6 无删除压缩（视图与 v1 快照逐字节不变、压缩快照重启后编辑与未压缩轨迹逐字节相同）；I7 v1 降级（无 `compact` 行、回归请求者不重置——文档化降级）。77/77（43 单元 + 10 属性 + 24 回归）。
 - 验证：`moon check` 通过；`moon test` 77/77；`moon test --target native cmd/relay/core` 12/12；`bash tools/regenerate_evidence.sh` 全绿（`[assert] moon test: 77 tests, 77 passed (README agrees)`）；`python3 tools/check_consistency.py` RC=0；`python3 tools/sync_fault_injection.py` RC=0（2/2——`let mut fallback` 改动后更新 history-gap 变体匹配模式并重跑）；`bash tools/build_web.sh` 重建；浏览器烟测四段 `[ok]`；`moon run cmd/board` → `snapshots equal: true`；`tools/trace_diff.py --cases 200 --seed 20261124` → 0 不一致；`moon run cmd/sync` → `converged=true`。
 - 文档：README（测试数 77、分解 43/10/24、§5 基准表同步本次 bench.log）、QUICKSTART/CANDIDATE/DEMO_SCRIPT/UPGRADE/PROPOSAL_ALIGNMENT 同步到 77；TASKS.md E03 进展与接续记录更新。
-- 未完成：推送分支并开 PR #35（base feat/s3-3-regression）；#17 第二步 `test(verification): 压缩故障注入`（"回收过早"变体：移除 `reclaim_tombstones` 屏障覆盖检查 → S3-2 "未覆盖屏障保留墓碑" 必须失败；移除回归重置 → I2/I3 必须失败）。
+- 收尾：恢复 `tools/sync_fault_injection.py` 执行位（Edit 重写曾误降为 644），推送分支并开 PR #35（base feat/s3-3-regression）。
+
+## 2026-12-11（S3-4-2）
+
+- **#17 第二步完成：压缩故障注入（tools/compaction_fault_injection.py，2/2，Issue #17 关闭待合并）**：与 `sync_fault_injection.py` 同模式——拷贝树到临时目录、基线 `moon test` 必须全绿、逐个注入缺陷并要求点名覆盖测试全部出现且运行失败：① 回收过早（移除 `reclaim_tombstones` 屏障覆盖检查）→ S3-2 "a barrier that does not cover a delete keeps the tombstone" 必须失败；② 移除回归重置（删掉 `apply_sync_reply` 的 `reset_for_barrier` 调用）→ S3-3 I2 与 I3 必须失败。实测 `[verdict] 2/2 compaction faults detected`，一次通过。
+- CI 新增同名 job（sync 故障注入之后）；YAML 语法校验通过。
+- 文档：README 验证步骤增补 6c、§4.1 增补 S3-4 用例与压缩故障注入工具说明、§5 基准表同步本次 bench.log；QUICKSTART/CANDIDATE/PROPOSAL_ALIGNMENT 同步。
+- 验证：`python3 tools/compaction_fault_injection.py` → 2/2；`python3 tools/sync_fault_injection.py` → RC=0（2/2，回归）；`bash tools/regenerate_evidence.sh` → RC=0（指纹 `d149b60c…`，46 文件；门禁第一遍抓出 §4.1 新句被 `(\d+)\s+tests` 误读为 3 tests 的 README 漂移，改写后复跑全绿）；`python3 tools/check_consistency.py` → RC=0。引擎无改动，`moon test` 77/77 不变。
 
 ## 下一步
 
-- S1（E01）完成（#5–#9 关闭，PR #23–#26 合并）。S2 进行中：#10 RFC 已合并（PR #27）、#11 实现已开 PR #28（待 CI 与合并）、#12/#13 的 PR #29/#30/#31 待负责人按序合并（#29 → #30 → #31），合并后在 main 上重跑跨设备烟测。S3 进行中：#14 RFC（PR #32 待合并）、#15 实现与测试完成（PR #33 已开，依赖 #14 先合并）、#16 完成（PR #34 已开，依赖 #15）、#17 第一步回归矩阵完成（分支与 PR #35 待推送，base feat/s3-3-regression）；下一步 #17 第二步压缩故障注入（"回收过早/移除重置"变体）。
+- S1（E01）完成（#5–#9 关闭，PR #23–#26 合并）。S2 进行中：#10 RFC 已合并（PR #27）、#11 实现已开 PR #28（待 CI 与合并）、#12/#13 的 PR #29/#30/#31 待负责人按序合并（#29 → #30 → #31），合并后在 main 上重跑跨设备烟测。S3 进行中：#14 RFC（PR #32 待合并）、#15 实现与测试完成（PR #33 已开，依赖 #14 先合并）、#16 完成（PR #34 已开，依赖 #15）、#17 完成（第一步 PR #35 已开、第二步 PR #36 待开，base 链 feat/s3-3-regression → feat/s3-4-regression-matrix → feat/s3-4-fault-injection）；下一步 #18（S3-5 基准与文档：docs/BASELINE.md + evidence/）。
 - 外部输入：两位开发者试用（B06）、规划者确认年度优化范围、规划者确认 RFC §9 冲突裁决（默认删除胜，已按默认实现）。
