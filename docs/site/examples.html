@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>示例集 — moonbit-crdt</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+<nav class="top">
+  <a href="index.html" class="brand">moonbit-crdt</a>
+  <a href="install.html">安装</a>
+  <a href="quickstart.html">快速开始</a>
+  <a href="api.html">API</a>
+  <a href="examples.html">示例集</a>
+  <a href="limits.html">限制</a>
+  <a href="upgrade.html">升级</a>
+</nav>
+<main>
+<h1>示例集：三个申报场景</h1>
+<p>
+  可执行示例在 <code>cmd/examples/main.mbt</code>，每个场景内部断言具体
+  用户数据与最终收敛，断言失败即以非零码退出：
+</p>
+<pre><code>moon run cmd/examples</code></pre>
+
+<h2>场景 1：本地优先笔记与离线草稿多端同步</h2>
+<p>
+  卡片标题走 LWW 寄存器，标签走 ORSet（add-wins、已观测删除持久不复活）。
+  手机创建卡片、加两个标签再删掉一个；笔记本收到快照后离线改名、加标签；
+  重连双向交换快照。
+</p>
+<pre><code>=== scenario 1: local-first notes (ORSet tags + LWW title) ===
+todo	phone@1	Trip plan 2027	budget,travel
+[ok] scenario 1: tags merged, observed removal durable, converged</code></pre>
+<p>
+  断言：卡片 id 为 <code>phone@1</code>；终态视图是上面这一行；两副本视图与
+  快照逐字节相同；被删除的 <code>family</code> 标签不再出现（删除耐久性）。
+</p>
+
+<h2>场景 2：分布式边缘节点与多端无协调计数</h2>
+<p>
+  浏览量走 GCounter，配额走 PNCounter；三个边缘节点各自计数，任意拓扑
+  两两合并后增量恰好计一次。
+</p>
+<pre><code>=== scenario 2: edge counters (GCounter + PNCounter) ===
+views=14 quota=11
+[ok] scenario 2: increments merged exactly once, no loss or double count</code></pre>
+<p>断言：<code>5 + 7 + 2 = 14</code>；<code>(10 − 3) + 4 = 11</code>。</p>
+
+<h2>场景 3：多人协同应用状态与实时配置同步</h2>
+<p>
+  无中心锁仲裁：Alice 建卡后 Bob 首次接触收到完整快照（
+  <code>fallback 1</code>）；双方并发编辑；Bob 再同步时已知对端，走增量
+  （<code>fallback 0</code> + 单卡变更、不含完整快照）；反向同样汇合。
+</p>
+<pre><code>=== scenario 3: collaborative board (v2 incremental sync) ===
+doing	bob@2	Spec draft	
+todo	alice@1	Wireframe v2	
+[ok] scenario 3: bootstrap fallback, incremental changes, converged</code></pre>
+<p>
+  断言：首卡 id 为 <code>alice@1</code>；引导回复含 <code>fallback 1</code>；
+  增量回复含 <code>fallback 0</code> 与 <code>change </code> 且不含
+  <code>snapshot </code>；终态视图是上面两行；两副本视图与快照逐字节相同。
+</p>
+
+<p class="muted">
+  输出摘录自 0.2.0 候选版实际执行（2026-12-11，WSL Ubuntu 22.04，
+  moon run cmd/examples，RC=0）。
+</p>
+</main>
+</body>
+</html>
