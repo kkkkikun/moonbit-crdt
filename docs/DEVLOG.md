@@ -105,7 +105,13 @@
 - 依赖记录：0.2.0 实际发布与快照样本归档需 S1–S3 PR（#28–#37）合并进 main；README/ECOSYSTEM 已核对与实现一致。
 - 验证：纯文档修改，`python3 tools/check_consistency.py` RC=0、`moon test` 77/77 不变。
 
+## 2026-12-11（S4-4-1）
+
+- **#22 完成：外部试用材料更新（S4-4，B06 衔接）**：TRIAL.md 更新至 0.2.0 候选——§3 步骤 4 改为真实 registry 流程（空目录直接 `moon add` 报 `not in a Moon project`，需先 `moon new consumer` 或手写 `moon.mod`）；新增第 5 步 SDK 与第 6 步 relay（浏览器顺延第 7 步）；通过标准、反馈问题 5、常见卡点与 §7 记录表同步。QUICKSTART §2 补注"`moon add` 需已有模块"。
+- 诊断记录：期间 `moon view kkkkikun/moonbit-crdt` 多次 404（`registry module request failed ... HTTP 404`），同刻 curl 同一 manifest URL 返回 200、`moon search` 可见（12 downloads）、对照包（moonbitlang/x、marianoguerra/llm）正常——判定为 mooncakes.io 清单服务偶发波动，冷却重试后 `moon add` 全流程恢复；已作为卡点写入 TRIAL §5.1（重试或 workspace 兜底）。
+- 验证（2026-12-11 实测）：registry 全流程 `moon new consumer && moon add kkkkikun/moonbit-crdt@0.1.0` → `Using cached kkkkikun/moonbit-crdt@0.1.0` RC=0；QUICKSTART §2 消费者程序 `moon run .` → `todo\tC@1\tConsumer card v2\t` RC=0（cmd/main 布局与根包可执行布局两条路径均通过）；`bash tools/build_sdk.sh && node sdk/examples/minimal.mjs` → `[ok] minimal Node example finished` RC=0；`node tools/relay_manual_smoke.mjs` → `# all assertions held`（26/26）RC=0；`bash tools/consumer_smoke.sh` → `[ok] consumer smoke`（回归）。
+
 ## 下一步
 
-- S1（E01）完成（#5–#9 关闭，PR #23–#26 合并）。S2 进行中：#10 RFC 已合并（PR #27）、#11 实现已开 PR #28（待 CI 与合并）、#12/#13 的 PR #29/#30/#31 待负责人按序合并（#29 → #30 → #31），合并后在 main 上重跑跨设备烟测。S3（E03）：实现、测试、故障注入与基准全部完成，PR #32–#37 成链待合并。E04（S4）进行中：#19 完成（PR #38）、#20 完成（PR #39）、#21 第一步完成（0.2.0 候选 CHANGELOG + 对齐文档，待开 PR #40；发布与快照归档等 S1–S3 合并）；当前推进 #22（S4-4 外部试用材料更新）。
+- S1（E01）完成（#5–#9 关闭，PR #23–#26 合并）。S2 进行中：#10 RFC 已合并（PR #27）、#11 实现已开 PR #28（待 CI 与合并）、#12/#13 的 PR #29/#30/#31 待负责人按序合并（#29 → #30 → #31），合并后在 main 上重跑跨设备烟测。S3（E03）：实现、测试、故障注入与基准全部完成，PR #32–#37 成链待合并。E04（S4）可实现部分全部完成：#19（PR #38）、#20（PR #39）、#21 第一步（0.2.0 候选 CHANGELOG + 对齐文档，待开 PR #40）、#22（TRIAL/QUICKSTART 试用材料，待开 PR #41）；0.2.0 发布与快照归档等 S1–S3 合并进 main；B06 邀请等负责人确认对象。
 - 外部输入：两位开发者试用（B06）、规划者确认年度优化范围、规划者确认 RFC §9 冲突裁决（默认删除胜，已按默认实现）。
