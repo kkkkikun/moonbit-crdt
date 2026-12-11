@@ -412,6 +412,27 @@ pub fn Session::answer_sync_v2(self : Session, request : String) -> String {
 }
 
 ///|
+///|
+/// True when the requester's `have` watermarks fall below this replica's
+/// compaction barrier in at least one writer: such a replica has not
+/// applied everything the barrier certifies and must be reset before it
+/// can take the incremental path (S3-1 RFC §5.1, I4).
+fn Session::requester_below_barrier(
+  self : Session,
+  haves : Map[String, Int64],
+) -> Bool {
+  for (writer, seq) in self.board.compact_barrier().iter() {
+    let have = match haves.get(writer) {
+      Some(v) => v
+      None => 0L
+    }
+    if have < seq {
+      return true
+    }
+  }
+  false
+}
+
 fn Session::answer_sync_impl(self : Session, request : String, v2 : Bool) -> String {
   let parsed = match parse_sync_request(request) {
     Some(v) => v
@@ -429,7 +450,15 @@ fn Session::answer_sync_impl(self : Session, request : String, v2 : Bool) -> Str
   } else {
     0L
   }
-  let fallback = n == 0L || self.history.length() == 0 || oldest > n + 1L
+  let mut fallback = n == 0L || self.history.length() == 0 || oldest > n + 1L
+  // A requester whose progress falls below this replica's compaction
+  // barrier in any writer is regressed; its own history hole may not
+  // reveal it, because the hole check only covers the responder's own
+  // writer (S3-1 RFC §5.1, I4).  Such a requester must be reset, so the
+  // fallback — which carries the full barrier — is forced.
+  if v2 && !fallback {
+    fallback = self.requester_below_barrier(parsed.haves)
+  }
   let lines = [
     if v2 { SYNC_REPLY_V2_HEADER } else { SYNC_REPLY_HEADER },
     "doc " + escape_field(self.board.doc_id),
