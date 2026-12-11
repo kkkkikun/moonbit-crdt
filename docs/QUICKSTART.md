@@ -38,7 +38,7 @@ todo	A@4	Second
 
 ## 2. 从空目录接入（独立消费项目）
 
-优先从 MoonBit registry 安装：
+优先从 MoonBit registry 安装（目录需已是一个 MoonBit 模块：先 `moon new consumer` 或手写 `moon.mod`，否则 `moon add` 报 `not in a Moon project`；2026-12-11 实测）：
 
 ```sh
 moon add kkkkikun/moonbit-crdt@0.1.0

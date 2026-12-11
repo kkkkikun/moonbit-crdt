@@ -42,7 +42,7 @@
 
 ## 2026-12-10（S2-2）
 
-- **PR #28 已开，Issue #11 关闭待合并**：`cmd/relay` 实现——`core/relay_core.mbt`（帧编解码 + 房间注册表，纯逻辑）、`core/server.mbt`（`/ws` 服务层：30s idle ping、20 fps 限流、同 `(room, peer)` 顶替、无状态）、`main.mbt`（`--addr`、`RELAY_TOKEN`）；relay 不解析业务状态，body 字节级原样转发。
+- **PR #28 已开，Issue #11 关闭待合并**：`cmd/relay` 实现——`core/relay_core.mbt`（帧编解码 + 房间注册表，纯逻辑）、`core/server.mbt`（`/ws` 服务层：30s idle ping、20 fps 限流、同 `(room, peer)` 顶替、无状态）、`main.mbt`（`--addr`、`RELAY_TOKEN`）；relay 不解析业务状态，body 字节级原样转发。（2026-12-11 补充：已合并进 main。）
 - 验证：`python3 tools/check_relay_tests.py` → 12/12（8 条单元 + 3 条真实 socket 集成 + 1 条编码往返，native 目标，数量由门禁断言）；`node tools/relay_manual_smoke.mjs` → 26/26 断言（auth / 广播无回显 / 定向 / 房间隔离 / 顶替 / SIGKILL 重启后重连）；`moon test` 61/61 不变；`python3 tools/check_consistency.py` 全绿。证据管线新增 `relay_test.log`，指纹范围纳入 `cmd/relay`（provenance.py 现在 44 个文件）。
 - 集成测试用真实 socket 驱动两个 `Session` 经 relay 完成成对增量交换，含断线重连后继续收敛，并对 body 做字节级断言。
 - 文档：QUICKSTART §9（启动、信封、验收命令）；TASKS.md E02 进展与接续记录更新。
@@ -105,7 +105,14 @@
 - 依赖记录：0.2.0 实际发布与快照样本归档需 S1–S3 PR（#28–#37）合并进 main；README/ECOSYSTEM 已核对与实现一致。
 - 验证：纯文档修改，`python3 tools/check_consistency.py` RC=0、`moon test` 77/77 不变。
 
+## 2026-12-11（S4-4-1）
+
+- **#22 完成：外部试用材料更新（S4-4，B06 衔接）**：TRIAL.md 更新至 0.2.0 候选——§3 步骤 4 改为真实 registry 流程（空目录直接 `moon add` 报 `not in a Moon project`，需先 `moon new consumer` 或手写 `moon.mod`）；新增第 5 步 SDK 与第 6 步 relay（浏览器顺延第 7 步）；通过标准、反馈问题 5、常见卡点与 §7 记录表同步。QUICKSTART §2 补注"`moon add` 需已有模块"。
+- 诊断记录：期间 `moon view kkkkikun/moonbit-crdt` 多次 404（`registry module request failed ... HTTP 404`），同刻 curl 同一 manifest URL 返回 200、`moon search` 可见（12 downloads）、对照包（moonbitlang/x、marianoguerra/llm）正常——判定为 mooncakes.io 清单服务偶发波动，冷却重试后 `moon add` 全流程恢复；已作为卡点写入 TRIAL §5.1（重试或 workspace 兜底）。
+- 验证（2026-12-11 实测）：registry 全流程 `moon new consumer && moon add kkkkikun/moonbit-crdt@0.1.0` → `Using cached kkkkikun/moonbit-crdt@0.1.0` RC=0；QUICKSTART §2 消费者程序 `moon run .` → `todo\tC@1\tConsumer card v2\t` RC=0（cmd/main 布局与根包可执行布局两条路径均通过）；`bash tools/build_sdk.sh && node sdk/examples/minimal.mjs` → `[ok] minimal Node example finished` RC=0；`node tools/relay_manual_smoke.mjs` → `# all assertions held`（26/26）RC=0；`bash tools/consumer_smoke.sh` → `[ok] consumer smoke`（回归）。
+
 ## 下一步
 
-- S1（E01）完成（#5–#9 关闭，PR #23–#26 合并）。S2 进行中：#10 RFC 已合并（PR #27）、#11 实现已开 PR #28（待 CI 与合并）、#12/#13 的 PR #29/#30/#31 待负责人按序合并（#29 → #30 → #31），合并后在 main 上重跑跨设备烟测。S3（E03）：实现、测试、故障注入与基准全部完成，PR #32–#37 成链待合并。E04（S4）进行中：#19 完成（PR #38）、#20 完成（PR #39）、#21 第一步完成（0.2.0 候选 CHANGELOG + 对齐文档，待开 PR #40；发布与快照归档等 S1–S3 合并）；当前推进 #22（S4-4 外部试用材料更新）。
+- S1（E01）完成（#5–#9 关闭，PR #23–#26 合并）。S2 进行中：#10 RFC 已合并（PR #27）、#11 实现 PR #28 已合并进 main、#12/#13 的 PR #29/#30/#31 待负责人按序合并（#29 → #30 → #31），合并后在 main 上重跑跨设备烟测。S3（E03）：实现、测试、故障注入与基准全部完成，PR #32–#37 成链待合并。E04（S4）可实现部分全部完成：#19（PR #38）、#20（PR #39）、#21 第一步（0.2.0 候选 CHANGELOG + 对齐文档，PR #40）、#22（TRIAL/QUICKSTART 试用材料，PR #41）；0.2.0 发布与快照归档等 S1–S3 合并进 main；B06 邀请等负责人确认对象。
 - 外部输入：两位开发者试用（B06）、规划者确认年度优化范围、规划者确认 RFC §9 冲突裁决（默认删除胜，已按默认实现）。
+- 最终交接（2026-12-11）：实施者可执行部分全部完成（A 组、B01–B05、C01–C02、D01、S1–S4 实现与本地验证；`moon test` 77/77、relay 12/12 + 26/26 烟测断言、SDK 6/6 + Node/浏览器/npm tarball 均 RC=0、registry 消费者 RC=0、故障注入 2/2×3、差分/轨迹 0 不一致、门禁全绿）。待办：PR 链按序合并（S2 #28–#31、S3 #32–#37、S4 #38–#41）→ 0.2.0 发布与快照归档 → B06 邀请与首个障碍修复 → C03 下游 → C04/D02 规划者确认优化范围 → RFC §9 确认 → D03 年度验收。详见 TASKS.md 接续记录“最终交接”。
