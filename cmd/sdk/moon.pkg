@@ -1,0 +1,7 @@
+import {
+  "kkkkikun/moonbit-crdt/cmd/sdk/core" @sdkcore,
+}
+
+supported_targets = "-all+js"
+
+pkgtype(kind: "executable")
