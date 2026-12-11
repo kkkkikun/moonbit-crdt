@@ -66,7 +66,15 @@
 - 验证：`moon check` 通过；`moon test` 72/72；`bash tools/regenerate_evidence.sh` 全绿（指纹 `f6c22f96…`；门禁第一遍抓出 README 分解 43+10+18=71 与 72 不符——修正为 19 回归并同步 §5 基准表）；`python3 tools/check_consistency.py` RC=0；`python3 tools/check_relay_tests.py` RC=0（12/12）；`python3 tools/sync_fault_injection.py` RC=0（2/2）；`bash tools/build_web.sh` 重建（发现 web/app.js 早于引擎提交——先以旧包烟测通过，重建后重跑，避免假绿）；浏览器烟测四段 `[ok]`；`moon run cmd/board` → `snapshots equal: true`；`tools/trace_diff.py --cases 200` → 0 不一致；`moon run cmd/sync` → 增量 286 B → 回退 1739 B → 恢复增量 285 B，`converged=true`。
 - 文档：README（§4.1 锚点与 `compaction_test.mbt` S3-3 说明、§5 基准表、测试数 72）、QUICKSTART/CANDIDATE/DEMO_SCRIPT/UPGRADE/PROPOSAL_ALIGNMENT 同步到 72（43/10/19）；TASKS.md E03 进展与接续记录更新。
 
+## 2026-12-11（S3-4-1）
+
+- **#17 第一步：长期离线回归矩阵（5 条回归测试 + 2 个引擎缺陷修复，77/77；分支与 PR 待推送）**：按 Issue #17 先写矩阵再看红。新用例暴露两个真实缺陷——① `sync.mbt answer_sync_impl` 的回退判定只看请求者对本写者的水位：外写者落后于屏障时误给 `fallback 0`（`foreign_regression_world`：B 删除 Y 后 C 在墙 2 写入，R 对 A 的水位到 2 却从未见 B 的删除，A 压缩后日志非空、洞检查不触发 → 无修复时 R 永远看不到 Y 的删除，违反 I4）；修复为 v2 应答强制检查 `requester_below_barrier`（任一 `have[w] < B[w]` 即回退全量）。② `board.mbt Board::merge` 不感知屏障：回归副本的旧快照/变更流把已回收卡复活在压缩副本上（违反 I1）；修复为入向卡 id 被本地屏障覆盖且本地无卡无墓碑时丢弃，有墓碑或本地有卡照常合并（保持 S3-2"墓碑回归但卡不可见"语义）。旧 S3-2 用例的"再收全量快照后快照逐字节相同"断言更新为"墓碑回归但已回收卡数据不回归"（原断言隐含旧行为）。
+- 测试：`compaction_test.mbt` +5——I4 外写者回归（回退 1 + 全屏障行、重置后无 B@1、水位 A=3/B=2/C=2、第二次回增量、逐字节收敛）；I1 迟到改名与旧快照不复活（v2 变更流、`receive_snapshot` v1、回退快照三条入口均不复活，随后 v2 交换重置 R 且 `reset_dropped_edits()==1`、逐字节收敛）；多副本并发删除 + 回归矩阵（A/B/C 互删、A 压缩 (A:2,B:2,C:2)、R 离线改名三张已删卡并新建 K；过期状态两次到达 A 不复活、R 重置丢 3 计数、四副本视图收敛 `todo\tA@3\tZ\t\ntodo\tR@5\tK\t`、压缩报告 tombstones=1/log_entries=2——B/C 的删除经 v1 变更负载到达 A 为旧式墓碑，按 RFC §8.2 永不回收）；I6 无删除压缩（视图与 v1 快照逐字节不变、压缩快照重启后编辑与未压缩轨迹逐字节相同）；I7 v1 降级（无 `compact` 行、回归请求者不重置——文档化降级）。77/77（43 单元 + 10 属性 + 24 回归）。
+- 验证：`moon check` 通过；`moon test` 77/77；`moon test --target native cmd/relay/core` 12/12；`bash tools/regenerate_evidence.sh` 全绿（`[assert] moon test: 77 tests, 77 passed (README agrees)`）；`python3 tools/check_consistency.py` RC=0；`python3 tools/sync_fault_injection.py` RC=0（2/2——`let mut fallback` 改动后更新 history-gap 变体匹配模式并重跑）；`bash tools/build_web.sh` 重建；浏览器烟测四段 `[ok]`；`moon run cmd/board` → `snapshots equal: true`；`tools/trace_diff.py --cases 200 --seed 20261124` → 0 不一致；`moon run cmd/sync` → `converged=true`。
+- 文档：README（测试数 77、分解 43/10/24、§5 基准表同步本次 bench.log）、QUICKSTART/CANDIDATE/DEMO_SCRIPT/UPGRADE/PROPOSAL_ALIGNMENT 同步到 77；TASKS.md E03 进展与接续记录更新。
+- 未完成：推送分支并开 PR #35（base feat/s3-3-regression）；#17 第二步 `test(verification): 压缩故障注入`（"回收过早"变体：移除 `reclaim_tombstones` 屏障覆盖检查 → S3-2 "未覆盖屏障保留墓碑" 必须失败；移除回归重置 → I2/I3 必须失败）。
+
 ## 下一步
 
-- S1（E01）完成（#5–#9 关闭，PR #23–#26 合并）。S2 进行中：#10 RFC 已合并（PR #27）、#11 实现已开 PR #28（待 CI 与合并）、#12/#13 的 PR #29/#30/#31 待负责人按序合并（#29 → #30 → #31），合并后在 main 上重跑跨设备烟测。S3 进行中：#14 RFC（PR #32 待合并）、#15 实现与测试完成（PR #33 已开，依赖 #14 先合并；GitHub 的 PR 创建 500 已于 2026-12-11 恢复）、#16 完成（PR #34 已开，依赖 #15）；下一步 #17（S3-4 压缩正确性测试与故障注入：回收过早/回收过晚变体、I6/I7 断言与最小复现）。
+- S1（E01）完成（#5–#9 关闭，PR #23–#26 合并）。S2 进行中：#10 RFC 已合并（PR #27）、#11 实现已开 PR #28（待 CI 与合并）、#12/#13 的 PR #29/#30/#31 待负责人按序合并（#29 → #30 → #31），合并后在 main 上重跑跨设备烟测。S3 进行中：#14 RFC（PR #32 待合并）、#15 实现与测试完成（PR #33 已开，依赖 #14 先合并）、#16 完成（PR #34 已开，依赖 #15）、#17 第一步回归矩阵完成（分支与 PR #35 待推送，base feat/s3-3-regression）；下一步 #17 第二步压缩故障注入（"回收过早/移除重置"变体）。
 - 外部输入：两位开发者试用（B06）、规划者确认年度优化范围、规划者确认 RFC §9 冲突裁决（默认删除胜，已按默认实现）。

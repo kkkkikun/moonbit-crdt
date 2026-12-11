@@ -13,7 +13,7 @@ moon run cmd/board   # 离线看板：编辑 -> 保存 -> 重启 -> 交换 -> �
 moon run cmd/sync    # 增量 -> 全量回退 -> 恢复增量（C02/C04）
 ```
 
-`moon test` 应输出 `Total tests: 72, passed: 72, failed: 0.`。四个验收故事对应以下测试，测试名可以在 `board_test.mbt` 中直接搜索：
+`moon test` 应输出 `Total tests: 77, passed: 77, failed: 0.`。四个验收故事对应以下测试，测试名可以在 `board_test.mbt` 中直接搜索：
 
 | 故事 | 测试名 | 要看到的具体数据 |
 |---|---|---|
@@ -269,4 +269,4 @@ python3 tools/check_relay_tests.py
 node tools/relay_manual_smoke.mjs
 ```
 
-`moon test --target native cmd/relay/core` 的集成测试用真实 socket 驱动两个 `Session` 经 relay 完成一次成对增量交换（含断线重连后继续收敛），并对 body 做字节级断言；`cmd/relay` 为 native-only 包，不进入默认 wasm-gc 的 72 条门禁。
+`moon test --target native cmd/relay/core` 的集成测试用真实 socket 驱动两个 `Session` 经 relay 完成一次成对增量交换（含断线重连后继续收敛），并对 body 做字节级断言；`cmd/relay` 为 native-only 包，不进入默认 wasm-gc 的 77 条门禁。

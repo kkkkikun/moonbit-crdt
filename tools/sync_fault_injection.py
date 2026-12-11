@@ -43,8 +43,8 @@ MUTANTS = [
     {
         "name": "history-gap fallback",
         "file": "sync.mbt",
-        "old": "let fallback = n == 0L || self.history.length() == 0 || oldest > n + 1L",
-        "new": "let fallback = n == 0L || self.history.length() == 0",
+        "old": "let mut fallback = n == 0L || self.history.length() == 0 || oldest > n + 1L",
+        "new": "let mut fallback = n == 0L || self.history.length() == 0",
         "test": "C02: a restarted replica with a history gap falls back to a snapshot",
     },
 ]
