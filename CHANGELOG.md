@@ -42,6 +42,54 @@ Install with `moon add kkkkikun/moonbit-crdt@0.1.0`.
 - Columns are ordered by `(column, card id)`; no drag-and-drop ordering.
 - External user trials have not happened yet.
 
+## 0.2.0 — 候选发布（准备中，待 main 合并 S1–S3 后发布）
+
+> 本节在 S4-3 发布准备阶段起草；发布日期、registry 快照与样本归档信息在
+> 实际发布时补入。逐里程碑的详细记录见下方各 "Unreleased —" 开发记录。
+
+### Added
+
+- 离线看板引擎：`Board`/`Card`/`Session`，稳定 `writer@time` 卡片 ID，标题/列
+  LWW 寄存器，标签 OR-Set，删除墓碑（单调合并），可交换快照 v1 与本机恢复
+  记录分离。
+- 增量同步（S1）：按 writer 进度交换、按卡合并、历史断档回退全量快照；
+  浏览器宿主（`cmd/web` + `web/`）以 IndexedDB 单事务保存文档/进度/变更日志，
+  service worker 离线可用，重复/乱序/断档投递均收敛。
+- 跨设备传输（S2）：WebSocket relay（`cmd/relay`，native），房间模型与
+  `moonbit-crdt-relay-v1` 信封（`docs/RELAY_RFC.md`），与浏览器宿主的
+  `moonboard-sync-*` 消息复用。
+- 历史压缩（S3）：认证屏障（`compact_barrier` / `with_compact_barrier`），
+  屏障感知合并（迟到旧状态不再复活已删卡片），墓碑回收
+  （`reclaim_tombstones`）与回归重置过滤（`filtered_for_barrier`）。
+- JS/TS SDK（S4-1）：`cmd/sdk` + `sdk/`（`globalThis.moonbitCrdtSDK`），与
+  浏览器宿主一致的（记录、进度、变更日志）三元组契约，Node/浏览器示例。
+- 文档站（S4-2）：`docs/site/` 七页静态站；`cmd/examples` 三个申报场景可执行
+  示例。
+- 赛事合规：`docs/PROPOSAL.md`（已过初审）、`PROPOSAL_ALIGNMENT.md`、
+  `PROVENANCE.md`、`ECOSYSTEM.md`；CI 覆盖 wasm-gc/JS/native 检查与构建；
+  `.mailmap`。
+
+### Verification
+
+- `moon test` 77/77（43 单元 + 10 属性 + 24 回归）；relay 套件 12/12
+  （native）；SDK 套件 6/6（JS，CI 计数断言）。
+- 差分 harness 四种子合计 18,000 例 0 不一致；轨迹差分 200 例 0 不一致；
+  原语/同步/压缩三套故障注入全部捕获注入缺陷（2/2 各一）。
+- 浏览器烟测四段 `[ok]`（web / transport / trace / incremental）；候选包安装
+  烟测与独立消费者烟测通过。
+- 基准与边界实测见 `docs/BASELINE.md` 与 `evidence/`（含压缩前后对照与增量
+  变差场景）。
+
+### Known limitations
+
+- 外部试用（B06）尚未进行；C04 年度优化范围待规划者确认。
+- 压缩屏障覆盖整段历史：落后 1 条的副本也会收到全量回退（`docs/BASELINE.md`
+  S3-5 记录缓解手段）。
+- 列内无拖拽排序（`(column, card id)` 稳定序，v0.2 承诺范围）。
+- SDK 与浏览器宿主要求宿主持有（记录、进度、变更日志）三元组；只存记录会
+  失去增量能力。
+- RFC §9 冲突裁决按默认「删除胜」实现，待规划者确认。
+
 ## Unreleased — 赛事合规与可追溯性（2026-12-09）
 
 ### Added

@@ -99,7 +99,13 @@
 - 踩坑：内建 `assert_*` 要求 error 型调用签名、可执行 `main` 无法提供 → 自带 `check`/`check_eq` 走 `abort`；`not` 已弃用（改 `!`）；泛型函数语法是 `fn[T] f` 而非 `fn f[T]`。
 - 验证：`moon run cmd/examples` → RC=0（场景 1 终态 `todo\tphone@1\tTrip plan 2027\tbudget,travel` 且 `family` 不复活；场景 2 `views=14 quota=11`；场景 3 bootstrap `fallback 1`、增量 `fallback 0` + `change ` 无 `snapshot `、终态两行且两端视图/快照逐字节相同）；`python3 tools/check_site_links.py` → `[ok] doc site links: 7 pages`；`moon test` 77/77、SDK 6/6；`bash tools/regenerate_evidence.sh` → RC=0（`check_site_links.py` 属指纹范围，指纹变为 `5cf44e9c…`，README §5 基准同步 79.56/216.68/9.24/95.52）；`python3 tools/check_consistency.py` → RC=0。
 
+## 2026-12-11（S4-3-1）
+
+- **#21 第一步完成：0.2.0 发布准备（可先行部分）**：CHANGELOG 新增 0.2.0 候选节（Added / Verification / Known limitations，发布时补日期与快照归档信息——逐里程碑细录仍在下方的 Unreleased 开发记录里）；PROPOSAL_ALIGNMENT 同步 §一 CI/registry 行、§三 S2–S4 四行与 §四（跨设备传输由 relay 提供、历史经屏障压缩，均标注"待合并进 main"）。
+- 依赖记录：0.2.0 实际发布与快照样本归档需 S1–S3 PR（#28–#37）合并进 main；README/ECOSYSTEM 已核对与实现一致。
+- 验证：纯文档修改，`python3 tools/check_consistency.py` RC=0、`moon test` 77/77 不变。
+
 ## 下一步
 
-- S1（E01）完成（#5–#9 关闭，PR #23–#26 合并）。S2 进行中：#10 RFC 已合并（PR #27）、#11 实现已开 PR #28（待 CI 与合并）、#12/#13 的 PR #29/#30/#31 待负责人按序合并（#29 → #30 → #31），合并后在 main 上重跑跨设备烟测。S3（E03）：实现、测试、故障注入与基准全部完成，PR #32–#37 成链待合并。E04（S4）进行中：#19（S4-1 JS/TS SDK）完成（PR #38 已开，base feat/s3-5-compaction-bench）；#20（S4-2 文档站骨架与示例集）完成，待开 PR #39，下一步 #21（S4-3：0.2.0 发布准备与样本归档）。
+- S1（E01）完成（#5–#9 关闭，PR #23–#26 合并）。S2 进行中：#10 RFC 已合并（PR #27）、#11 实现已开 PR #28（待 CI 与合并）、#12/#13 的 PR #29/#30/#31 待负责人按序合并（#29 → #30 → #31），合并后在 main 上重跑跨设备烟测。S3（E03）：实现、测试、故障注入与基准全部完成，PR #32–#37 成链待合并。E04（S4）进行中：#19 完成（PR #38）、#20 完成（PR #39）、#21 第一步完成（0.2.0 候选 CHANGELOG + 对齐文档，待开 PR #40；发布与快照归档等 S1–S3 合并）；当前推进 #22（S4-4 外部试用材料更新）。
 - 外部输入：两位开发者试用（B06）、规划者确认年度优化范围、规划者确认 RFC §9 冲突裁决（默认删除胜，已按默认实现）。

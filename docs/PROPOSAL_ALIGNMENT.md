@@ -15,7 +15,7 @@
 | 仅依赖标准库、不绑定传输/存储/前端 | 核心库仍无第三方依赖；同步协议与浏览器宿主为适配层与示例 | `moon.mod` 无第三方 import |
 | 多后端（wasm-gc / JS / native） | 实测通过 | `moon build`、`moon build --target js cmd/web`、`moon check --target native` |
 | GitHub Actions CI | 覆盖 check、build、test、bench、差分、故障注入 | `.github/workflows/ci.yml` |
-| 发布到 mooncakes.io | `kkkkikun/moonbit-crdt@0.1.0` | registry 构建 `success` |
+| 发布到 mooncakes.io | `kkkkikun/moonbit-crdt@0.1.0`；0.2.0 候选已备好发布材料 | registry 构建 `success`；CHANGELOG 0.2.0 节 |
 
 ## 二、三个预期使用场景的可运行证据
 
@@ -64,12 +64,16 @@ bash tools/build_web.sh && python3 -m http.server 8765 --directory web
 | 浏览器宿主 | 同一 `Session` API 编译到 JS；IndexedDB 单事务保存文档、进度与变更日志；断线重连收敛，重启后继续增量同步 |
 | 轨迹重放 | `moonboard-trace-v1` 协议、CLI 重放、独立 Python 参考模型与固定种子差分 |
 | 增量同步 | 按 writer 进度交换、按卡合并、历史断档回退全量快照 |
+| 跨设备传输（S2） | WebSocket relay（`cmd/relay`，native）、房间模型与 `moonbit-crdt-relay-v1` 信封、心跳与退避重连（`docs/RELAY_RFC.md`） |
+| 历史压缩（S3） | 认证屏障合并、墓碑回收、回归重置过滤；压缩前后对照基准在 `docs/BASELINE.md` S3-5 |
+| JS/TS SDK（S4-1） | `cmd/sdk` + `sdk/`，`globalThis.moonbitCrdtSDK`，与浏览器宿主一致的三元组契约，Node/浏览器示例 |
+| 文档站（S4-2） | `docs/site/` 七页静态站与 `cmd/examples` 三个申报场景可执行示例 |
 | 升级矩阵 | 旧快照/旧本机记录读取、离线追赶、重启再写、历史增长；含真实发布快照样本 |
 | 发布与合规 | registry 0.1.0、GitHub pre-release、消费者安装验证、CI 构建覆盖、来源与生态重叠说明 |
 
 ## 四、明确不做的部分
 
 - 不做 Yjs 兼容富文本或序列 CRDT；不做 EG-Walker 操作日志；不做数据库行级同步（见 [ECOSYSTEM.md](ECOSYSTEM.md)）。
-- 浏览器宿主已接入增量同步，但仍限于同一浏览器进程；无跨设备传输。
-- 长期离线历史未压缩；列内无拖拽排序。
-- 尚无外部试用与真实下游接入。
+- 浏览器宿主已接入增量同步；跨设备传输由 relay 提供（S2，待合并进 main）。
+- 长期离线历史经认证屏障压缩回收（S3，待合并进 main）；列内无拖拽排序。
+- 尚无外部试用与真实下游接入（B06 待邀请）。
