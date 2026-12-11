@@ -77,6 +77,9 @@ moon run cmd/sync      # C02/C04: incremental, full fallback, then incremental a
 bash tools/build_sdk.sh
 node sdk/examples/minimal.mjs   # Node example; sdk/examples/minimal.html runs in a browser
 
+# 2c. the three proposal scenarios as one executable (S4-2, quoted on the doc site)
+moon run cmd/examples
+
 # 2d. check the doc site skeleton (docs/site/): links, anchors, navigation
 python3 tools/check_site_links.py
 
@@ -949,6 +952,7 @@ moonbit-crdt/
 ├── web/                         static page, IndexedDB host and service worker
 ├── cmd/sdk/                     JS/TS SDK entry: registers the bundle on globalThis
 ├── sdk/                         SDK wrapper (index.js + index.d.ts), built bundle, examples
+├── cmd/examples/                the three proposal scenarios as one executable (S4-2)
 ├── docs/site/                   static doc site skeleton: install/quickstart/api/examples/limits/upgrade
 ├── cmd/replay/                  replay engine used by the differential harness
 ├── cmd/trace/                   replays a board-trace-v1 artefact (B04)
