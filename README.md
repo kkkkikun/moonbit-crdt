@@ -36,6 +36,22 @@ stored state is exactly the three strings the browser host persists (local
 record, per-writer progress, retained change log).  Building and running it
 is in the Quick start below; the examples live in `sdk/examples/`.
 
+The 0.2.0 cycle layers three more pieces on top of the board:
+
+* **Incremental sync** (C02/S1): `sync_request` / `answer_sync` /
+  `apply_sync_reply` exchange only the changes a replica is missing, with a
+  full-snapshot fallback when history has been trimmed or the requester is
+  behind an authenticated barrier.  Demos in `moon run cmd/sync` and §8 of
+  [docs/QUICKSTART.md](docs/QUICKSTART.md).
+* **Cross-device transport** (S2): a forwarding-only WebSocket relay
+  (`cmd/relay`) that never parses board state; the browser host opts in with
+  `?relay=ws://host:port/ws`.  Protocol and envelope in
+  [docs/RELAY_RFC.md](docs/RELAY_RFC.md).
+* **History compaction** (S3): hosts can certify a causally stable barrier
+  and reclaim tombstones plus their own trimmed history; lagging replicas
+  fall back to one full snapshot and reset.  Semantics and invariants I1–I8
+  in [docs/HISTORY_COMPACTION_RFC.md](docs/HISTORY_COMPACTION_RFC.md).
+
 All four provide the three algebraic laws that make a CRDT usable:
 
 * **commutative** — `merge(a, b) == merge(b, a)`
@@ -119,6 +135,10 @@ Using it from another MoonBit project:
 ```sh
 moon add kkkkikun/moonbit-crdt@0.1.0
 ```
+
+`0.1.0` is the latest published version on mooncakes.io; the `0.2.0`
+candidate on `main` is release-ready and its publication is pending (see
+[CHANGELOG.md](CHANGELOG.md)).
 
 ```moonbit
 import { "kkkkikun/moonbit-crdt" }
@@ -941,10 +961,13 @@ moonbit-crdt/
 ├── world.mbt                    replica-world model + operation grammar
 ├── board.mbt                    v0.2 board document, cards, view, full-state merge
 ├── session.mbt                  writer identity, write clock, restart/restore
-├── snapshot.mbt                 snapshot v1 + local recovery record (encode/decode)
+├── snapshot.mbt                 snapshot v1/v2 + local recovery record (encode/decode)
 ├── trace.mbt                    board-trace-v1 format + application-level replay
 ├── crdt_test.mbt                unit + property + regression tests
 ├── board_test.mbt               board/session/snapshot/trace integration tests (A02–A06, B04)
+├── sync_test.mbt                C02 incremental sync, fallbacks, barriers (+ sync_stress_test.mbt)
+├── compaction_test.mbt          S3 compaction, regressed replicas, invariants I1–I8
+├── upgrade_test.mbt             D01 upgrade matrix incl. the real published 0.1.0 snapshot
 ├── crdt_bench_test.mbt          benchmarks
 ├── cmd/main/                    runnable demonstration of the four primitives
 ├── cmd/board/                   offline-board demo: edit, save, restart, exchange
@@ -954,11 +977,21 @@ moonbit-crdt/
 ├── sdk/                         SDK wrapper (index.js + index.d.ts), built bundle, examples
 ├── cmd/examples/                the three proposal scenarios as one executable (S4-2)
 ├── docs/site/                   static doc site skeleton: install/quickstart/api/examples/limits/upgrade
+├── cmd/sync/                    incremental → full fallback → incremental demo (C02/C04)
+├── cmd/relay/                   forwarding-only WebSocket relay, native only (S2)
+├── cmd/relayclient/             CLI relay client with --record and render (S2-3)
 ├── cmd/replay/                  replay engine used by the differential harness
 ├── cmd/trace/                   replays a board-trace-v1 artefact (B04)
-├── cmd/loads/                   C01 full-state baselines (small/large/offline)
-├── docs/QUICKSTART.md           reproducible quick start, browser and trace replay
+├── cmd/loads/                   C01 full-state baselines + S3-5 compaction benchmarks
+├── docs/QUICKSTART.md           reproducible quick start, browser, relay and trace replay
+├── docs/RELAY_RFC.md            S2 relay protocol: rooms, envelope, reconnect, deployment
+├── docs/HISTORY_COMPACTION_RFC.md  S3 compaction semantics, barrier, invariants I1–I8
+├── docs/UPGRADE.md              D01 upgrade and long-offline matrix
 ├── docs/BASELINE.md             C01 measured loads: environment, output, interpretation
+├── docs/PHASE_C.md              C02/C04 economics and the annual optimization options
+├── docs/TASKS.md                task checkboxes, acceptance records and the handoff state
+├── docs/DEVLOG.md               development log, round by round
+├── docs/ROADMAP.md              long-term roadmap (seasons, milestones, non-goals)
 ├── docs/CANDIDATE.md            candidate status: local vs. public, install, limits (B05)
 ├── docs/DEMO_SCRIPT.md          three-minute demo storyboard and narration
 ├── docs/TRIAL.md                external trial script, invite draft, feedback form
@@ -967,7 +1000,9 @@ moonbit-crdt/
 ├── docs/PROVENANCE.md           originality, academic references, dependency licences
 ├── docs/ECOSYSTEM.md            registry overlap audit and differentiation
 ├── samples/snapshot_v1.txt      fixed v1 snapshot sample used by the compatibility test
+├── samples/local_v1.txt         fixed v1 local recovery record (upgrade matrix)
 ├── samples/trace_v1.txt         fixed board-trace-v1 sample downloaded by the demo
+├── samples/releases/0.1.0/      snapshot produced by the real published 0.1.0 (D01)
 ├── .github/workflows/ci.yml     CI: check / build / test / bench / differential / coverage / fault injection
 ├── CHANGELOG.md                 the update record: what changed in which version
 ├── tools/
@@ -976,6 +1011,8 @@ moonbit-crdt/
 │   ├── fuzz_diff.py             differential fuzzing harness with shrinking
 │   ├── trace_diff.py            fixed-seed application-trace differential + shrinking
 │   ├── fault_injection.py       injects known defects, checks the harness fails
+│   ├── sync_fault_injection.py  sync tests must catch a dropped delete / bad fallback (C02)
+│   ├── compaction_fault_injection.py  compaction tests must catch reclaim / reset defects (S3-4)
 │   ├── coverage_report.py       measures whether the traffic reaches the branches
 │   ├── provenance.py            computes the code fingerprint every log carries
 │   ├── check_consistency.py     the one test-count / README consistency gate
@@ -984,6 +1021,13 @@ moonbit-crdt/
 │   ├── candidate_install_smoke.sh  empty-directory install + consumer + packaged CLI
 │   ├── build_sdk.sh             builds the SDK bundle into sdk/dist/sdk.js (S4-1)
 │   ├── sdk_smoke.cjs            browser smoke for the SDK example (local only, not CI)
+│   ├── build_web.sh             builds cmd/web into web/app.js (B01)
+│   ├── web_smoke.cjs            browser smoke for the board host (B01–B03)
+│   ├── check_relay_tests.py     gates the relay suite test count (S2-2)
+│   ├── relay_manual_smoke.mjs   real-process relay smoke: auth/broadcast/replace/restart (S2-2)
+│   ├── web_relay_smoke.cjs      browser ↔ relay convergence smoke (S2-3)
+│   ├── web_cli_interop_smoke.cjs  browser ↔ CLI through one relay (S2-3)
+│   ├── cross_device_smoke.cjs   browser ↔ CLI cross-device acceptance smoke (S2-4)
 │   ├── check_site_links.py      doc site gate: every local link, anchor and nav target resolves (S4-2)
 │   └── regenerate_evidence.sh   regenerates this round's raw logs in evidence/
 └── evidence/                    raw logs of the runs quoted above
