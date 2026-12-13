@@ -253,11 +253,11 @@ test "A05: the fixed v1 sample decodes and the encoder reproduces it" {
 ///|
 test "A05: unknown version, truncation and wrong document are errors" {
   let sample = SAMPLE_SNAPSHOT
-  let bad_version = "moonbit-crdt-board-snapshot\nversion 2\ndoc board-1\nclock 0\nend\n"
+  let bad_version = "moonbit-crdt-board-snapshot\nversion 99\ndoc board-1\nclock 0\nend\n"
   let truncated = "moonbit-crdt-board-snapshot\nversion 1\ndoc board-1\nclock 2\ncard A@1\n"
   let version_result = @moonbit-crdt.decode_snapshot(bad_version)
   assert_true(version_result.is_failed())
-  assert_true(version_result.error_message().contains("unknown snapshot version: 2"))
+  assert_true(version_result.error_message().contains("unknown snapshot version: 99"))
   let truncated_result = @moonbit-crdt.decode_snapshot(truncated)
   assert_true(truncated_result.is_failed())
   assert_true(truncated_result.error_message().contains("truncated"))

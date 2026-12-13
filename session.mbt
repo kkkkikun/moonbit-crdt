@@ -243,12 +243,105 @@ pub fn Session::delete_card(self : Session, id : String) -> Bool {
   match self.board.card(id) {
     Some(_) => {
       let time = self.reserve_time()
-      self.board = self.board.with_deleted(id)
+      self.board = self.board.with_deleted_by(id, self.writer, time)
       self.record_delete(id, time)
       true
     }
     None => false
   }
+}
+
+///|
+/// What one compaction reclaimed.
+pub struct CompactReport {
+  tombstones : Int
+  log_entries : Int
+}
+
+///|
+pub fn CompactReport::tombstones(self : CompactReport) -> Int {
+  self.tombstones
+}
+
+///|
+pub fn CompactReport::log_entries(self : CompactReport) -> Int {
+  self.log_entries
+}
+
+///|
+pub enum CompactResult {
+  Compacted(CompactReport)
+  Refused(String)
+}
+
+///|
+pub fn CompactResult::is_ok(self : CompactResult) -> Bool {
+  match self {
+    CompactResult::Compacted(_) => true
+    CompactResult::Refused(_) => false
+  }
+}
+
+///|
+pub fn CompactResult::report(self : CompactResult) -> CompactReport? {
+  match self {
+    CompactResult::Compacted(report) => Some(report)
+    CompactResult::Refused(_) => None
+  }
+}
+
+///|
+pub fn CompactResult::refusal_reason(self : CompactResult) -> String {
+  match self {
+    CompactResult::Compacted(_) => ""
+    CompactResult::Refused(reason) => reason
+  }
+}
+
+///|
+/// Compacts the retained change log and the tombstones up to a certified
+/// barrier (S3-1 RFC §4, S3-2).  `barrier[writer]` certifies that every
+/// current and future replica has applied `writer`'s operations up to that
+/// sequence number; the host owns that certification, the engine only
+/// checks the local precondition (this replica must itself be past every
+/// barrier entry, otherwise the barrier is refused and nothing changes).
+///
+/// The own change log is trimmed to entries with `seq > barrier[self]`
+/// (peers below that floor get the existing `fallback 1` full snapshot);
+/// tombstones `(writer, seq)` with `barrier[writer] >= seq` are reclaimed
+/// together with the hidden card data.
+pub fn Session::compact(self : Session, barrier : Map[String, Int64]) -> CompactResult {
+  for (writer, seq) in barrier.iter() {
+    if self.synced_through_value(writer) < seq {
+      return CompactResult::Refused(
+        "compaction barrier not satisfied for " + writer + ": " + "\{seq}" +
+        " > local progress " + "\{self.synced_through_value(writer)}",
+      )
+    }
+  }
+  let own_floor = match barrier.get(self.writer) {
+    Some(v) => v
+    None => 0L
+  }
+  let kept = []
+  for change in self.history.iter() {
+    if change.seq > own_floor {
+      kept.push(change)
+    }
+  }
+  let dropped_log = self.history.length() - kept.length()
+  self.history = kept
+  let (board, reclaimed) = self.board.reclaim_tombstones(barrier)
+  self.board = board.with_compact_barrier(barrier)
+  CompactResult::Compacted(CompactReport::{ tombstones: reclaimed, log_entries: dropped_log })
+}
+
+///|
+/// The exchangeable snapshot in v2 format: carries the compaction barrier
+/// and tombstone writers, so a receiving replica can detect regression
+/// (S3-1 RFC §8.1).
+pub fn Session::export_snapshot_v2(self : Session) -> String {
+  self.board.encode_snapshot_v2()
 }
 
 ///|
