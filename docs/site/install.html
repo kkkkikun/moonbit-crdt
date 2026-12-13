@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>安装 — moonbit-crdt</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+<nav class="top">
+  <a href="index.html" class="brand">moonbit-crdt</a>
+  <a href="install.html">安装</a>
+  <a href="quickstart.html">快速开始</a>
+  <a href="api.html">API</a>
+  <a href="examples.html">示例集</a>
+  <a href="limits.html">限制</a>
+  <a href="upgrade.html">升级</a>
+</nav>
+<main>
+<h1>安装</h1>
+
+<h2>MoonBit 项目</h2>
+<pre><code>moon add kkkkikun/moonbit-crdt</code></pre>
+<p>
+  当前发布版为 0.1.0（2026-12-09 上架 mooncakes.io，registry 构建
+  <code>success</code>）；0.2.0 为本赛季度版本。核心库只依赖
+  <code>moonbitlang/core</code>，wasm-gc 与 native 目标均可用。
+</p>
+<pre><code class="lang-moonbit">import { "kkkkikun/moonbit-crdt" }
+
+let counter = @moonbit-crdt.GCounter::new().inc("node-1", 1L)
+let other = @moonbit-crdt.GCounter::new().inc("node-2", 1L)
+println(@moonbit-crdt.GCounter::merge(counter, other).value()) // 2</code></pre>
+
+<h2>JS/TS SDK</h2>
+<p>
+  SDK 在本仓库的 <code>sdk/</code> 目录：<code>index.js</code>（封装）、
+  <code>index.d.ts</code>（类型）、<code>dist/sdk.js</code>（MoonBit 构建产物）。
+  构建产物已入库，示例无需 MoonBit 工具链即可运行；改动 <code>cmd/sdk</code>
+  后用一条命令重建：
+</p>
+<pre><code>bash tools/build_sdk.sh
+node sdk/examples/minimal.mjs</code></pre>
+<p>
+  需要 Node ≥ 18。浏览器直接加载 <code>sdk/examples/minimal.html</code>
+  或按同款方式引入 <code>index.js</code>。
+</p>
+
+<h2>离线 / 镜像环境</h2>
+<p>
+  仓库自带发布快照：<code>dist/moonbit-crdt-0.1.0.tar.gz</code>（含 SHA-256），
+  或从 GitHub pre-release <code>v0.1.0</code> 下载附件。安装路径可用
+  <code>tools/make_candidate.sh</code> + <code>tools/candidate_install_smoke.sh</code>
+  在空目录完整验证（候选版流程，见 <code>docs/CANDIDATE.md</code>）。
+</p>
+
+<h2>可选：relay 服务器</h2>
+<pre><code>moon run cmd/relay -- --addr 0.0.0.0:9876</code></pre>
+<p>
+  只转发不合并的 WebSocket 中继（<code>RELAY_TOKEN</code> 环境变量控制令牌），
+  协议与部署上限见 <code>docs/RELAY_RFC.md</code>。
+</p>
+</main>
+</body>
+</html>

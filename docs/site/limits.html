@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>限制 — moonbit-crdt</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+<nav class="top">
+  <a href="index.html" class="brand">moonbit-crdt</a>
+  <a href="install.html">安装</a>
+  <a href="quickstart.html">快速开始</a>
+  <a href="api.html">API</a>
+  <a href="examples.html">示例集</a>
+  <a href="limits.html">限制</a>
+  <a href="upgrade.html">升级</a>
+</nav>
+<main>
+<h1>限制</h1>
+
+<h2>前置条件（库不替你检查）</h2>
+<ol>
+  <li><strong>每个副本只写自己的计数器键 / 节点 id 全局唯一。</strong>
+      违反时 <code>GCounter</code>/<code>PNCounter</code> 的点取最大会静默丢弃
+      较小增量；<code>LWWRegister</code> 同 id 同 <code>(wall, counter)</code>
+      时无法裁决，合并不再收敛（README §1 有逐条说明）。</li>
+  <li><strong>看板写者 id 唯一。</strong>卡 id 与 LWW 裁决都依赖它；复制数据目录
+      不会复制写者（导入交换快照保留新身份，恢复本机记录才恢复身份）。</li>
+</ol>
+
+<h2>协议与格式</h2>
+<ul>
+  <li>快照/本机记录/同步应答均为行式文本 v2（v1 保持可读）：v1 解码器读不了
+      v2（<code>UnknownVersion</code> 而非静默丢屏障）；v2 读 v1 保守
+      （无屏障 = 不回收）。</li>
+  <li>压缩屏障必须由宿主认证（引擎只查本地前置条件），屏障未满足时
+      <code>compact</code> 整体拒绝。</li>
+  <li>回归重置的冲突裁决默认<strong>删除胜</strong>（RFC §9，待规划者最终确认）：
+      回归副本对屏障内已删除卡的编辑被丢弃并计数。</li>
+  <li>v1 变更负载产生的旧式墓碑（写者为空）永不回收（RFC §8.2）。</li>
+</ul>
+
+<h2>SDK</h2>
+<ul>
+  <li>状态是宿主自有的三元组（本机记录 / 进度块 / 保留变更日志），必须一起
+      持久化；只存记录会丢进度水位，之后每次同步都回退全量。</li>
+  <li><code>sdk/dist/sdk.js</code> 是构建产物，改 <code>cmd/sdk</code> 后要
+      <code>bash tools/build_sdk.sh</code> 重建。</li>
+  <li>render 是展示格式（收敛断言请用 <code>export_snapshot</code>）；进度块
+      解析按空格切分，写者 id 不能含空格或换行。</li>
+</ul>
+
+<h2>已知边界（实测）</h2>
+<ul>
+  <li>压缩让 2,000 卡看板快照 −46%（125,109 B → 67,570 B，v2）；解码 3.1×、
+      合并 3.2×，压缩单次 1 ms（2026-12-11，<code>docs/BASELINE.md</code> S3-5）。</li>
+  <li>接近屏障的落后副本（只差 1 条删除）会被强制回退全量（272 B → 97,853 B，
+      约 360×）；缓解手段是宿主控制屏障推进时机。</li>
+  <li>基准数值随机器负载浮动，以 <code>evidence/bench.log</code> 当期为准。</li>
+</ul>
+</main>
+</body>
+</html>
