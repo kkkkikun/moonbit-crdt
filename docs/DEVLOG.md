@@ -257,6 +257,59 @@
 - 踩坑：内建 `assert_*` 要求 error 型调用签名、可执行 `main` 无法提供 → 自带 `check`/`check_eq` 走 `abort`；`not` 已弃用（改 `!`）；泛型函数语法是 `fn[T] f` 而非 `fn f[T]`。
 - 验证：`moon run cmd/examples` → RC=0（场景 1 终态 `todo\tphone@1\tTrip plan 2027\tbudget,travel` 且 `family` 不复活；场景 2 `views=14 quota=11`；场景 3 bootstrap `fallback 1`、增量 `fallback 0` + `change ` 无 `snapshot `、终态两行且两端视图/快照逐字节相同）；`python3 tools/check_site_links.py` → `[ok] doc site links: 7 pages`；`moon test` 77/77、SDK 6/6；`bash tools/regenerate_evidence.sh` → RC=0（`check_site_links.py` 属指纹范围，指纹变为 `5cf44e9c…`，README §5 基准同步 79.56/216.68/9.24/95.52）；`python3 tools/check_consistency.py` → RC=0。
 
+## 2026-12-11（S3-2）
+
+- **#15 完成（feat/s3-2-compaction，两笔提交：引擎 + 测试）**：按 S3-1 RFC 落地因果稳定判定与墓碑回收。`board.mbt` 墓碑升级为 `Tombstone{writer,seq}`（已知写者优先、序号大的确定性合并），新增 `with_deleted_by`（旧原语 `with_deleted` 保留、永不回收）、屏障字段与 `reclaim_tombstones`（仅 `barrier[writer] >= seq` 且 `seq > 0` 时回收墓碑与隐藏卡数据）；`session.mbt` 新增 `Session::compact`（本地进度低于屏障即拒绝且状态不变；按 `barrier[self]` 裁剪变更日志，断档由既有 `fallback 1` 承接）与 `export_snapshot_v2`，`delete_card` 改记带写者序号的墓碑；`snapshot.mbt` 解码接受版本 2（`compact` 行、四字段 `del` 行），新增 `encode_snapshot_v2`，v1 编解码保持保守兼容。
+- 测试：`compaction_test.mbt` 六个黑盒用例断言具体用户数据与收敛（回收报告数字、视图、增量同步不复活、全量快照重加墓碑但卡仍不可见、拒绝不变、v2 往返/v1 保守、裁剪后回退一次再增量、压缩后快照更短）；`board_test.mbt` A05 夹具改 `version 99`。总计 67/67（README、`check_consistency.py`、证据全部同步到 67）。
+- 验证：`moon check` 通过；`moon test` 67/67；`bash tools/regenerate_evidence.sh` 全绿（指纹 `57e0fcf6…`，45 文件；relay 套件 12/12）；`python3 tools/check_consistency.py` 全绿（README §5 基准数已同步本次 bench.log）；浏览器四段烟测全绿（web / transport / trace / incremental，S1 宿主回归）。
+- 文档：README §4.1 增补 `compaction_test.mbt` 说明；QUICKSTART/CANDIDATE/DEMO_SCRIPT/UPGRADE/PROPOSAL_ALIGNMENT 的测试数声明同步到 67；TASKS.md E03 与接续记录更新。
+
+## 2026-12-11（S3-3）
+
+- **#16 完成（feat/s3-3-regression，三笔提交：引擎重置 + reply v2 + I2–I5 测试；PR #34 已开，依赖 #15）**：按 S3-1 RFC §8.2/§8.3/§5 落地回退全量路径。`sync.mbt` 新增 `answer_sync_v2`（`moonboard-sync-reply-v2`：`fallback 1` 时先发全屏障 `compact` 行再发 v2 快照，`fallback 0` 时发 `compact B[self]` 行；请求保持 v1），`parse_sync_reply` 双头接受、仅 v2 解析 `compact` 行；`session.mbt` 新增 `is_past_barrier`（∀w 水位 ≥ B[w]）、`reset_for_barrier`（过滤屏障内已删卡 → 裁剪自身历史到 seq > B[self] → 合并快照 → 水位推进）、`reset_dropped_edits` 计数（删除胜，RFC §9 默认）；`board.mbt` 新增 `card_created` / `covered_by_barrier` / `filtered_for_barrier`；本地记录 v2（`compact` 信封行 + 内嵌 v2 快照，无压缩状态仍逐字节 v1，`decode_local` 接受 v1/v2）。
+- 测试：`compaction_test.mbt` 五个新用例（v2 记录重启往返；I2 回归重置保留屏障后编辑、快照逐字节收敛；I3 丢弃计数；I4 回退一次后恢复增量；I5 已越屏障对端路径与未压缩逐字节相同）。72/72（43 单元 + 10 属性 + 19 回归）。
+- 验证：`moon check` 通过；`moon test` 72/72；`bash tools/regenerate_evidence.sh` 全绿（指纹 `f6c22f96…`；门禁第一遍抓出 README 分解 43+10+18=71 与 72 不符——修正为 19 回归并同步 §5 基准表）；`python3 tools/check_consistency.py` RC=0；`python3 tools/check_relay_tests.py` RC=0（12/12）；`python3 tools/sync_fault_injection.py` RC=0（2/2）；`bash tools/build_web.sh` 重建（发现 web/app.js 早于引擎提交——先以旧包烟测通过，重建后重跑，避免假绿）；浏览器烟测四段 `[ok]`；`moon run cmd/board` → `snapshots equal: true`；`tools/trace_diff.py --cases 200` → 0 不一致；`moon run cmd/sync` → 增量 286 B → 回退 1739 B → 恢复增量 285 B，`converged=true`。
+- 文档：README（§4.1 锚点与 `compaction_test.mbt` S3-3 说明、§5 基准表、测试数 72）、QUICKSTART/CANDIDATE/DEMO_SCRIPT/UPGRADE/PROPOSAL_ALIGNMENT 同步到 72（43/10/19）；TASKS.md E03 进展与接续记录更新。
+
+## 2026-12-11（S3-4-1）
+
+- **#17 第一步：长期离线回归矩阵（5 条回归测试 + 2 个引擎缺陷修复，77/77；分支与 PR 待推送）**：按 Issue #17 先写矩阵再看红。新用例暴露两个真实缺陷——① `sync.mbt answer_sync_impl` 的回退判定只看请求者对本写者的水位：外写者落后于屏障时误给 `fallback 0`（`foreign_regression_world`：B 删除 Y 后 C 在墙 2 写入，R 对 A 的水位到 2 却从未见 B 的删除，A 压缩后日志非空、洞检查不触发 → 无修复时 R 永远看不到 Y 的删除，违反 I4）；修复为 v2 应答强制检查 `requester_below_barrier`（任一 `have[w] < B[w]` 即回退全量）。② `board.mbt Board::merge` 不感知屏障：回归副本的旧快照/变更流把已回收卡复活在压缩副本上（违反 I1）；修复为入向卡 id 被本地屏障覆盖且本地无卡无墓碑时丢弃，有墓碑或本地有卡照常合并（保持 S3-2"墓碑回归但卡不可见"语义）。旧 S3-2 用例的"再收全量快照后快照逐字节相同"断言更新为"墓碑回归但已回收卡数据不回归"（原断言隐含旧行为）。
+- 测试：`compaction_test.mbt` +5——I4 外写者回归（回退 1 + 全屏障行、重置后无 B@1、水位 A=3/B=2/C=2、第二次回增量、逐字节收敛）；I1 迟到改名与旧快照不复活（v2 变更流、`receive_snapshot` v1、回退快照三条入口均不复活，随后 v2 交换重置 R 且 `reset_dropped_edits()==1`、逐字节收敛）；多副本并发删除 + 回归矩阵（A/B/C 互删、A 压缩 (A:2,B:2,C:2)、R 离线改名三张已删卡并新建 K；过期状态两次到达 A 不复活、R 重置丢 3 计数、四副本视图收敛 `todo\tA@3\tZ\t\ntodo\tR@5\tK\t`、压缩报告 tombstones=1/log_entries=2——B/C 的删除经 v1 变更负载到达 A 为旧式墓碑，按 RFC §8.2 永不回收）；I6 无删除压缩（视图与 v1 快照逐字节不变、压缩快照重启后编辑与未压缩轨迹逐字节相同）；I7 v1 降级（无 `compact` 行、回归请求者不重置——文档化降级）。77/77（43 单元 + 10 属性 + 24 回归）。
+- 验证：`moon check` 通过；`moon test` 77/77；`moon test --target native cmd/relay/core` 12/12；`bash tools/regenerate_evidence.sh` 全绿（`[assert] moon test: 77 tests, 77 passed (README agrees)`）；`python3 tools/check_consistency.py` RC=0；`python3 tools/sync_fault_injection.py` RC=0（2/2——`let mut fallback` 改动后更新 history-gap 变体匹配模式并重跑）；`bash tools/build_web.sh` 重建；浏览器烟测四段 `[ok]`；`moon run cmd/board` → `snapshots equal: true`；`tools/trace_diff.py --cases 200 --seed 20261124` → 0 不一致；`moon run cmd/sync` → `converged=true`。
+- 文档：README（测试数 77、分解 43/10/24、§5 基准表同步本次 bench.log）、QUICKSTART/CANDIDATE/DEMO_SCRIPT/UPGRADE/PROPOSAL_ALIGNMENT 同步到 77；TASKS.md E03 进展与接续记录更新。
+- 收尾：恢复 `tools/sync_fault_injection.py` 执行位（Edit 重写曾误降为 644），推送分支并开 PR #35（base feat/s3-3-regression）。
+
+## 2026-12-11（S3-4-2）
+
+- **#17 第二步完成：压缩故障注入（tools/compaction_fault_injection.py，2/2，Issue #17 关闭待合并）**：与 `sync_fault_injection.py` 同模式——拷贝树到临时目录、基线 `moon test` 必须全绿、逐个注入缺陷并要求点名覆盖测试全部出现且运行失败：① 回收过早（移除 `reclaim_tombstones` 屏障覆盖检查）→ S3-2 "a barrier that does not cover a delete keeps the tombstone" 必须失败；② 移除回归重置（删掉 `apply_sync_reply` 的 `reset_for_barrier` 调用）→ S3-3 I2 与 I3 必须失败。实测 `[verdict] 2/2 compaction faults detected`，一次通过。
+- CI 新增同名 job（sync 故障注入之后）；YAML 语法校验通过。
+- 文档：README 验证步骤增补 6c、§4.1 增补 S3-4 用例与压缩故障注入工具说明、§5 基准表同步本次 bench.log；QUICKSTART/CANDIDATE/PROPOSAL_ALIGNMENT 同步。
+- 验证：`python3 tools/compaction_fault_injection.py` → 2/2；`python3 tools/sync_fault_injection.py` → RC=0（2/2，回归）；`bash tools/regenerate_evidence.sh` → RC=0（指纹 `d149b60c…`，46 文件；门禁第一遍抓出 §4.1 新句被 `(\d+)\s+tests` 误读为 3 tests 的 README 漂移，改写后复跑全绿）；`python3 tools/check_consistency.py` → RC=0。引擎无改动，`moon test` 77/77 不变。
+
+## 2026-12-11（S3-5-1）
+
+- **#18 完成（压缩基准场景 + BASELINE 对照，PR #37 已开，base feat/s3-4-fault-injection）**：同一确定性负载（2,000 卡、3 改名、840 删除）在压缩前后对照。实测：快照 125,109 B → 67,570 B（v2，−46%）；解码+启动 44,936 → 14,620 µs（3.1×）；全量合并 47,250 → 14,933 µs（3.2×）；压缩单次 1 ms（回收 840 墓碑、裁剪 2,843 条日志）。同步侧：接近屏障的落后副本（只差 1 条删除）追赶回复 272 B → 97,853 B 强制回退（约 360×，变差场景）；落后 843 条的副本 162,333 B 增量 → 97,853 B 回退反而更省（对照）；已越屏障副本单卡变更 273 B 不受影响（I5）。全部写入 `docs/BASELINE.md` S3-5 节（含变差原因：屏障不区分落后 1 条还是 1,000 条，缓解手段是宿主控制屏障推进时机）。
+- 验证：`moon check` 通过；`moon run cmd/loads` RC=0（十场景全部内部断言通过）；`bash tools/regenerate_evidence.sh` RC=0（指纹 `d149b60c…` 不变——provenance 显式枚举不含 cmd/loads，属预期）；`python3 tools/check_consistency.py` RC=0（第一遍抓出 regen 重写 bench.log 后的 §5 漂移，同步后全绿：gcounter 80.17 µs ± 4.97 µs、orset merge 209.90 µs ± 13.93 µs、orset add 9.04 ms ± 379.28 µs、lwwregister 93.48 µs ± 3.13 µs）。引擎无改动，`moon test` 77/77 不变。
+
+## 2026-12-11（S4-1-1）
+
+- **#19 进行中：JS/TS SDK 与类型定义（S4-1）**：结构 = `cmd/sdk/core`（库，纯函数，全部走公开 `Session` API，核心库零改动）+ `cmd/sdk`（可执行入口，按 cmd/web 同款 `extern "js"` 模式注册到 `globalThis.moonbitCrdtSDK`）。SDK 契约与浏览器宿主一致：状态是宿主自有的三元组（本机记录 / 每写者进度块 / 保留变更日志）——`save_local` 不持久化进度水位，纯记录 API 会在每次恢复后丢失进度并永远回退全量，所以状态函数全部透传三元组（这是本轮设计的核心决策，cmd/web 早已如此）。信封同 cmd/web：变更返回 `ok\n[card <id>\n]<progress>history <payload>\nrecord\n<record>`（create 额外带 `card <id>` 行）；`sync_apply` 返回 `ok\n<progress>record\n<record>` 或 `error <原因>\n`。
+- 踩坑两条：① MoonBit JS 后端把 extern 参数名原样输出，`delete` 是 JS 保留字导致 bundle 直接 SyntaxError——extern 参数改 `deleteCard` 命名；② 可执行包（`pkgtype(kind: "executable")`）的测试是黑盒且即将被移除，按编译器建议把行为下沉到库包 `cmd/sdk/core`（与 cmd/web + cmd/web/entry 同构），测试留在库包白盒。另：`String::split` 返回 `Iter[StringView]` 不可下标，测试解析辅助用 `to_owned` 收集成数组。
+- 测试：`cmd/sdk/core/core_test.mbt` 六个白盒用例——空会话渲染 + create 返回 `alice@1`；六种变更经信封往返（含未知 id 无操作）；两副本经 v2 同步信封收敛（bootstrap 回退全量 → 增量改名 → 回传全量 → 渲染/快照逐字节相同）；保留日志决定增量 vs 全量（有日志 `fallback 0`、无日志 `fallback 1`）；不可解码记录 `error undecodable record`；被拒应答不改动记录。首版判别用例挂在"全新副本第一次请求必回退全量"（`have alice 0` 即全量）上，改为请求方先 bootstrap 到 alice@1 后再比较。
+- 验证：`moon test --target js cmd/sdk/core` → 6/6；`bash tools/build_sdk.sh` → sdk/dist/sdk.js；Windows `node sdk/examples/minimal.mjs` → RC=0（双向收敛渲染+快照相等、重启后 toJSON/fromJSON 恢复、重启后 `fallback 0` 增量含 `change ` 且无 `snapshot `）；WSL 静态服务 + Windows `node tools/sdk_smoke.cjs` → `[ok]`（`converged=true`、板面 `todo\talice@1\tSeen in the browser\t`、无页面错误、raw API 可用）。CI 新增 SDK build + test（计数断言 6/6）。README 更新 §1/§2(2b)/§8 布局。
+
+## 2026-12-11（S4-2-1）
+
+- **#20 完成：文档站骨架与示例集（S4-2）**：`docs/site/` 7 页静态 HTML（index/install/quickstart/api/examples/limits/upgrade，同一导航、无构建步骤）；`cmd/examples/main.mbt` 把三个申报场景做成一个可执行示例，内部断言具体用户数据与最终收敛；`tools/check_site_links.py` 校验每页本地链接、锚点与七链接导航（外链不抓取，CI 无网络依赖）。
+- 踩坑：内建 `assert_*` 要求 error 型调用签名、可执行 `main` 无法提供 → 自带 `check`/`check_eq` 走 `abort`；`not` 已弃用（改 `!`）；泛型函数语法是 `fn[T] f` 而非 `fn f[T]`。
+- 验证：`moon run cmd/examples` → RC=0（场景 1 终态 `todo\tphone@1\tTrip plan 2027\tbudget,travel` 且 `family` 不复活；场景 2 `views=14 quota=11`；场景 3 bootstrap `fallback 1`、增量 `fallback 0` + `change ` 无 `snapshot `、终态两行且两端视图/快照逐字节相同）；`python3 tools/check_site_links.py` → `[ok] doc site links: 7 pages`；`moon test` 77/77、SDK 6/6；`bash tools/regenerate_evidence.sh` → RC=0（`check_site_links.py` 属指纹范围，指纹变为 `5cf44e9c…`，README §5 基准同步 79.56/216.68/9.24/95.52）；`python3 tools/check_consistency.py` → RC=0。
+
+## 2026-12-11（S4-3-1）
+
+- **#21 第一步完成：0.2.0 发布准备（可先行部分）**：CHANGELOG 新增 0.2.0 候选节（Added / Verification / Known limitations，发布时补日期与快照归档信息——逐里程碑细录仍在下方的 Unreleased 开发记录里）；PROPOSAL_ALIGNMENT 同步 §一 CI/registry 行、§三 S2–S4 四行与 §四（跨设备传输由 relay 提供、历史经屏障压缩，均标注"待合并进 main"）。
+- 依赖记录：0.2.0 实际发布与快照样本归档需 S1–S3 PR（#28–#37）合并进 main；README/ECOSYSTEM 已核对与实现一致。
+- 验证：纯文档修改，`python3 tools/check_consistency.py` RC=0、`moon test` 77/77 不变。
+
 ## 下一步
 
 - S1（E01）完成（#5–#9 关闭，PR #23–#26 合并）。S2（E02）实现与验收全部完成（#10–#13），三支分支待开 PR 与合并：feat/s2-3-web-relay（PR #29）、feat/s2-3-cli-relay、feat/s2-4-cross-device（后两支需先合并前两支，按 #13 的 test(e2e)+docs(demo) 拆分）。下一步 E03（S3 历史压缩与墓碑回收，#14–#18）。
