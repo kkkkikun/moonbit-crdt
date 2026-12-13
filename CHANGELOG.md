@@ -65,6 +65,11 @@ Install with `moon add kkkkikun/moonbit-crdt@0.1.0`.
   汇成屏障，或在写者集不闭合、汇报过期、能力未知/仅 v1 时拒绝；
   `compaction_candidate` 提供引擎侧候选水位；`moon run cmd/certify`
   演示完整认证、过期汇报对照与旧备份在新设备上的恢复。
+- 可解释恢复轨迹（F02）：`moonboard-trace-v2` 新增 `certify` / `compact` /
+  `sync` / `expect-card` / `expect-dropped`；回放输出记录版本、认证屏障、
+  回退原因（`no-progress` / `regression` / `history-gap` / `incremental`）、
+  丢弃计数与最终字段；`Session::sync_decision` 无副作用地给出原因。浏览器
+  新增 Recovery trace 下载与 MoonBit 预览；`cmd/trace` 在检查点失败时退出 1。
 - JS/TS SDK（S4-1）：`cmd/sdk` + `sdk/`（`globalThis.moonbitCrdtSDK`），与
   浏览器宿主一致的（记录、进度、变更日志）三元组契约，Node/浏览器示例。
 - 文档站（S4-2）：`docs/site/` 七页静态站；`cmd/examples` 三个申报场景可执行
@@ -75,10 +80,13 @@ Install with `moon add kkkkikun/moonbit-crdt@0.1.0`.
 
 ### Verification
 
-- `moon test` 83/83（43 单元 + 10 属性 + 30 回归）；relay 套件 12/12
+- `moon test` 86/86（43 单元 + 10 属性 + 33 回归）；relay 套件 12/12
   （native）；SDK 套件 6/6（JS，CI 计数断言）。
 - `moon run cmd/certify`：完整认证回收墓碑（tombstones=1）、过期汇报保留
   墓碑（tombstones=0）、未知能力拒绝、旧备份在新设备上丢弃 1 条编辑并收敛。
+- `moon run cmd/trace -- "$(cat samples/trace_recovery_v2.txt)"`：回归副本
+  `fallback 1 reason=regression dropped=1`、随后恢复增量，最终字段
+  `done B@2 Y2`；篡改任一检查点时命令退出 1。
 - 差分 harness 四种子合计 18,000 例 0 不一致；轨迹差分 200 例 0 不一致；
   原语/同步/压缩三套故障注入全部捕获注入缺陷（2/2 各一）。
 - 浏览器烟测四段 `[ok]`（web / transport / trace / incremental）；候选包安装
