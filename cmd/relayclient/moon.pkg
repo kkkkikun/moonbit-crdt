@@ -1,0 +1,10 @@
+import {
+  "kkkkikun/moonbit-crdt/cmd/relayclient/core" @clientcore,
+  "moonbitlang/core/async/fs" @fs,
+  "moonbitlang/core/async/stdio" @stdio,
+  "moonbitlang/core/env" @env,
+}
+
+supported_targets = "-all+native"
+
+pkgtype(kind: "executable")
