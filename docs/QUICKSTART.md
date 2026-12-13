@@ -44,6 +44,8 @@ todo	A@4	Second
 moon add kkkkikun/moonbit-crdt@0.1.0
 ```
 
+`0.1.0` 是当前已发布版本；`main` 上的 `0.2.0` 候选已就绪，发布后同一条命令改用 `@0.2.0`。
+
 如果所在环境无法访问 registry（离线或只配置了镜像），把本仓库和一个空消费模块放进同一个 workspace；workspace 会用本地源码代替 registry。
 
 最快的一键检查（会自行创建临时目录，不修改本仓库）：
@@ -237,12 +239,12 @@ python3 tools/trace_diff.py --cases 200 --seed 20261124 \
 - 本机恢复记录包含 writer 身份和时钟，**不要**把它复制到新设备当作共享快照；新设备应导入可交换快照并用自己的 `ReplicaIdentity`。
 - 未知版本、截断输入和错误文档都会返回错误，且不会修改本地文档（见 `A05: unknown version, truncation and wrong document are errors`）。
 
-## 6. 已知限制（0.1.0）
+## 6. 已知限制（0.2.0 候选）
 
 - 列内顺序按 `(列名, 卡片 ID)` 稳定排序，尚未提供拖拽精确排序。
 - 浏览器宿主已接入库的增量同步（见 §8）；跨设备传输经 relay 已实现并验收（浏览器 + CLI 两个副本，断线期间各编辑一卡，重连后收敛；`tools/cross_device_smoke.cjs` 输出 `[ok] cross-device smoke`，2026-12-11 实测），尚未经真人试用。
-- 变更日志在调用 `Session::forget_history` 前会持续增长；历史被裁剪后，落后太多的副本会收到一次全量快照。
-- 外部接入优先使用 registry；registry 不可达时用 workspace。真人试用尚未发生。
+- 变更日志在调用 `Session::forget_history` 前会持续增长；历史压缩由宿主认证屏障触发（§8 与 `docs/HISTORY_COMPACTION_RFC.md`）：只回收屏障覆盖的墓碑与自有历史，屏障外永不回收，旧式 v1 墓碑不回收。
+- 外部接入优先使用 registry（当前 0.1.0，0.2.0 待发布）；registry 不可达时用 workspace。真人试用尚未发生。
 
 ## 7. 全量基线（C01）
 
