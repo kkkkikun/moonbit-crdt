@@ -42,7 +42,7 @@ Install with `moon add kkkkikun/moonbit-crdt@0.1.0`.
 - Columns are ordered by `(column, card id)`; no drag-and-drop ordering.
 - External user trials have not happened yet.
 
-## 0.2.0 — 候选发布（准备中，待 main 合并 S1–S3 后发布）
+## 0.2.0 — 候选版（发布材料就绪，待执行发布）
 
 > 本节在 S4-3 发布准备阶段起草；发布日期、registry 快照与样本归档信息在
 > 实际发布时补入。逐里程碑的详细记录见下方各 "Unreleased —" 开发记录。
