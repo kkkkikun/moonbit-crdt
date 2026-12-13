@@ -78,6 +78,7 @@ pub struct Session {
   mut clock : Int64
   mut history : Array[Change]
   seen : Map[String, Int64]
+  mut reset_dropped : Int
 }
 
 ///|
@@ -94,6 +95,7 @@ pub fn Session::start(board : Board, identity : ReplicaIdentity) -> Session {
     clock: clock,
     history: [],
     seen: Map([]),
+    reset_dropped: 0,
   }
 }
 
@@ -361,10 +363,17 @@ pub fn Session::save_local(self : Session) -> String {
 
 ///|
 /// Merges a full remote board.  Documents with different ids are never
-/// merged; that is reported as `WrongDocument`.
+/// merged; that is reported as `WrongDocument`.  A remote board carrying a
+/// compaction barrier this replica has not reached means regression: the
+/// session resets per S3-1 RFC §5.2 before merging (delete wins, §5.3).
 pub fn Session::merge_board(self : Session, remote : Board) -> ReceiveResult {
   if remote.doc_id != self.board.doc_id {
     return ReceiveResult::Rejected(SnapshotError::WrongDocument(remote.doc_id))
+  }
+  let barrier = remote.compact_barrier()
+  if !self.is_past_barrier(barrier) {
+    self.reset_for_barrier(barrier, remote)
+    return ReceiveResult::Merged
   }
   self.board = Board::merge(self.board, remote)
   let hint = self.board.clock_hint
@@ -372,6 +381,67 @@ pub fn Session::merge_board(self : Session, remote : Board) -> ReceiveResult {
     self.clock = hint
   }
   ReceiveResult::Merged
+}
+
+///|
+/// True when this replica has applied every operation the barrier covers
+/// (S3-1 RFC §5.1).  An empty barrier is trivially satisfied.
+fn Session::is_past_barrier(self : Session, barrier : Map[String, Int64]) -> Bool {
+  for (writer, seq) in barrier.iter() {
+    if self.synced_through_value(writer) < seq {
+      return false
+    }
+  }
+  true
+}
+
+///|
+/// Number of own post-barrier edits a regression reset dropped because they
+/// touched cards the compacted world no longer shows (S3-1 RFC §5.3, delete
+/// wins).  Cumulative across resets.
+pub fn Session::reset_dropped_edits(self : Session) -> Int {
+  self.reset_dropped
+}
+
+///|
+/// The regression reset (S3-1 RFC §5.2/§5.3): `barrier` is certified, but
+/// this replica has not applied everything it covers.  Effects the barrier
+/// covers are dropped — they exist in `snapshot` — and post-barrier effects
+/// are kept and merged with the snapshot; progress advances to the barrier
+/// and the own change log is trimmed to post-barrier entries.  Own
+/// post-barrier field edits on cards the snapshot no longer shows are
+/// dropped (delete wins) and counted.
+fn Session::reset_for_barrier(
+  self : Session,
+  barrier : Map[String, Int64],
+  snapshot : Board,
+) -> Unit {
+  let (filtered, dropped_ids) = self.board.filtered_for_barrier(barrier, snapshot)
+  let own_floor = match barrier.get(self.writer) {
+    Some(v) => v
+    None => 0L
+  }
+  let mut dropped_edits = 0
+  for change in self.history.iter() {
+    if change.seq > own_floor && dropped_ids.contains(change.card_id) {
+      match change.card {
+        Some(_) => dropped_edits = dropped_edits + 1
+        None => ()
+      }
+    }
+  }
+  self.reset_dropped = self.reset_dropped + dropped_edits
+  let kept = []
+  for change in self.history.iter() {
+    if change.seq > own_floor {
+      kept.push(change)
+    }
+  }
+  self.history = kept
+  self.board = Board::merge(filtered, snapshot)
+  for (writer, seq) in barrier.iter() {
+    self.advance_seen(writer, seq)
+  }
 }
 
 ///|

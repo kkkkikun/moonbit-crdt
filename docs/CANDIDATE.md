@@ -81,4 +81,4 @@ python3 tools/sync_fault_injection.py
 NODE_PATH=<playwright-core> node tools/web_smoke.cjs http://localhost:8765 "<chrome>"
 ```
 
-最近实测：67/67 测试；同步故障注入 2/2 缺陷被对应测试捕获；200 例轨迹差分 0 不一致；候选包安装烟测通过；浏览器烟测输出 `[ok] web smoke`、`[ok] transport smoke`、`[ok] trace smoke`、`[ok] incremental smoke`；registry 空目录消费者 `moon add kkkkikun/moonbit-crdt@0.1.0` 编译并运行输出 `3`；C02 增量同步单卡回复 338 B/应用 66 µs（`docs/BASELINE.md`）；D01 本地升级矩阵通过（`docs/UPGRADE.md`）。录屏与外部试用尚未发生，不能记作已完成。
+最近实测：72/72 测试；同步故障注入 2/2 缺陷被对应测试捕获；200 例轨迹差分 0 不一致；候选包安装烟测通过；浏览器烟测输出 `[ok] web smoke`、`[ok] transport smoke`、`[ok] trace smoke`、`[ok] incremental smoke`；registry 空目录消费者 `moon add kkkkikun/moonbit-crdt@0.1.0` 编译并运行输出 `3`；C02 增量同步单卡回复 338 B/应用 66 µs（`docs/BASELINE.md`）；D01 本地升级矩阵通过（`docs/UPGRADE.md`）。录屏与外部试用尚未发生，不能记作已完成。

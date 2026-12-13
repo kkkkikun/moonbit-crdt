@@ -46,6 +46,13 @@ const SYNC_REQUEST_HEADER : String = "moonboard-sync-request-v1"
 const SYNC_REPLY_HEADER : String = "moonboard-sync-reply-v1"
 
 ///|
+/// The v2 reply (S3-1 RFC §8.2): same content as v1 plus `compact <writer>
+/// <seq>` barrier lines, and the v2 snapshot on `fallback 1`, so a
+/// regressed peer can detect and reset.  Requests stay v1; the host routes
+/// v2-capable requesters to `answer_sync_v2`.
+const SYNC_REPLY_V2_HEADER : String = "moonboard-sync-reply-v2"
+
+///|
 pub struct Change {
   seq : Int64
   card_id : String
@@ -391,6 +398,21 @@ fn mini_card_snapshot(
 /// Answers a progress report.  Read-only: the responder's board and history
 /// are not modified.
 pub fn Session::answer_sync(self : Session, request : String) -> String {
+  self.answer_sync_impl(request, false)
+}
+
+///|
+/// Answers a progress report with the v2 reply (S3-1 RFC §8.2): the reply
+/// carries `compact` barrier lines and, on `fallback 1`, the v2 snapshot, so
+/// a regressed peer can reset.  The host routes only requesters whose
+/// adapter supports the v2 reply here; v1 requesters must keep getting
+/// `answer_sync`.
+pub fn Session::answer_sync_v2(self : Session, request : String) -> String {
+  self.answer_sync_impl(request, true)
+}
+
+///|
+fn Session::answer_sync_impl(self : Session, request : String, v2 : Bool) -> String {
   let parsed = match parse_sync_request(request) {
     Some(v) => v
     None => return sync_error_reply(SyncError::BadRequest)
@@ -409,16 +431,44 @@ pub fn Session::answer_sync(self : Session, request : String) -> String {
   }
   let fallback = n == 0L || self.history.length() == 0 || oldest > n + 1L
   let lines = [
-    SYNC_REPLY_HEADER,
+    if v2 { SYNC_REPLY_V2_HEADER } else { SYNC_REPLY_HEADER },
     "doc " + escape_field(self.board.doc_id),
     "writer " + escape_field(self.writer),
     "clock " + "\{self.board.clock_hint}",
   ]
   if fallback {
     lines.push("fallback 1")
-    lines.push("snapshot " + escape_field(self.board.encode_snapshot()))
+    if v2 {
+      let barrier = self.board.compact_barrier()
+      let writers = []
+      for (w, _) in barrier.iter() {
+        writers.push(w)
+      }
+      for w in sort_strings(writers).iter() {
+        match barrier.get(w) {
+          Some(seq) => lines.push("compact " + escape_field(w) + " " + "\{seq}")
+          None => ()
+        }
+      }
+    }
+    lines.push(
+      "snapshot " +
+      escape_field(
+        if v2 {
+          self.board.encode_snapshot_v2()
+        } else {
+          self.board.encode_snapshot()
+        },
+      ),
+    )
   } else {
     lines.push("fallback 0")
+    if v2 {
+      match self.board.compact_barrier().get(self.writer) {
+        Some(seq) => lines.push("compact " + escape_field(self.writer) + " " + "\{seq}")
+        None => ()
+      }
+    }
     let latest : Map[String, Change] = Map([])
     let deleted_at : Map[String, Int64] = Map([])
     for change in self.history.iter() {
@@ -498,6 +548,7 @@ priv struct ParsedReply {
   clock : Int64
   fallback : Bool
   boards : Array[Board]
+  compact : Map[String, Int64]
 }
 
 ///|
@@ -509,7 +560,11 @@ priv enum ReplyParse {
 ///|
 fn parse_sync_reply(text : String) -> ReplyParse {
   let lines = snapshot_lines_of(text)
-  if lines.length() < 4 || lines[0] != SYNC_REPLY_HEADER {
+  if lines.length() < 4 {
+    return ReplyFailed(SyncError::BadReply)
+  }
+  let v2 = lines[0] == SYNC_REPLY_V2_HEADER
+  if !v2 && lines[0] != SYNC_REPLY_HEADER {
     return ReplyFailed(SyncError::BadReply)
   }
   let mut doc = ""
@@ -522,6 +577,7 @@ fn parse_sync_reply(text : String) -> ReplyParse {
   let mut saw_fallback = false
   let raw_changes : Array[String] = []
   let raw_snapshot : Array[String] = []
+  let compact : Map[String, Int64] = Map([])
   let mut saw_end = false
   let mut i = 1
   while i < lines.length() {
@@ -574,6 +630,22 @@ fn parse_sync_reply(text : String) -> ReplyParse {
         None => return ReplyFailed(SyncError::BadReply)
       }
       saw_fallback = true
+    } else if v2 && fields.length() == 3 && fields[0] == "compact" {
+      let w = match unescape_field(fields[1]) {
+        Some(v) => v
+        None => return ReplyFailed(SyncError::BadReply)
+      }
+      let seq = match parse_i64(fields[2]) {
+        Some(v) => v
+        None => return ReplyFailed(SyncError::BadReply)
+      }
+      let current = match compact.get(w) {
+        Some(v) => v
+        None => 0L
+      }
+      if seq > current {
+        compact.set(w, seq)
+      }
     } else if fields.length() == 2 && fields[0] == "snapshot" {
       match unescape_field(fields[1]) {
         Some(v) => raw_snapshot.push(v)
@@ -623,13 +695,16 @@ fn parse_sync_reply(text : String) -> ReplyParse {
     clock: clock,
     fallback: fallback,
     boards: boards,
+    compact: compact,
   })
 }
 
 ///|
-/// Applies a reply produced by `Session::answer_sync`.  The reply is fully
-/// decoded before the local board changes, so a malformed reply leaves the
-/// document untouched.
+/// Applies a reply produced by `Session::answer_sync` or
+/// `Session::answer_sync_v2`.  The reply is fully decoded before the local
+/// board changes, so a malformed reply leaves the document untouched.  A v2
+/// fallback snapshot carrying a barrier this replica has not reached means
+/// regression: the session resets (S3-1 RFC §5.1/§5.2) before merging.
 pub fn Session::apply_sync_reply(self : Session, text : String) -> SyncResult {
   let parsed = match parse_sync_reply(text) {
     Parsed(v) => v
@@ -637,6 +712,9 @@ pub fn Session::apply_sync_reply(self : Session, text : String) -> SyncResult {
   }
   if parsed.doc != self.board.doc_id {
     return SyncResult::SyncFailed(SyncError::WrongDocument(parsed.doc))
+  }
+  if parsed.fallback && !self.is_past_barrier(parsed.compact) {
+    self.reset_for_barrier(parsed.compact, parsed.boards[0])
   }
   for board in parsed.boards.iter() {
     self.board = Board::merge(self.board, board)

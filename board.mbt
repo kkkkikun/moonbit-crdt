@@ -354,6 +354,70 @@ pub fn Board::reclaim_tombstones(
 }
 
 ///|
+/// Splits a card id `writer@time` into its writer and creation time.  A
+/// writer id containing `@` cannot be split unambiguously and returns None
+/// (the caller treats such a card as post-barrier, i.e. keeps it).
+pub fn Board::card_created(id : String) -> (String, Int64)? {
+  let parts = []
+  for part in id.split("@").iter() {
+    parts.push(part.to_owned())
+  }
+  if parts.length() != 2 {
+    return None
+  }
+  match parse_i64(parts[1]) {
+    Some(time) => Some((parts[0], time))
+    None => None
+  }
+}
+
+///|
+fn covered_by_barrier(barrier : Map[String, Int64], node : String, wall : Int64) -> Bool {
+  match barrier.get(node) {
+    Some(seq) => wall <= seq
+    None => false
+  }
+}
+
+///|
+/// The regression-reset filter (S3-1 RFC §5.2/§5.3): drops tombstones the
+/// barrier covers, then drops cards created before the barrier that the
+/// compacted snapshot no longer shows (deleted there — delete wins), and
+/// returns the ids of the dropped cards.  Field-level effects need no
+/// filtering: the session merges the filtered board with the snapshot, and
+/// the LWW/ORSet merges already prefer post-barrier values.
+pub fn Board::filtered_for_barrier(
+  self : Board,
+  barrier : Map[String, Int64],
+  snapshot : Board,
+) -> (Board, Array[String]) {
+  let (board, _) = self.reclaim_tombstones(barrier)
+  let cards = board.cards.copy()
+  let dropped = []
+  for (id, _) in board.cards.iter() {
+    let covered = match Board::card_created(id) {
+      Some((writer, time)) => covered_by_barrier(barrier, writer, time)
+      None => false
+    }
+    let visible_there = snapshot.has_card(id) && !snapshot.is_deleted(id)
+    if covered && !visible_there {
+      cards.remove(id)
+      dropped.push(id)
+    }
+  }
+  (
+    Board::{
+      doc_id: board.doc_id,
+      clock_hint: board.clock_hint,
+      cards: cards,
+      deleted: board.deleted,
+      compact: board.compact,
+    },
+    dropped,
+  )
+}
+
+///|
 /// A card as the user sees it: the two register values plus the live tags.
 pub struct CardView {
   id : String
