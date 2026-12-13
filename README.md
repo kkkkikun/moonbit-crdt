@@ -90,6 +90,10 @@ python3 tools/fault_injection.py --project . --work /tmp/c05_fault_injection
 # 6b. check that the C02 sync tests catch a broken delete or fallback
 python3 tools/sync_fault_injection.py
 
+# 6c. check that the S3 compaction tests catch a reclaim-too-early or a
+#     missing regression reset
+python3 tools/compaction_fault_injection.py
+
 # 7. check that the generated traffic reaches the branches under test
 python3 tools/coverage_report.py --cases 2500 --seed 20261124
 ```
@@ -269,11 +273,20 @@ duplicate/out-of-order replies, restart-gap fallback and rejected messages);
 `compaction_test.mbt` covers S3-2 (a certified per-writer barrier trims the
 change log and reclaims covered tombstones, refuses barriers above local
 progress, round-trips the v2 snapshot, and falls back to a full snapshot once
-after trimming) and S3-3 (the v2 local recovery record keeps the barrier and
+after trimming), S3-3 (the v2 local recovery record keeps the barrier and
 tombstone writers across a restart; a regressed replica resets to the
 compacted world, keeps its post-barrier edits on live cards, drops and counts
 edits on barrier-deleted cards, falls back once and returns to incremental,
-and a past-barrier peer takes the unchanged path); `upgrade_test.mbt` reads the
+and a past-barrier peer takes the unchanged path) and S3-4 (a requester below
+the barrier in a foreign writer is reset; late renames and old snapshots
+cannot resurrect a reclaimed card; concurrent deletes plus a long-offline
+regressed replica converge with no resurrection; compaction without deletes
+keeps the view and edits byte-identical; v1 answers degrade to the
+no-compaction world).  `tools/compaction_fault_injection.py` proves those
+tests can fail: a reclaim that ignores the barrier and a removed regression
+reset are injected into a scratch tree, and the covering tests (S3-2
+not-covered tombstone, S3-3 I2 and I3) must fail and be named;
+`upgrade_test.mbt` reads the
 fixed v1 legacy snapshot and local record, catches up after a restart, and
 covers the dropped-history fallback (D01 local matrix); `sync_stress_test.mbt`
 runs a fixed-seed three-replica stress with restarts and stale replies,
@@ -784,10 +797,10 @@ application, because a merge happens on every sync.
 
 | Benchmark | Time (mean ± σ) |
 |---|---|
-| `gcounter merge` (1000 entries) | **80.66 µs ± 5.44 µs** |
-| `orset merge` (1000 elements) | **209.54 µs ± 15.25 µs** |
-| `orset add` (1000 sequential adds) | **8.86 ms ± 736.42 µs** |
-| `lwwregister merge` (1000 keys) | **88.67 µs ± 4.21 µs** |
+| `gcounter merge` (1000 entries) | **81.60 µs ± 5.17 µs** |
+| `orset merge` (1000 elements) | **220.65 µs ± 21.09 µs** |
+| `orset add` (1000 sequential adds) | **8.98 ms ± 1.29 ms** |
+| `lwwregister merge` (1000 keys) | **94.92 µs ± 3.76 µs** |
 
 The benchmark names above are the ones `moon bench` prints. "1000 entries" means 1000
 distinct replica keys (one increment each) — a counter with a single key would make the

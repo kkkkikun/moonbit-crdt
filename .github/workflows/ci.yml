@@ -126,6 +126,15 @@ jobs:
           export PATH="$HOME/.moon/bin:$PATH"
           python3 tools/sync_fault_injection.py
 
+      # S3-4: the compaction tests themselves must be able to fail.  Two real
+      # defects (a reclaim that ignores the barrier and a missing regression
+      # reset) are applied to a scratch copy, and `moon test` must name the
+      # covering tests (S3-2 not-covered tombstone, I2, I3).
+      - name: Compaction fault injection (the compaction tests must catch known defects)
+        run: |
+          export PATH="$HOME/.moon/bin:$PATH"
+          python3 tools/compaction_fault_injection.py
+
       - name: Code fingerprint selftest
         run: |
           python3 tools/provenance.py --selftest
