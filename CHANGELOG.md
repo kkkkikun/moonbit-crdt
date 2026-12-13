@@ -61,6 +61,10 @@ Install with `moon add kkkkikun/moonbit-crdt@0.1.0`.
 - 历史压缩（S3）：认证屏障（`compact_barrier` / `with_compact_barrier`），
   屏障感知合并（迟到旧状态不再复活已删卡片），墓碑回收
   （`reclaim_tombstones`）与回归重置过滤（`filtered_for_barrier`）。
+- 宿主认证（F01）：`certify_compaction` 把每个设备的进度与适配器能力汇报
+  汇成屏障，或在写者集不闭合、汇报过期、能力未知/仅 v1 时拒绝；
+  `compaction_candidate` 提供引擎侧候选水位；`moon run cmd/certify`
+  演示完整认证、过期汇报对照与旧备份在新设备上的恢复。
 - JS/TS SDK（S4-1）：`cmd/sdk` + `sdk/`（`globalThis.moonbitCrdtSDK`），与
   浏览器宿主一致的（记录、进度、变更日志）三元组契约，Node/浏览器示例。
 - 文档站（S4-2）：`docs/site/` 七页静态站；`cmd/examples` 三个申报场景可执行
@@ -71,8 +75,10 @@ Install with `moon add kkkkikun/moonbit-crdt@0.1.0`.
 
 ### Verification
 
-- `moon test` 77/77（43 单元 + 10 属性 + 24 回归）；relay 套件 12/12
+- `moon test` 83/83（43 单元 + 10 属性 + 30 回归）；relay 套件 12/12
   （native）；SDK 套件 6/6（JS，CI 计数断言）。
+- `moon run cmd/certify`：完整认证回收墓碑（tombstones=1）、过期汇报保留
+  墓碑（tombstones=0）、未知能力拒绝、旧备份在新设备上丢弃 1 条编辑并收敛。
 - 差分 harness 四种子合计 18,000 例 0 不一致；轨迹差分 200 例 0 不一致；
   原语/同步/压缩三套故障注入全部捕获注入缺陷（2/2 各一）。
 - 浏览器烟测四段 `[ok]`（web / transport / trace / incremental）；候选包安装
@@ -88,6 +94,9 @@ Install with `moon add kkkkikun/moonbit-crdt@0.1.0`.
 - 列内无拖拽排序（`(column, card id)` 稳定序，v0.2 承诺范围）。
 - SDK 与浏览器宿主要求宿主持有（记录、进度、变更日志）三元组；只存记录会
   失去增量能力。
+- 宿主认证 API 目前由核心库与 `cmd/certify` 使用；浏览器宿主与 SDK 的接线
+  属 F02 之后的工作。恢复设备若只保存本机记录、未保存变更日志，丢弃编辑
+  计数会归零（可见结果仍正确）。
 - RFC §9 冲突裁决按默认「删除胜」实现，待规划者确认。
 
 ## Unreleased — 赛事合规与可追溯性（2026-12-09）

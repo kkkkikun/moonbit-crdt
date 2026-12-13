@@ -1,4 +1,4 @@
 # moon test --target native cmd/relay/core
-# code fingerprint: 08636aa7d73da1c175c53052212d710c5926611d49135c5d9b2d1c339c439119
+# code fingerprint: 42a17708277ff5009ebb2fd32445e8d6844cbbeb9abb9a8fd1eae843a1509773
 $ moon test --target native cmd/relay/core
 Total tests: 12, passed: 12, failed: 0.

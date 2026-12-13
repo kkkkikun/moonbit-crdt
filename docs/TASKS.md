@@ -99,7 +99,13 @@
 先检查 E04 发布条件和 B06 邀请状态。等待外部操作时直接做 F01 → F02，F03 可独立启动。试用反馈优先于新增能力。C03 → C04 → D02 沿用原依赖，F04 为 C04 提供数据，F05 为 D03 提供升级证据。
 
 - [x] **F00 年度重排**。以 0.2.0 候选与申报对照为输入，更新 ROADMAP 和队列。2026-12-13 用 Python pathlib 检查路线图及队列相对链接，核对 compaction_test.mbt 的 S3-3 用例、RFC §4–5 和季度评分维度，执行 git diff --cached --check。仅规划文档，沿用历史验收记录。
-- [ ] **F01 验证宿主认证与旧备份恢复**（无外部依赖，首周）。从 compaction_test.mbt 的 regressed_world 开始，它直接传入屏障。补一条宿主路径，列出 A/B/C 每个写者的确认进度与协议能力。缺 C 确认或能力未知时宿主不授权回收，完整认证后才回收。C 在备份至确认期间只接收不写入。按路线图第一节重启后断言 X 缺席、首次丢弃计数 1、Y 标题 Y2 且列为 done、再次交换恢复增量。另测新设备导入身份独立。先用本地样本，E04 完成后再验证发布样本。
+- [x] **F01 验证宿主认证与旧备份恢复**（无外部依赖，首周）。从 compaction_test.mbt 的 regressed_world 开始，它直接传入屏障。补一条宿主路径，列出 A/B/C 每个写者的确认进度与协议能力。缺 C 确认或能力未知时宿主不授权回收，完整认证后才回收。C 在备份至确认期间只接收不写入。按路线图第一节重启后断言 X 缺席、首次丢弃计数 1、Y 标题 Y2 且列为 done、再次交换恢复增量。另测新设备导入身份独立。先用本地样本，E04 完成后再验证发布样本。
+  - 验收（2026-12-13，本地候选，0.2.0 未发布）：新增根包 `certify.mbt` 与 `cmd/certify`。引擎侧 `Session::certify_compaction(members)` 把每个设备的 `MemberConfirmation`（writer、`AdapterCapability` v2/v1/unknown、每写者进度）汇成屏障：写者集必须闭合（`progress_writers` ∪ 已继承屏障 ∪ 自身以外的每个写者都要有汇报）、每个成员适配器必须是 v2、每写者取全员水位与本副本进度的最小值；拒绝返回可读原因且不改动任何状态。另补 RFC §4.3 承诺的 `Session::compaction_candidate()`（自身水位候选，仍需宿主认证）。`Session::compact` 的本地前置条件保持独立，既有公开 API 与 replay/同步协议未改。
+  - 认证路径实测（`moon run cmd/certify`，四段 `[ok]`）：完整认证打印 `confirm A v2 A:4 B:2 C:3` / B / C、`barrier A:4 B:2 C:3`、`compact tombstones=1 log_entries=2`，X 的卡片数据与墓碑一并消失；C 在备份→确认窗口只接收（`receive_only=true history_before=1 history_after=1`，无新自身操作）。过期 C 汇报（A:1）得到 `barrier A:1 B:2 C:3`、`tombstones=0`，X 仍不可见且墓碑保留（v2 快照仍含 `del A@1`）。能力未知直接 `refused adapter capability unknown for member C`；缺 C 汇报（写者集不闭合）同样拒绝且快照逐字节不变。
+  - 恢复路径实测：旧备份在新设备 D 上以新身份导入；离线改名 X→X2、Y→Y2；A 同时把 Y 移到 done；宿主持久化“记录 + 进度 + 变更日志”后重启（只恢复记录会把丢弃计数丢为 0）；首次交换 `fallback 1`、丢弃计数恰为 1、视图 `done\tB@2\tY2\t\ntodo\tC@3\tW\t`（X 缺席，Y 同时保留新标题与新列）；第二次交换 `fallback 0` 且无 `snapshot`，随后 `sync_pair` 快照逐字节收敛。另一用例断言新设备首个操作 `D@<clock>` 严格晚于备份时钟、旧备份文本不变（身份独立）。
+  - 测试：`certify_test.mbt` 六例——完整认证回收、过期汇报保留墓碑、缺成员拒绝、能力未知/仅 v1 拒绝、旧备份恢复重置一次并保留活动编辑、恢复设备身份与操作时间独立。`moon test` 83/83（43 单元 + 10 属性 + 30 回归）；README §4.1、`tools/check_consistency.py`（EXPECTED_TESTS 83）、`tools/consistency_selftest.py`（锚点/诱饵/合规三元组同步）与 provenance（新增 `cmd/certify`）已同步。
+  - 命令与结果（2026-12-13，WSL Ubuntu 22.04，moon 0.1.20261126）：`moon check` 通过（0 warnings）；`moon test` → `Total tests: 83, passed: 83, failed: 0.`；`moon run cmd/certify` 四段 `[ok]`；`bash tools/regenerate_evidence.sh` RC=0（指纹 `42a17708…`；`[assert] moon test: 83 tests, 83 passed (README agrees)`；README §5 基准同步本次 bench.log：gcounter 83.63 µs ± 6.25 µs、orset merge 224.83 µs ± 18.49 µs、orset add 9.75 ms ± 662.20 µs、lwwregister 107.56 µs ± 10.94 µs）；`python3 tools/check_consistency.py` RC=0；`python3 tools/consistency_selftest.py` RC=0；`python3 tools/sync_fault_injection.py` → 2/2、`python3 tools/compaction_fault_injection.py` → 2/2（基线均为 83 tests）。CI 的 demo 步骤新增 `moon run cmd/certify`。
+  - 已知限制：本项用本地候选代码验证，未使用已发布样本——registry 仍只有 `0.1.0`（2026-12-13 `moon view`），E04 实际发布后需用 0.2.0 发布快照重跑同一路径。浏览器宿主与 SDK 尚未接线认证 API（留给 F02 及之后）；认证由核心库与 CLI 使用，属宿主职责，不改变合并语义。恢复设备若只保存本机记录而丢失变更日志，丢弃编辑计数会归零（可见结果仍正确，已写入 CHANGELOG 限制）。
 - [ ] **F02 让第三方复查一次恢复**（依赖 F01，第二至四周）。浏览器导出使用合成字段的最小轨迹，记录版本、确认水位、回退原因、丢弃计数与最终字段。CLI 调用同一 MoonBit 实现重放，旧 replay 输入保持兼容。换序与重复投递仍满足字段断言，人工破坏一个预期值时命令应失败。更新 DEMO_SCRIPT.md 并计时。
 - [ ] **F03 同任务生态对照**（独立）。从 ECOSYSTEM.md 优先核实 mizchi/converge 的公开接口和版本，选择双方支持的离线编辑、保存、恢复与重连子集。公开两套最小消费者、环境、命令、适配代码及结果。语义不同的项目分列说明，无法运行记为未验证，不做跨语义性能排名。
 - [ ] **F04 测量历史增长**（依赖 F01，可先做合成负载）。固定 2,000 卡与种子，分别跑 1 千、1 万、10 万步，比较不压缩、仅裁日志、认证回收。记录存活卡、墓碑、日志项、快照字节、追赶字节、恢复耗时中位数和峰值内存，保留超时与失败轨迹。以独立模型核对字段。C03 后补真实分布，按 PHASE_C.md 比较 P1 与 P3，先约定收益目标和单卡退化上限，再交规划者选择。
@@ -129,6 +135,7 @@ python3 tools/fuzz_diff.py --cases 300 --seed 20261124 --max-ops 12 --moon-cmd "
 
 ## 接续记录
 
-- 当前 F00 规划完成。基线为 9c50b97，0.2.0 仍为候选，E04 发布与 B06 试用未完成。上方历史交接保留旧版命令与结果。
-- 最近验收为 F00 文档核对，本次未重跑代码。下一步核实 E04 发布状态，等待发布与邀请期间先从 F01 的缺 C 确认反例开始。
+- 当前 F01 完成（2026-12-13）。基线为 21dd8be；0.2.0 仍为候选：`moon view kkkkikun/moonbit-crdt` 只列出 `0.1.0`，发布仍待负责人执行；B06 邀请未发生。上方历史交接保留旧版命令与结果。
+- 最近验收为 F01 宿主认证与旧备份恢复（指纹 `42a17708…`，`moon test` 83/83，`moon run cmd/certify` 四段 `[ok]`，三套门禁/故障注入全绿）。本项未使用发布样本，E04 完成后补测。
+- 下一步 F02（依赖 F01）：浏览器导出合成字段的最小轨迹，记录版本、确认水位、回退原因、丢弃计数与最终字段；CLI 用同一 MoonBit 实现重放，旧 replay 输入保持兼容；换序与重复投递仍满足字段断言，人工破坏一个预期值时命令必须失败；更新 DEMO_SCRIPT.md 并计时。F03 可独立启动（先核实 mizchi/converge 公开接口，再选离线编辑/保存/恢复/重连子集）。
 - 负责人确认发布、试用对象及赛事通知。规划者确认 RFC §9 删除胜语义，C03 实测后再决定 C04/D02 优化范围。真实采用、发布与参赛提交分别记录。
