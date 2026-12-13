@@ -25,6 +25,12 @@
 // the requester, because a reply is computed against that requester's progress.
 // Unknown message kinds are ignored, so a late message from an older transport
 // cannot remove cards.
+//
+// S2-3: with `?relay=ws://host:port/ws` the same two message kinds travel as
+// relay frames instead (docs/RELAY_RFC.md §6): a sync-request is a broadcast
+// `send`, a sync-reply is a targeted `send <to>`; the payload is the same
+// single-line escaped text.  Reconnect follows RFC §5 (backoff + jitter, 1 s
+// start, 30 s cap; `error replaced` stops the client).
 
 (function () {
   const DB_PREFIX = "moonbit-crdt-web-";
@@ -39,11 +45,19 @@
   const injected = params.get("writer") || "";
   const simulateFailure = params.get("failtx") === "1";
   const syncEnabled = params.get("sync") === "1";
-  let online = syncEnabled && params.get("offline") !== "1";
+  // S2-3: `?relay=ws://host:port/ws` routes the same sync messages through a
+  // relay frame transport instead of a BroadcastChannel; `?relaytoken=` is the
+  // deployment token (empty = local development).  The room is the board's
+  // document id in cmd/web/main.mbt (RELAY_RFC §2: room = doc id).
+  const relayUrl = params.get("relay") || "";
+  const relayToken = params.get("relaytoken") || "";
+  const RELAY_ROOM = "web-board";
+  let online = (syncEnabled || relayUrl !== "") && params.get("offline") !== "1";
   let fallback = "";
   let myWriter = "";
   let dbPromise = null;
   let channel = null;
+  let relay = null;
 
   function storeWriter(id) {
     try { localStorage.setItem(WRITER_KEY, id); } catch (e) {}
@@ -103,7 +117,184 @@
 
   function transportStatus() {
     const el = document.getElementById("transport-status");
-    if (el) el.textContent = online ? "transport online" : "transport offline";
+    if (!el) return;
+    if (!online) {
+      el.textContent = "transport offline";
+      return;
+    }
+    if (relay) {
+      el.textContent = relay.joined() ? "relay joined" : "relay connecting";
+    } else {
+      el.textContent = "transport online";
+    }
+  }
+
+  // --- relay frame transport (S2-3) ---
+  // The relay envelope is `moonbit-crdt-relay-v1` (docs/RELAY_RFC.md): a
+  // sync-request is broadcast, a sync-reply is a targeted `send`, and the
+  // payload is the same single-line escaped text the core's escape_field
+  // produces.  Reconnect: exponential backoff + jitter, 1 s start, x2, 30 s
+  // cap; `error replaced` stops this client for good (another live
+  // connection owns this (room, peer)).
+  const RELAY_ESCAPE = new Map([
+    ["%", "%25"], [" ", "%20"], ["\t", "%09"], ["\n", "%0A"],
+    ["\r", "%0D"], [";", "%3B"], ["=", "%3D"], ["|", "%7C"], [",", "%2C"],
+  ]);
+  const RELAY_UNESCAPE = new Map([...RELAY_ESCAPE].map(([c, e]) => [e, c]));
+
+  function relayEscape(text) {
+    let out = "";
+    for (const ch of text) out += RELAY_ESCAPE.get(ch) || ch;
+    return out;
+  }
+
+  function relayUnescape(text) {
+    let out = "";
+    let i = 0;
+    while (i < text.length) {
+      if (text[i] === "%") {
+        const ch = RELAY_UNESCAPE.get(text.slice(i, i + 3));
+        if (ch === undefined) return null;
+        out += ch;
+        i += 3;
+      } else {
+        out += text[i];
+        i += 1;
+      }
+    }
+    return out;
+  }
+
+  function relayFrame(lines) {
+    return "moonbit-crdt-relay-v1\n" + lines.join("\n") + "\nend\n";
+  }
+
+  function relaySend(to, body) {
+    const head = to ? ["send " + to, "body " + relayEscape(body)]
+                    : ["send", "body " + relayEscape(body)];
+    return relayFrame(head);
+  }
+
+  function parseRelayFrame(text) {
+    const lines = text.split("\n");
+    if (lines[0] !== "moonbit-crdt-relay-v1") return null;
+    if (lines[1] === "ok") return { kind: "ok" };
+    if (lines[1].startsWith("error ")) return { kind: "error", reason: lines[1].slice(6) };
+    if (lines[1].startsWith("from ")) {
+      const body = lines[2] && lines[2].startsWith("body ")
+        ? relayUnescape(lines[2].slice(5)) : null;
+      if (body === null) return null;
+      return { kind: "from", from: lines[1].slice(5), body: body };
+    }
+    return null;
+  }
+
+  function startRelay(onMessage) {
+    let ws = null;
+    let joined = false;
+    let stopped = true;
+    let replaced = false;
+    let delay = 1000;
+    let timer = null;
+
+    function closeWs() {
+      if (ws) {
+        try {
+          if (joined && ws.readyState === 1) ws.send(relayFrame(["bye"]));
+        } catch (e) {}
+        try { ws.close(); } catch (e) {}
+        ws = null;
+      }
+      joined = false;
+      transportStatus();
+    }
+
+    function schedule() {
+      if (stopped || replaced || timer) return;
+      const wait = delay * (0.5 + Math.random());
+      status("relay: reconnecting in " + (wait / 1000).toFixed(1) + "s");
+      timer = setTimeout(function () {
+        timer = null;
+        delay = Math.min(delay * 2, 30000);
+        connect();
+      }, wait);
+    }
+
+    function connect() {
+      if (stopped || replaced || ws) return;
+      let socket;
+      try { socket = new WebSocket(relayUrl); } catch (e) { schedule(); return; }
+      ws = socket;
+      socket.onopen = function () {
+        if (socket !== ws) return;
+        try {
+          socket.send(relayFrame(["join " + RELAY_ROOM + " " + myWriter + " " + relayToken]));
+        } catch (e) { closeWs(); schedule(); }
+      };
+      socket.onmessage = function (event) {
+        if (socket !== ws) return;
+        const frame = parseRelayFrame(String(event.data));
+        if (!frame) return;
+        if (frame.kind === "ok") {
+          delay = 1000;
+          joined = true;
+          transportStatus();
+          status("relay joined " + relayUrl);
+          // RFC §5: a (re)join broadcasts the own request, so the room's
+          // members answer and any missed changes arrive incrementally.
+          sendRequest();
+        } else if (frame.kind === "error") {
+          console.log("[relay] error " + frame.reason);
+          if (frame.reason === "replaced") {
+            replaced = true;
+            status("relay: replaced by a newer connection, transport stopped");
+            closeWs();
+          } else {
+            closeWs();
+            schedule();
+          }
+        } else if (frame.kind === "from") {
+          onMessage(frame.from, frame.body);
+        }
+      };
+      socket.onclose = function () {
+        if (socket !== ws) return;
+        ws = null;
+        joined = false;
+        transportStatus();
+        schedule();
+      };
+      socket.onerror = function () { /* onclose follows */ };
+    }
+
+    return {
+      joined: function () { return joined; },
+      setOnline: function (on) {
+        stopped = !on;
+        if (on) { connect(); } else { closeWs(); }
+      },
+      send: function (frame) {
+        if (ws && joined && ws.readyState === 1) {
+          try { ws.send(frame); } catch (e) { closeWs(); schedule(); }
+        }
+      },
+      close: function () {
+        replaced = true;
+        if (timer) { clearTimeout(timer); timer = null; }
+        closeWs();
+      },
+    };
+  }
+
+  function transportSend(message) {
+    if (channel) channel.postMessage(message);
+    if (!relay) return;
+    if (message.kind === "sync-request") {
+      relay.send(relaySend(null, message.request));
+    } else if (message.kind === "sync-reply") {
+      relay.send(relaySend(message.to, message.reply));
+      if (message.request) relay.send(relaySend(null, message.request));
+    }
   }
 
   async function readState() {
@@ -176,10 +367,10 @@
   }
 
   async function sendRequest() {
-    if (!online || !channel) return;
+    if (!online) return;
     try {
       const state = await readState();
-      channel.postMessage({
+      transportSend({
         kind: "sync-request",
         from: myWriter,
         request: globalThis.moonSyncRequest(state.record, fallback, state.progress),
@@ -198,7 +389,7 @@
     if (withOwnRequest) {
       payload.request = globalThis.moonSyncRequest(state.record, fallback, state.progress);
     }
-    channel.postMessage(payload);
+    transportSend(payload);
   }
 
   async function applyReply(reply) {
@@ -256,7 +447,7 @@
       });
     }
 
-    if (syncEnabled) {
+    if (syncEnabled || relayUrl !== "") {
       const transportLine = document.getElementById("transport-line");
       if (transportLine) transportLine.hidden = false;
       const toggle = document.getElementById("online");
@@ -265,33 +456,51 @@
         toggle.addEventListener("change", function () {
           online = toggle.checked;
           transportStatus();
-          if (online) sendRequest();
+          if (relay) {
+            relay.setOnline(online);
+          } else if (online) {
+            sendRequest();
+          }
         });
       }
       const sync = document.getElementById("sync");
       if (sync) sync.addEventListener("click", function () { sendRequest(); });
       transportStatus();
-      try {
-        channel = new BroadcastChannel(CHANNEL);
-        channel.onmessage = function (event) {
-          const message = event.data;
-          if (!online || !message || message.from === myWriter) return;
-          if (message.kind === "sync-request") {
-            answerRequest(message, true).catch(function (error) {
+      if (relayUrl !== "") {
+        relay = startRelay(function (from, payload) {
+          if (!online) return;
+          if (payload.startsWith("moonboard-sync-request-v1")) {
+            answerRequest({ from: from, request: payload }, true).catch(function (error) {
               status("sync error: " + error);
             });
-          } else if (message.kind === "sync-reply" && message.to === myWriter) {
-            applyReply(message.reply)
-              .then(function () {
-                if (message.request) return answerRequest(message, false);
-                return null;
-              })
-              .catch(function (error) { status("sync error: " + error); });
+          } else if (payload.startsWith("moonboard-sync-reply-v1")) {
+            applyReply(payload).catch(function (error) { status("sync error: " + error); });
           }
-        };
-        if (online) sendRequest();
-      } catch (error) {
-        status("transport unavailable: " + error);
+        });
+        if (online) relay.setOnline(true);
+      } else {
+        try {
+          channel = new BroadcastChannel(CHANNEL);
+          channel.onmessage = function (event) {
+            const message = event.data;
+            if (!online || !message || message.from === myWriter) return;
+            if (message.kind === "sync-request") {
+              answerRequest(message, true).catch(function (error) {
+                status("sync error: " + error);
+              });
+            } else if (message.kind === "sync-reply" && message.to === myWriter) {
+              applyReply(message.reply)
+                .then(function () {
+                  if (message.request) return answerRequest(message, false);
+                  return null;
+                })
+                .catch(function (error) { status("sync error: " + error); });
+            }
+          };
+          if (online) sendRequest();
+        } catch (error) {
+          status("transport unavailable: " + error);
+        }
       }
     }
   }
