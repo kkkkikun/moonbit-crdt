@@ -30,6 +30,12 @@ versioned snapshot format with separate exchangeable and local-recovery
 records.  `moon run cmd/board` walks the restart-and-exchange path; the
 reproducible commands are in [docs/QUICKSTART.md](docs/QUICKSTART.md).
 
+A JS/TS SDK ([`sdk/`](sdk/), S4-1) exposes the same `Session` semantics to
+Node and browsers: one MoonBit bundle plus a thin stateful wrapper whose
+stored state is exactly the three strings the browser host persists (local
+record, per-writer progress, retained change log).  Building and running it
+is in the Quick start below; the examples live in `sdk/examples/`.
+
 All four provide the three algebraic laws that make a CRDT usable:
 
 * **commutative** — `merge(a, b) == merge(b, a)`
@@ -66,6 +72,10 @@ moon run cmd/main
 moon run cmd/board
 moon run cmd/trace
 moon run cmd/sync      # C02/C04: incremental, full fallback, then incremental again
+
+# 2b. build and run the JS/TS SDK examples (needs node ≥ 18 where they run)
+bash tools/build_sdk.sh
+node sdk/examples/minimal.mjs   # Node example; sdk/examples/minimal.html runs in a browser
 
 # 3. run the test suite (77 tests: 43 unit + 10 property + 24 regression)
 moon test
@@ -934,6 +944,8 @@ moonbit-crdt/
 ├── cmd/board/                   offline-board demo: edit, save, restart, exchange
 ├── cmd/web/                     browser entry (JS backend) for the same Session API
 ├── web/                         static page, IndexedDB host and service worker
+├── cmd/sdk/                     JS/TS SDK entry: registers the bundle on globalThis
+├── sdk/                         SDK wrapper (index.js + index.d.ts), built bundle, examples
 ├── cmd/replay/                  replay engine used by the differential harness
 ├── cmd/trace/                   replays a board-trace-v1 artefact (B04)
 ├── cmd/loads/                   C01 full-state baselines (small/large/offline)
@@ -962,6 +974,8 @@ moonbit-crdt/
 │   ├── consistency_selftest.py  negative regression: the gate must be able to fail
 │   ├── make_candidate.sh        candidate source archive + sha256 (B05)
 │   ├── candidate_install_smoke.sh  empty-directory install + consumer + packaged CLI
+│   ├── build_sdk.sh             builds the SDK bundle into sdk/dist/sdk.js (S4-1)
+│   ├── sdk_smoke.cjs            browser smoke for the SDK example (local only, not CI)
 │   └── regenerate_evidence.sh   regenerates this round's raw logs in evidence/
 └── evidence/                    raw logs of the runs quoted above
     ├── bench.log

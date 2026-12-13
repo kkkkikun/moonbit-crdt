@@ -1,0 +1,21 @@
+{
+  "name": "@moonbit-crdt/sdk",
+  "version": "0.1.0",
+  "description": "JS/TS SDK for the moonbit-crdt offline-first board: the core MoonBit merge and sync engine behind a small stateful wrapper.",
+  "type": "module",
+  "main": "index.js",
+  "types": "index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./index.d.ts",
+      "import": "./index.js"
+    }
+  },
+  "files": [
+    "index.js",
+    "index.d.ts",
+    "dist/sdk.js",
+    "examples/"
+  ],
+  "license": "Apache-2.0"
+}

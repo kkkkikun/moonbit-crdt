@@ -74,6 +74,23 @@ jobs:
           export PATH="$HOME/.moon/bin:$PATH"
           moon test --target js cmd/web/entry
 
+      # S4-1: the JS/TS SDK.  The executable package only registers the
+      # functions on globalThis; the behaviour and the tests live in
+      # cmd/sdk/core.  As with the root suite, a green exit code is not
+      # evidence that the tests ran (a package without tests exits 0 too),
+      # so the count is asserted explicitly — update it together with the
+      # SDK test suite.
+      - name: moon build --target js cmd/sdk
+        run: |
+          export PATH="$HOME/.moon/bin:$PATH"
+          moon build --target js cmd/sdk
+
+      - name: moon test --target js cmd/sdk/core (count asserted)
+        run: |
+          export PATH="$HOME/.moon/bin:$PATH"
+          moon test --target js cmd/sdk/core 2>&1 | tee "$RUNNER_TEMP/sdk_test.log" || true
+          grep -q "Total tests: 6, passed: 6, failed: 0." "$RUNNER_TEMP/sdk_test.log"
+
       - name: moon check --target native
         run: |
           export PATH="$HOME/.moon/bin:$PATH"
