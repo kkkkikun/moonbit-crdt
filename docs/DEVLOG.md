@@ -316,8 +316,16 @@
 - 诊断记录：期间 `moon view kkkkikun/moonbit-crdt` 多次 404（`registry module request failed ... HTTP 404`），同刻 curl 同一 manifest URL 返回 200、`moon search` 可见（12 downloads）、对照包（moonbitlang/x、marianoguerra/llm）正常——判定为 mooncakes.io 清单服务偶发波动，冷却重试后 `moon add` 全流程恢复；已作为卡点写入 TRIAL §5.1（重试或 workspace 兜底）。
 - 验证（2026-12-11 实测）：registry 全流程 `moon new consumer && moon add kkkkikun/moonbit-crdt@0.1.0` → `Using cached kkkkikun/moonbit-crdt@0.1.0` RC=0；QUICKSTART §2 消费者程序 `moon run .` → `todo\tC@1\tConsumer card v2\t` RC=0（cmd/main 布局与根包可执行布局两条路径均通过）；`bash tools/build_sdk.sh && node sdk/examples/minimal.mjs` → `[ok] minimal Node example finished` RC=0；`node tools/relay_manual_smoke.mjs` → `# all assertions held`（26/26）RC=0；`bash tools/consumer_smoke.sh` → `[ok] consumer smoke`（回归）。
 
+## 2026-12-13（S2–S4 合并与 CI 修复）
+
+- **13 个 PR 按序合并进 main**：S2 #29→#30→#31（#31 rebase 后强制推送，3 个重复提交被自动丢弃）；S3 #32→#33→#34→#35→#36→#37 与 S4 #38→#39→#40→#41（stacked 链逐个把 base 重定向到 main 再 squash）。S3/S4 分支统一 `git rebase -X ours origin/main`（patch-equivalent 的历史提交被自动 drop），每次合并前以 `moon check` 为门禁。合并后 origin/main 与已验证的 `feat/s4-4-trial` 树逐字节一致。
+- **合并期冲突处理**：#31 的 DEVLOG/TASKS 冲突取 main 侧；#32 的 TASKS/DEVLOG 冲突取 main 侧；#41 分支因 -X ours 会吞掉最新交接文档，改用「新分支 cherry-pick 5 个提交 + -X theirs」落位，TRIAL/TASKS/DEVLOG 的新内容全部保留（提交标题与日期保持原样）。
+- **main 干净检出全量门禁**：`moon check`；`moon test` 77/77；`moon test --target native cmd/relay/core` 12/12；`moon test --target js cmd/sdk/core` 6/6；`check_relay_tests.py`；`check_site_links.py`（7 页）；`check_consistency.py`；`consumer_smoke.sh` `[ok]`；`relay_manual_smoke.mjs` 26/26；`cmd/board`/`cmd/sync`/`cmd/examples` RC=0；轨迹 200 例 0 不一致。
+- **CI 失败根因与修复**：main push 触发的 CI 在负向自测 `consistency_selftest.py` 失败（`AssertionError: + 变异未生效`）——自测把 README 分解锚点、合法诱饵与合规三元组硬编码为 61 测试时代（37/10/14），S3/S4 期间测试数升到 67/72/77 后 `text.replace(BREAKDOWN_LINE, …)` 不再生效（此前测试数变更时未同步更新本自测）。修复：锚点更新为 `**77 tests in total** (43 unit, 10 property, 24 regression)`；诱饵改为合法白名单三元组 50/10/17（和 = 77）；合规非白名单三元组同步；缺陷型变异体声明数 61→77（和值 50 与声明矛盾的结构不变）；X9/declared-sum 对照组与文案同步。`consistency_selftest.py` → RC=0。
+- **版本与证据**：`moon.mod` 升到 0.2.0（发布必需）；因 `tools/*.py` 与 `moon.mod` 均在 provenance 指纹范围，重生成证据两次（最终指纹 `08636aa7…`），README §5 基准同步为 gcounter 111.85 µs ± 18.65 µs、orset merge 224.16 µs ± 19.30 µs、orset add 9.42 ms ± 720.68 µs、lwwregister 82.30 µs ± 5.35 µs；`check_consistency.py` RC=0（77/77 README agrees）。
+
 ## 下一步
 
-- S1（E01）完成（#5–#9 关闭，PR #23–#26 合并）。S2 进行中：#10 RFC 已合并（PR #27）、#11 实现 PR #28 已合并进 main、#12/#13 的 PR #29/#30/#31 待负责人按序合并（#29 → #30 → #31），合并后在 main 上重跑跨设备烟测。S3（E03）：实现、测试、故障注入与基准全部完成，PR #32–#37 成链待合并。E04（S4）可实现部分全部完成：#19（PR #38）、#20（PR #39）、#21 第一步（0.2.0 候选 CHANGELOG + 对齐文档，PR #40）、#22（TRIAL/QUICKSTART 试用材料，PR #41）；0.2.0 发布与快照归档等 S1–S3 合并进 main；B06 邀请等负责人确认对象。
+- S1–S4 全部完成并已合并进 main（PR #23–#41，2026-12-13）。main 干净检出全量门禁通过；`moon.mod` = 0.2.0。剩余：0.2.0 实际发布（`moon publish`、GitHub release、快照样本归档 + `upgrade_test` 接入、发布后把 QUICKSTART/TRIAL 的 `@0.1.0` 安装命令更新为 `@0.2.0`）；B06 邀请等负责人确认对象。
 - 外部输入：两位开发者试用（B06）、规划者确认年度优化范围、规划者确认 RFC §9 冲突裁决（默认删除胜，已按默认实现）。
-- 最终交接（2026-12-11）：实施者可执行部分全部完成（A 组、B01–B05、C01–C02、D01、S1–S4 实现与本地验证；`moon test` 77/77、relay 12/12 + 26/26 烟测断言、SDK 6/6 + Node/浏览器/npm tarball 均 RC=0、registry 消费者 RC=0、故障注入 2/2×3、差分/轨迹 0 不一致、门禁全绿）。待办：PR 链按序合并（S2 #28–#31、S3 #32–#37、S4 #38–#41）→ 0.2.0 发布与快照归档 → B06 邀请与首个障碍修复 → C03 下游 → C04/D02 规划者确认优化范围 → RFC §9 确认 → D03 年度验收。详见 TASKS.md 接续记录“最终交接”。
+- 最终交接（2026-12-13 更新）：实施者可执行部分全部完成——13 个 PR 已合并、main 全量门禁通过、版本 0.2.0、发布材料就绪。待办：0.2.0 发布（publish/release/快照归档/升级测试接入）→ B06 邀请与首个障碍修复 → C03 下游 → C04/D02 规划者确认优化范围 → RFC §9 确认 → D03 年度验收。详见 TASKS.md 接续记录“最终交接”。
