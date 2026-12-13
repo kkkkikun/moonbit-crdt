@@ -276,6 +276,14 @@ pub fn Board::with_compact_barrier(self : Board, barrier : Map[String, Int64]) -
 ///|
 /// Full-state merge.  Documents with different ids are never merged; the
 /// session layer reports that as an error before calling this function.
+///
+/// The merge is compaction-aware (S3-1 RFC I1): an incoming card whose id
+/// is covered by the local barrier and which this board no longer holds —
+/// neither alive nor as a tombstone — was reclaimed here, so its incoming
+/// active state is stale (a late rename, an old snapshot from a regressed
+/// peer) and is dropped instead of resurrecting the card.  Incoming card
+/// data for ids still present locally (alive or tombstoned) merges as
+/// usual; tombstones themselves still merge by union.
 pub fn Board::merge(a : Board, b : Board) -> Board {
   if a.doc_id != b.doc_id {
     return a
@@ -284,7 +292,16 @@ pub fn Board::merge(a : Board, b : Board) -> Board {
   for (id, other) in b.cards.iter() {
     match cards.get(id) {
       Some(mine) => cards.set(id, Card::merge(mine, other))
-      None => cards.set(id, other)
+      None => {
+        let stale = match Board::card_created(id) {
+          Some((writer, time)) =>
+            covered_by_barrier(a.compact, writer, time) && !a.deleted.contains(id)
+          None => false
+        }
+        if !stale {
+          cards.set(id, other)
+        }
+      }
     }
   }
   let deleted = a.deleted.copy()
