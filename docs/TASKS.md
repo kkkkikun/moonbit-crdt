@@ -113,7 +113,12 @@
   - 兼容与测试：`recovery_test.mbt` 三例（样本全量逐字节输出含版本/屏障/原因/计数/字段；换序与重复投递 + v1 样本输出保持不变 + v2 未知动词在事件 2 停下；篡改检查点失败）。`moon test` 86/86（43 单元 + 10 属性 + 33 回归）；README/gate/selftest 锚点与 `cmd/trace` 文档同步。
   - 浏览器与计时：`bash tools/build_web.sh` + WSL 静态服务 + Windows Chrome 烟测新增恢复段，输出 `[ok] recovery smoke: browser download equals the fixed sample; preview records reason, dropped count and fields`（其余四段仍 `[ok]`）。warm 回放（含 `moon run` 启动）64 ms；v1 Python 参考 40 ms；DEMO_SCRIPT 已加入恢复段与计时。证据重生成指纹 `be647e3c…`（`[assert] moon test: 86 tests, 86 passed`）；`python3 tools/check_consistency.py`、`consistency_selftest.py`、`sync_fault_injection.py` 2/2、`compaction_fault_injection.py` 2/2 全绿（基线 86 tests）。
   - 已知限制：v2 轨迹的期望值由被测 MoonBit 引擎执行，独立性来自固定字段与文档，尚无 v2 的独立参考模型（v1 仍由 `tools/reference_board.py` 差分）；`tools/b04_browser_check.sh` 从 `/tmp` 移入仓库，浏览器烟测不再依赖未版本化脚本。发布样本仍待 E04。
-- [ ] **F03 同任务生态对照**（独立）。从 ECOSYSTEM.md 优先核实 mizchi/converge 的公开接口和版本，选择双方支持的离线编辑、保存、恢复与重连子集。公开两套最小消费者、环境、命令、适配代码及结果。语义不同的项目分列说明，无法运行记为未验证，不做跨语义性能排名。
+- [x] **F03 同任务生态对照**（独立）。从 ECOSYSTEM.md 优先核实 mizchi/converge 的公开接口和版本，选择双方支持的离线编辑、保存、恢复与重连子集。公开两套最小消费者、环境、命令、适配代码及结果。语义不同的项目分列说明，无法运行记为未验证，不做跨语义性能排名。
+  - 验收（2026-12-13，作者自测，非第三方采用）：核实 `mizchi/converge@0.3.1`（2026-12-02 发布，Apache-2.0；`moon view` 与下载源码核对）。公开接口为 `CrdtDoc`（`insert`/`update`/`delete`/`get_pending`/`merge_remote`/`sync_state`）的事件运行时同步，应用必须自己应用 `MergeOp` 并持久化事件；`CrdtDoc::new` 总从零 peer/counter 开始，同 peer 恢复与计数器续写没有公开接口。
+  - 交付：`ecosystem/moonbit_crdt_main.mbt.in` 与 `ecosystem/converge_main.mbt.in` 两套最小消费者，做同一件事——A 改名 `Draft v2`、B 离线移列 `doing`，重连后两字段都保留；保存后重建、继续改 `Draft v3` 并再次收敛。`tools/ecosystem_compare.sh` 在临时 workspace 建立两个独立模块（本项目本地成员；converge 从 registry），编译运行并断言两边输出；首次运行需要 mooncakes.io。
+  - 实测（2026-12-13，WSL，moon 0.1.20261126）：本项目侧 `merged title=Draft v2 column=doing`、`restored_peer=A clock_before=2 continued_title=Draft v3`；converge 侧同字段，但恢复用新 peer `A2`（`restored_peer=A2 restored_title=Draft v2 continued_title=Draft v3`）；脚本最终 `[ok] ecosystem compare: …`。完整环境、原始输出、逐步对照与差异见 `docs/ECOSYSTEM_TRIAL.md`。
+  - 差异与限制（已写入对照页）：状态型快照/进度 vs EG-Walker 事件运行；本项目提供视图与恢复 API，converge 把物化与持久化留给宿主；同设备身份恢复仅本项目公开支持；未覆盖富文本、拖拽排序、服务端部署、converge Ephemeral 层；不做跨语义性能排名。`ECOSYSTEM.md` 已链到本对照。
+  - 复测：无新增测试（对照为外部程序，不进 CI，避免网络依赖）；`moon check` 与 `moon test` 仍 86/86。
 - [ ] **F04 测量历史增长**（依赖 F01，可先做合成负载）。固定 2,000 卡与种子，分别跑 1 千、1 万、10 万步，比较不压缩、仅裁日志、认证回收。记录存活卡、墓碑、日志项、快照字节、追赶字节、恢复耗时中位数和峰值内存，保留超时与失败轨迹。以独立模型核对字段。C03 后补真实分布，按 PHASE_C.md 比较 P1 与 P3，先约定收益目标和单卡退化上限，再交规划者选择。
 - [ ] **F05 下游独立升级**（依赖 C03 和两个可取得的版本）。由维护者在自己的仓库完成旧版保存、新版恢复、离线再写入、重连与字段核对。记录版本、合入链接、作者介入步骤和复测结果。未经许可不公开原始业务数据。自有消费者只计兼容性回归。
 
@@ -141,7 +146,7 @@ python3 tools/fuzz_diff.py --cases 300 --seed 20261124 --max-ops 12 --moon-cmd "
 
 ## 接续记录
 
-- 当前 F02 完成（2026-12-13）。基线为 21dd8be；0.2.0 仍为候选：`moon view kkkkikun/moonbit-crdt` 只列出 `0.1.0`，发布仍待负责人执行；B06 邀请未发生。
-- 最近验收为 F01+F02（F02 指纹 `be647e3c…`）：`moon test` 86/86，`moon run cmd/certify` 四段 `[ok]`，`moon run cmd/trace -- "$(cat samples/trace_recovery_v2.txt)"` 记录回归回退、丢弃 1 与最终字段，篡改检查点退出 1；浏览器烟测五段 `[ok]`（含 recovery）。
-- 下一步 F03（独立）：从 `docs/ECOSYSTEM.md` 优先核实 mizchi/converge 的公开接口与版本，选双方都支持的离线编辑/保存/恢复/重连子集，公开两套最小消费者、环境、命令、适配代码与结果；无法运行记为未验证，不做跨语义性能排名。F04 可在 F01 之后先用合成负载测量 2,000 卡 × 1 千/1 万/10 万步。
+- 当前 F03 完成（2026-12-13）。基线为 21dd8be；0.2.0 仍为候选：`moon view kkkkikun/moonbit-crdt` 只列出 `0.1.0`，发布仍待负责人执行；B06 邀请未发生。
+- 最近验收为 F01+F02+F03（F02 指纹 `be647e3c…`）：`moon test` 86/86，`moon run cmd/certify` 四段 `[ok]`，恢复轨迹回放记录回归回退、丢弃 1 与最终字段（篡改退出 1），浏览器烟测五段 `[ok]`（含 recovery），F03 对照脚本两边同字段收敛（对照页 `docs/ECOSYSTEM_TRIAL.md`）。
+- 下一步 F04（依赖 F01，可先用合成负载）：固定 2,000 卡与种子，跑 1 千/1 万/10 万步，比较不压缩、仅裁日志、认证回收；记录存活卡、墓碑、日志项、快照字节、追赶字节、恢复耗时中位数与峰值内存，保留失败轨迹，以独立模型核对字段。C03 后补真实分布，再按 `docs/PHASE_C.md` 比较 P1 与 P3 交规划者选择。
 - 负责人确认发布、试用对象及赛事通知。规划者确认 RFC §9 删除胜语义，C03 实测后再决定 C04/D02 优化范围。真实采用、发布与参赛提交分别记录。

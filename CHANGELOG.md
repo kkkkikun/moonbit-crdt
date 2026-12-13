@@ -70,6 +70,10 @@ Install with `moon add kkkkikun/moonbit-crdt@0.1.0`.
   回退原因（`no-progress` / `regression` / `history-gap` / `incremental`）、
   丢弃计数与最终字段；`Session::sync_decision` 无副作用地给出原因。浏览器
   新增 Recovery trace 下载与 MoonBit 预览；`cmd/trace` 在检查点失败时退出 1。
+- 同任务生态对照（F03）：两套最小消费者（本项目与 `mizchi/converge@0.3.1`）
+  执行离线改名 + 离线移列、重连、保存/恢复与再编辑；脚本
+  `tools/ecosystem_compare.sh` 编译运行并断言两边字段。结果、语义差异与未验证
+  范围见 `docs/ECOSYSTEM_TRIAL.md`（作者自测，不构成第三方采用）。
 - JS/TS SDK（S4-1）：`cmd/sdk` + `sdk/`（`globalThis.moonbitCrdtSDK`），与
   浏览器宿主一致的（记录、进度、变更日志）三元组契约，Node/浏览器示例。
 - 文档站（S4-2）：`docs/site/` 七页静态站；`cmd/examples` 三个申报场景可执行

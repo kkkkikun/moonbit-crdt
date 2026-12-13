@@ -120,6 +120,10 @@ moon run cmd/certify
 moon run cmd/trace -- --sample-recovery
 moon run cmd/trace -- "$(cat samples/trace_recovery_v2.txt)"
 
+# 2g. same-task ecosystem comparison (F03): two minimal consumers
+#     (this library vs mizchi/converge@0.3.1); first run needs mooncakes.io
+bash tools/ecosystem_compare.sh
+
 # 3. run the test suite (86 tests: 43 unit + 10 property + 33 regression)
 moon test
 
@@ -1019,6 +1023,8 @@ moonbit-crdt/
 ├── cmd/replay/                  replay engine used by the differential harness
 ├── cmd/trace/                   replays a trace artefact; v1 (B04) and v2 recovery (F02)
 ├── cmd/loads/                   C01 full-state baselines + S3-5 compaction benchmarks
+├── ecosystem/                   F03 minimal consumer sources for the same-task comparison
+├── docs/ECOSYSTEM_TRIAL.md      F03 same-task comparison: environment, output, differences
 ├── docs/QUICKSTART.md           reproducible quick start, browser, relay and trace replay
 ├── docs/RELAY_RFC.md            S2 relay protocol: rooms, envelope, reconnect, deployment
 ├── docs/HISTORY_COMPACTION_RFC.md  S3 compaction semantics, barrier, invariants I1–I8
@@ -1067,6 +1073,7 @@ moonbit-crdt/
 │   ├── cross_device_smoke.cjs   browser ↔ CLI cross-device acceptance smoke (S2-4)
 │   ├── check_site_links.py      doc site gate: every local link, anchor and nav target resolves (S4-2)
 │   ├── b04_browser_check.sh     replays a downloaded v1 trace with the CLI + Python reference
+│   ├── ecosystem_compare.sh     F03: builds/runs the two same-task consumers and asserts fields
 │   └── regenerate_evidence.sh   regenerates this round's raw logs in evidence/
 └── evidence/                    raw logs of the runs quoted above
     ├── bench.log
