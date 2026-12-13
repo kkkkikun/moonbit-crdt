@@ -59,7 +59,7 @@ python3 -m http.server 8765 --directory web
 ## 4. 限制
 
 - 0.1.0 已发布到 registry；后续修复需要发布新版本，registry 不可达时仍可用 workspace。
-- 浏览器传输在同一浏览器进程内通过 BroadcastChannel 交换增量同步消息（已接入库的增量同步并把变更日志与记录同事务持久化，见 QUICKSTART §8）；跨设备传输未实现。
+- 浏览器传输在同一浏览器进程内通过 BroadcastChannel 交换增量同步消息（已接入库的增量同步并把变更日志与记录同事务持久化，见 QUICKSTART §8）；跨设备传输经 relay 已实现并验收（浏览器 + CLI 两个副本断线期间各编辑一卡、重连后收敛，见 QUICKSTART §9–§10 与 `tools/cross_device_smoke.cjs`），尚未经真人试用。
 - 列内顺序固定按 `(列名, 卡片 ID)`；没有拖拽精确排序。
 - 快照为全量状态；长期离线历史增长尚未压缩（D 阶段评估）。
 - 轨迹下载是演示内置的双副本场景，不是任意点击序列的自动录制。
