@@ -83,6 +83,15 @@ Install with `moon add kkkkikun/moonbit-crdt@0.2.0`.
   `PROVENANCE.md`、`ECOSYSTEM.md`；CI 覆盖 wasm-gc/JS/native 检查与构建；
   `.mailmap`。
 
+### Changed
+
+- **公开字段类型变更**：`Board` 的公开只读字段 `deleted` 从 `Map[String, Bool]`
+  变为 `Map[String, Tombstone]`（墓碑携带删除写者与序号，供压缩回收判定），并
+  新增只读字段 `compact : Map[String, Int64]`（认证屏障）。直接读取这两个字段
+  或对 `Board` 做全字段模式匹配的 0.1.0 调用方需改用 `Board::is_deleted`、
+  `Board::tombstone` 与 `Board::compact_barrier`。快照、本机记录与同步应答的
+  v1 文本格式保持可读。
+
 ### Verification
 
 - `moon test` 86/86（43 单元 + 10 属性 + 33 回归）；relay 套件 12/12
