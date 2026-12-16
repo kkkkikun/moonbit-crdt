@@ -506,6 +506,27 @@
       });
     }
 
+    const recovery = document.getElementById("download-recovery");
+    if (recovery) {
+      recovery.addEventListener("click", function () {
+        // F02: the recovery trace carries its own checkpoints; the preview is
+        // the replay with the certified barrier, fallback reason, dropped
+        // count and final fields, so a third party can compare them with the
+        // CLI on the downloaded file.
+        const trace = globalThis.moonRecoveryTrace();
+        const preview = document.getElementById("recovery-preview");
+        if (preview) preview.textContent = globalThis.moonRecoveryReplay();
+        const blob = new Blob([trace], { type: "text/plain;charset=utf-8" });
+        const url = URL.createObjectURL(blob);
+        const link = document.createElement("a");
+        link.href = url;
+        link.download = "moonboard-recovery-trace.txt";
+        link.click();
+        setTimeout(function () { URL.revokeObjectURL(url); }, 1000);
+        status("recovery trace downloaded (" + blob.size + " bytes)");
+      });
+    }
+
     if (syncEnabled || relayUrl !== "") {
       const transportLine = document.getElementById("transport-line");
       if (transportLine) transportLine.hidden = false;

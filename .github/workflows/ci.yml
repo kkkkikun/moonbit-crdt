@@ -206,6 +206,12 @@ jobs:
           moon run cmd/board
           # S4-2: the three proposal scenarios whose output the doc site quotes.
           moon run cmd/examples
+          # F01: host certification and the old-backup restore on a new device.
+          moon run cmd/certify
+          # F02: the recovery trace replays with its checkpoints (exits 1 on
+          # a tampered expectation).
+          moon run cmd/trace -- --sample-recovery > "${RUNNER_TEMP}/recovery_trace.txt"
+          moon run cmd/trace -- "$(cat "${RUNNER_TEMP}/recovery_trace.txt")"
 
       # A07: a *separate* module (in a temporary workspace) imports the local
       # package, restarts a session from a local record and prints the view.
@@ -214,6 +220,16 @@ jobs:
         run: |
           export PATH="$HOME/.moon/bin:$PATH"
           bash tools/consumer_smoke.sh
+
+      # F04: the history-growth harness at its smallest horizon.  The full
+      # 1k/10k/100k matrix is a dated measurement (docs/BASELINE.md), not a CI
+      # step; this proves the harness runs under all three retention policies,
+      # its internal assertions hold, and its final fields agree with the
+      # independent board model.
+      - name: History-growth harness (1000-step smoke + independent model check)
+        run: |
+          export PATH="$HOME/.moon/bin:$PATH"
+          GROWTH_STEPS=1000 bash tools/growth_bench.sh "${RUNNER_TEMP}/growth"
 
       # S4-2: the doc site is static HTML; every local href/src and anchor
       # must resolve, and every page must carry the same seven navigation

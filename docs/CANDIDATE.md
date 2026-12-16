@@ -12,7 +12,7 @@
 | 双端演示入口 | 已完成：CLI（`cmd/main`、`cmd/board`、`cmd/trace`、`cmd/sync`）与浏览器（`web/`，含 `?relay=` 跨设备） | 随仓库公开 | 见 §3；浏览器验收脚本见 §5 |
 | 三分钟录像 | 脚本与旁白已完成（[DEMO_SCRIPT.md](DEMO_SCRIPT.md)） | **已降级为可选展示材料**（负责人决定，非验收要求） | 需要时按脚本录制 |
 | 限制说明 | 已完成：§4 | 随仓库公开 | — |
-| 外部试用 | 材料已完成（[TRIAL.md](TRIAL.md)） | **未开始**：需要负责人邀请两位开发者（B06） | 反馈到达后在此记录 |
+| 外部试用 | 材料已完成（[TRIAL.md](TRIAL.md)，含 §6.1 公开征集草稿与试用报告 issue 模板） | **未开始**：负责人直接邀请，或按 TRIAL §6.1 公开征集（B06） | 反馈到达后在此记录 |
 | registry 发布 | 0.2.0 候选就绪（`moon.mod` = 0.2.0） | **0.1.0 已发布**（2026-12-09）；0.2.0 待发布 | https://mooncakes.io/docs/kkkkikun/moonbit-crdt；0.1.0 消费者 `moon add` 实测运行输出 `3` |
 | GitHub Release | 0.2.0 候选包已打包 | **v0.1.0 pre-release 已公开**；v0.2.0 待发布 | 0.1.0 附件 SHA-256 `f11ba1c4…`；https://github.com/kkkkikun/moonbit-crdt/releases/tag/v0.1.0 |
 | 赛事报名 | 已提交申报书 | **已通过报名初审**（新项目申报-参与季度评选） | [PROPOSAL.md](PROPOSAL.md)；组委会初审通过邮件 |

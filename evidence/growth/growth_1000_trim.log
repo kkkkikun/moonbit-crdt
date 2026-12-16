@@ -1,0 +1,1 @@
+growth steps=1000 policy=trim alive=2000 tombstones_a=201 tombstones_b=201 tombstones_after_policy_a=201 tombstones_after_policy_b=201 reclaimed_a=0 reclaimed_b=0 log_a=0 log_b=0 snapshot_v1_bytes=126795 snapshot_v2_bytes=127516 catchup_bytes=369929 catchup_fallback=true pair_replies=42 pair_fallbacks=1 recovery_median_ms=50 recovery_samples=7 converged=true

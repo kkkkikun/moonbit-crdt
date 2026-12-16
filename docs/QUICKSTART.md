@@ -41,10 +41,10 @@ todo	A@4	Second
 优先从 MoonBit registry 安装（目录需已是一个 MoonBit 模块：先 `moon new consumer` 或手写 `moon.mod`，否则 `moon add` 报 `not in a Moon project`；2026-12-11 实测）：
 
 ```sh
-moon add kkkkikun/moonbit-crdt@0.1.0
+moon add kkkkikun/moonbit-crdt@0.2.0
 ```
 
-`0.1.0` 是当前已发布版本；`main` 上的 `0.2.0` 候选已就绪，发布后同一条命令改用 `@0.2.0`。
+`0.2.0` 是当前已发布版本，`0.1.0` 仍可安装。
 
 如果所在环境无法访问 registry（离线或只配置了镜像），把本仓库和一个空消费模块放进同一个 workspace；workspace 会用本地源码代替 registry。
 
@@ -57,7 +57,7 @@ bash tools/consumer_smoke.sh
 参赛候选另提供源码归档与空目录安装验收：
 
 ```sh
-bash tools/make_candidate.sh          # dist/moonbit-crdt-0.1.0-candidate.tar.gz (+ .sha256)
+bash tools/make_candidate.sh          # dist/moonbit-crdt-0.2.0-candidate.tar.gz (+ .sha256)
 bash tools/candidate_install_smoke.sh # 解压、校验、独立消费者、包内 cmd/trace
 ```
 
@@ -80,7 +80,7 @@ version = "0.1.0"
 license = "Apache-2.0"
 
 import {
-  "kkkkikun/moonbit-crdt@0.1.0",
+  "kkkkikun/moonbit-crdt@0.2.0",
 }
 ```
 
@@ -136,7 +136,7 @@ todo	C@1	Consumer card v2
 
 （同样省略了空标签列末尾的制表符。）
 
-注意：`@version` 在 workspace 内被忽略，依赖从本地源码解析；这是 registry 不可达时的本地替代方式。registry 可达时，外部项目直接用 `moon add kkkkikun/moonbit-crdt@0.1.0`，无需 workspace。
+注意：`@version` 在 workspace 内被忽略，依赖从本地源码解析；这是 registry 不可达时的本地替代方式。registry 可达时，外部项目直接用 `moon add kkkkikun/moonbit-crdt@0.2.0`，无需 workspace。
 
 ## 3. 浏览器宿主（B01–B03）
 
@@ -244,7 +244,7 @@ python3 tools/trace_diff.py --cases 200 --seed 20261124 \
 - 列内顺序按 `(列名, 卡片 ID)` 稳定排序，尚未提供拖拽精确排序。
 - 浏览器宿主已接入库的增量同步（见 §8）；跨设备传输经 relay 已实现并验收（浏览器 + CLI 两个副本，断线期间各编辑一卡，重连后收敛；`tools/cross_device_smoke.cjs` 输出 `[ok] cross-device smoke`，2026-12-11 实测），尚未经真人试用。
 - 变更日志在调用 `Session::forget_history` 前会持续增长；历史压缩由宿主认证屏障触发（§8 与 `docs/HISTORY_COMPACTION_RFC.md`）：只回收屏障覆盖的墓碑与自有历史，屏障外永不回收，旧式 v1 墓碑不回收。
-- 外部接入优先使用 registry（当前 0.1.0，0.2.0 待发布）；registry 不可达时用 workspace。真人试用尚未发生。
+- 外部接入优先使用 registry（当前 0.2.0）；registry 不可达时用 workspace。真人试用尚未发生。
 
 ## 7. 全量基线（C01）
 
@@ -253,6 +253,16 @@ moon run cmd/loads
 ```
 
 依次运行小看板、大看板单卡变更、长期离线追赶三种固定负载（seed `20261204`），打印快照字节、恢复/合并耗时与收敛断言；同一条命令还打印 C02 的三种增量负载。环境、原始输出和解释见 [BASELINE.md](BASELINE.md)。数字只与同机同次运行比较。
+
+### 7.1 历史增长与保留策略（F04）
+
+```sh
+moon run cmd/growth -- --steps 1000 --policy reclaim   # 单格：none / trim / reclaim
+bash tools/growth_bench.sh                             # 1k / 10k / 100k 步 × 三种策略，约 20 分钟
+GROWTH_STEPS=1000 bash tools/growth_bench.sh /tmp/growth   # 烟测：只跑 1k
+```
+
+固定 2,000 卡与种子，每 50 步成对同步一次、每 500 步执行一次保留策略：`none` 不裁剪，`trim` 裁掉对端已确认的日志前缀（`Session::trim_history`），`reclaim` 用对端认证的屏障压缩并回收墓碑。每格记录存活卡、墓碑（策略执行后与收尾同步后）、日志项、快照字节、落后副本的追赶字节、成对同步中的回退次数、恢复耗时中位数，脚本另记墙钟时间与峰值内存；1,000 步的终态视图与独立的 Python 参考逐字节比对。结果默认写入 `evidence/growth/`，是带日期的测量（文件头记代码指纹与工具链），不进门禁清单；原始数据与解读见 [BASELINE.md](BASELINE.md)。
 
 ## 8. 增量同步（C02）
 
@@ -263,7 +273,7 @@ let reply = b.answer_sync(a.sync_request())
 let _ = a.apply_sync_reply(reply)  // 或直接用 sync_pair(a, b)
 ```
 
-协议是 `moonboard-sync-request-v1` / `moonboard-sync-reply-v1` 文本：请求列出每个 writer 已应用的序号；回答按卡只发最新状态（删除发墓碑）。首次同步、历史为空或请求落在已裁剪断档时，回答回退为一次全量快照并把进度推进到该时钟。变更序号取本地写入时钟，重启后严格递增，不复用。`Session::history_length` / `forget_history` 用于观察和模拟历史裁剪。同步是成对的：每个副本只回答自己的 writer，只导入过快照的副本不能替第三方转发另一个 writer 的历史。一条回复只对产生它的请求有效：请求携带请求者已应用的序号，回答按这些序号裁剪；把回复转交另一个副本会让它跳过未确认的变更，旧回复重投只应回到原请求者。实测边界：2,000 卡的单卡变更回复 338 B、应用 66 µs；长离线大面积变更时增量可能大于全量快照，见 BASELINE。`moon run cmd/sync` 用 20 卡演示“增量 → 丢历史回退 → 恢复增量”，任一步视图不符即退出 1；收益、代价和待规划者确认的年度优化选项见 [PHASE_C.md](PHASE_C.md)。`python3 tools/sync_fault_injection.py` 在临时副本注入“删除不再记录墓碑”和“去掉历史断档回退”两个缺陷，要求对应测试失败并点名，实测输出 `[verdict] 2/2 sync faults detected`；`python3 tools/compaction_fault_injection.py` 同样注入“回收无视屏障”和“移除回归重置”两个缺陷，要求 S3-2 未覆盖墓碑与 S3-3 I2/I3 测试失败并点名，实测输出 `[verdict] 2/2 compaction faults detected`。
+协议是 `moonboard-sync-request-v1` / `moonboard-sync-reply-v1` 文本：请求列出每个 writer 已应用的序号；回答按卡只发最新状态（删除发墓碑）。首次同步、历史为空或请求方水位低于日志的裁剪水位时，回答回退为一次全量快照并把进度推进到该时钟。裁剪水位由 `compact`、回归重置或 `forget_history` 记录，并随 `export_history` 的可选 `floor` 行保存；自身序号不连续（同步后时钟被对端抬高）不会被误判为断档，已追平的对端在压缩后仍得到增量应答。变更序号取本地写入时钟，重启后严格递增，不复用。`Session::history_length` / `forget_history` 用于观察和模拟历史裁剪。同步是成对的：每个副本只回答自己的 writer，只导入过快照的副本不能替第三方转发另一个 writer 的历史。一条回复只对产生它的请求有效：请求携带请求者已应用的序号，回答按这些序号裁剪；把回复转交另一个副本会让它跳过未确认的变更，旧回复重投只应回到原请求者。实测边界：2,000 卡的单卡变更回复 338 B、应用 66 µs；长离线大面积变更时增量可能大于全量快照，见 BASELINE。`moon run cmd/sync` 用 20 卡演示“增量 → 丢历史回退 → 恢复增量”，任一步视图不符即退出 1；收益、代价和待规划者确认的年度优化选项见 [PHASE_C.md](PHASE_C.md)。`python3 tools/sync_fault_injection.py` 在临时副本注入“删除不再记录墓碑”“去掉历史断档回退”和“裁剪后的日志按首条判定断档”三个缺陷，要求对应测试失败并点名，实测输出 `[verdict] 3/3 sync faults detected`；`python3 tools/compaction_fault_injection.py` 同样注入“回收无视屏障”和“移除回归重置”两个缺陷，要求 S3-2 未覆盖墓碑与 S3-3 I2/I3 测试失败并点名，实测输出 `[verdict] 2/2 compaction faults detected`。
 
 浏览器入口（`cmd/web`）注册同一套同步接口，`web/host.js` 已接入：
 
@@ -274,7 +284,7 @@ let _ = a.apply_sync_reply(reply)  // 或直接用 sync_pair(a, b)
 | `moonSyncApply(record, writer, reply, progress)` | 应用回复；成功时返回 `ok`、`progress <writer> <seq>` 行、`record` 行与本机记录；失败时只返回 `error <原因>`，宿主保持原记录与进度 |
 | `moonSyncSeen(record, writer, peer, progress)` | 读取对某个 writer 已应用的序号 |
 
-`progress` 与 `history` 是宿主与记录同事务保存的进度块与保留变更日志（`progress` 每行 `progress <writer> <seq>`，`history` 单行转义载荷）。`moonMutateState` 返回与 `moonSyncApply` 相同的信封，并在进度行与 `record` 之间多一行 `history <payload>`，两个信封由同一个宿主解析器处理。入口逻辑在 `cmd/web/entry`，测试用 `moon test --target js cmd/web/entry` 运行。
+`progress` 与 `history` 是宿主与记录同事务保存的进度块与保留变更日志（`progress` 每行 `progress <writer> <seq>`，`history` 单行转义载荷；日志被裁剪后载荷多一行可选的 `floor <seq>`，旧版读取方忽略它）。`moonMutateState` 返回与 `moonSyncApply` 相同的信封，并在进度行与 `record` 之间多一行 `history <payload>`，两个信封由同一个宿主解析器处理。入口逻辑在 `cmd/web/entry`，测试用 `moon test --target js cmd/web/entry` 运行。
 
 ## 9. WebSocket relay（S2-2）
 
