@@ -244,6 +244,12 @@ pub fn Board::tombstone(self : Board, id : String) -> Tombstone? {
 }
 
 ///|
+/// Number of deletion tombstones currently held (F04 load metrics).
+pub fn Board::tombstone_count(self : Board) -> Int {
+  self.deleted.length()
+}
+
+///|
 /// The compaction barrier certified by the host: `barrier[writer]` is the
 /// sequence number up to which every replica has applied `writer`'s
 /// operations (S3-1 RFC §3).  Empty until the host certifies one.

@@ -148,6 +148,16 @@ Install with `moon add kkkkikun/moonbit-crdt@0.2.0`.
   330 ms 降到约 26 ms（本机、debug 构建、改动前后各两轮，见
   `docs/BASELINE.md`）。
 
+### Added
+
+- `Session::trim_history(floor)`：不需要屏障的日志裁剪，返回裁掉的条目数；
+  `Board::tombstone_count`。
+- `cmd/growth` 与 `tools/growth_bench.sh`：固定 2,000 卡的历史增长基准，
+  比较不压缩、仅裁日志、认证回收三种策略在 1 千 / 1 万 / 10 万步下的存活卡、
+  墓碑、日志项、快照字节、追赶字节、回退次数、恢复耗时、墙钟与峰值内存；
+  1,000 步的终态与独立 Python 参考逐字节一致。CI 以 `GROWTH_STEPS=1000`
+  运行烟测。
+
 ## Unreleased — 赛事合规与可追溯性（2026-12-09）
 
 ### Added

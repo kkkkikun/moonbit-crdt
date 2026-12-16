@@ -206,6 +206,27 @@ pub fn Session::history_length(self : Session) -> Int {
 }
 
 ///|
+/// Drops retained change-log entries with `seq <= floor` (F04; S3-1 RFC
+/// §4.1) and returns how many were dropped.  This needs no barrier: a peer
+/// whose watermark is below the floor gets the existing full-snapshot
+/// fallback, and peers at or above it keep getting incremental replies.  The
+/// board, tombstones and progress are untouched — use `compact` for tombstone
+/// reclamation.  Pass only what the peers have confirmed: entries the floor
+/// covers are gone for every replica that has not applied them yet.
+pub fn Session::trim_history(self : Session, floor : Int64) -> Int {
+  let kept = []
+  for change in self.history.iter() {
+    if change.seq > floor {
+      kept.push(change)
+    }
+  }
+  let dropped = self.history.length() - kept.length()
+  self.history = kept
+  self.raise_history_floor(floor)
+  dropped
+}
+
+///|
 /// Drops the retained change log while keeping the merged board and the
 /// per-writer progress.  A later request that needs the dropped range is
 /// answered with a full snapshot instead; a peer that already has every

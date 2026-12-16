@@ -221,6 +221,16 @@ jobs:
           export PATH="$HOME/.moon/bin:$PATH"
           bash tools/consumer_smoke.sh
 
+      # F04: the history-growth harness at its smallest horizon.  The full
+      # 1k/10k/100k matrix is a dated measurement (docs/BASELINE.md), not a CI
+      # step; this proves the harness runs under all three retention policies,
+      # its internal assertions hold, and its final fields agree with the
+      # independent board model.
+      - name: History-growth harness (1000-step smoke + independent model check)
+        run: |
+          export PATH="$HOME/.moon/bin:$PATH"
+          GROWTH_STEPS=1000 bash tools/growth_bench.sh "${RUNNER_TEMP}/growth"
+
       # S4-2: the doc site is static HTML; every local href/src and anchor
       # must resolve, and every page must carry the same seven navigation
       # links.  The examples page quotes the output of

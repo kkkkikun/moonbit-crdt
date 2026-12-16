@@ -254,6 +254,16 @@ moon run cmd/loads
 
 依次运行小看板、大看板单卡变更、长期离线追赶三种固定负载（seed `20261204`），打印快照字节、恢复/合并耗时与收敛断言；同一条命令还打印 C02 的三种增量负载。环境、原始输出和解释见 [BASELINE.md](BASELINE.md)。数字只与同机同次运行比较。
 
+### 7.1 历史增长与保留策略（F04）
+
+```sh
+moon run cmd/growth -- --steps 1000 --policy reclaim   # 单格：none / trim / reclaim
+bash tools/growth_bench.sh                             # 1k / 10k / 100k 步 × 三种策略，约 20 分钟
+GROWTH_STEPS=1000 bash tools/growth_bench.sh /tmp/growth   # 烟测：只跑 1k
+```
+
+固定 2,000 卡与种子，每 50 步成对同步一次、每 500 步执行一次保留策略：`none` 不裁剪，`trim` 裁掉对端已确认的日志前缀（`Session::trim_history`），`reclaim` 用对端认证的屏障压缩并回收墓碑。每格记录存活卡、墓碑（策略执行后与收尾同步后）、日志项、快照字节、落后副本的追赶字节、成对同步中的回退次数、恢复耗时中位数，脚本另记墙钟时间与峰值内存；1,000 步的终态视图与独立的 Python 参考逐字节比对。结果默认写入 `evidence/growth/`，是带日期的测量（文件头记代码指纹与工具链），不进门禁清单；原始数据与解读见 [BASELINE.md](BASELINE.md)。
+
 ## 8. 增量同步（C02）
 
 两个同文档会话可以只交换各自缺少的变更：
