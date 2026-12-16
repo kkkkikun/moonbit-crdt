@@ -44,7 +44,7 @@ F00–F03 与发布文档在 `release/0.2.0`，代码与 `docs/public-0.2.0` 顶
 
 **证据的两种保存方式。** 门禁清单里的日志每次改代码都重生成；增长矩阵要 11 分钟，作为带日期的测量保存（`evidence/growth/`，文件头记代码指纹与工具链），不进门禁清单。
 
-**没有做的事。** 没有改增量应答里删除负载的格式（需规划者决定，见第 7 节）；没有改回退快照的单行转义（P1 的范围）；没有重写解码器（见第 7 节）。
+**没有做的事。** 没有改增量应答里删除负载的格式（需规划者决定，见第 7 节）；没有改回退快照的单行转义（P1 的范围）。解码器只在临时副本里做了原型并实测（第 5 节），没有合入分支，是否改动由 7.2 决定。
 
 ## 4. 测试与复现命令
 
@@ -84,10 +84,39 @@ bash tools/growth_bench.sh                                # 9 格，约 11 分�
 
 解读见 `docs/BASELINE.md`“F04 历史增长与保留策略”。独立模型核对：1,000 步终态的 2,000 卡视图与 Python 参考逐字节相同。
 
+**解码器原型的对照**（同日，临时副本，未合并）。原型只改解码循环：三张 `Map` 就地写入、结束时一次组装（附录 A，约 30 行），其余代码与 `46ca093` 相同，95 个测试全过。原型、探针与原始日志保存在本地分支 `exp/decoder-proto`（`8d0a78a`），没有推送。
+
+探针（`cmd/decodeprobe`）：单写者建 2,000 张存活卡，再建 N 张卡并删除，得到 N 个带写者与序号的墓碑；对同一份 v2 快照做 7 次 `decode_snapshot` + `Session::start`，取中位数。两种解码器的输入相同（快照的 FNV-1a 一致）。
+
+| 墓碑数 | 快照 v2（字节） | 现有解码器 | 原型 |
+|---|---|---|---|
+| 0 | 115,632 | 46 ms | 13 ms |
+| 201 | 130,999 | 57 ms | 18 ms |
+| 1,015 | 193,692 | 110 ms | 19 ms |
+| 2,009 | 271,224 | 174 ms | 30 ms |
+| 9,988 | 923,528 | 2,913 ms | 125 ms |
+| 19,861 | 1,752,848 | 13,162 ms | 110 ms |
+
+用原型跑同一 9 格矩阵（同一种子与负载，独立模型核对的 SHA-256 不变）。除墙钟、峰值内存、恢复耗时三列外，其余 153 个单元格与上面的矩阵逐项相同。
+
+| 步数 | 策略 | 墙钟（基线 → 原型） | 恢复中位数（基线 → 原型） |
+|---|---|---|---|
+| 1 千 | none | 1.2 → 0.78 s | 49 → 8 ms |
+| 1 千 | trim | 1.3 → 0.76 s | 50 → 13 ms |
+| 1 千 | reclaim | 1.2 → 0.63 s | 41 → 8 ms |
+| 1 万 | none | 4.6 → 2.9 s | 197 → 15 ms |
+| 1 万 | trim | 4.2 → 2.4 s | 189 → 12 ms |
+| 1 万 | reclaim | 3.1 → 2.0 s | 92 → 9 ms |
+| 10 万 | none | 317 → 204 s | 13,224 → 113 ms |
+| 10 万 | trim | 252 → 153 s | 12,370 → 121 ms |
+| 10 万 | reclaim | 95 → 69 s | 2,951 → 60 ms |
+
+两点说明。墙钟不是受控对比，只作参考。按恢复采样推算，不压缩一格应省 92 秒，实测省了 114 秒；`trim` 一格连同收尾时落后副本两次回退拉取的解码应省 111 秒，实测省了 99 秒；`reclaim` 一格推算与实测都是 27 秒。两次运行之间有十几秒的波动。峰值内存同理：10 万步为 687 → 631 MB（none）、563 → 471 MB（trim）、407 → 376 MB（reclaim），但 1 千步各格也降了近四成，而那里的解码不到 50 ms，受回收时机影响。原型在 9,988 与 19,861 个墓碑两格的解码耗时持平（125 与 110 ms），是毫秒计时下的波动。这些数字同样来自 debug 构建。
+
 ## 6. 尚未解决的问题
 
 1. **另一写者的墓碑无法回收。** 增量应答里的删除不带写者与序号，多写者下墓碑只增不减；认证回收只能减半。
-2. **恢复耗时随墓碑数超线性增长。** 10 万步不压缩时重新打开要 13.2 秒。解码器每读一行复制整张 `Map` 是读代码得出的判断，未做性能剖析。
+2. **恢复耗时随墓碑数超线性增长。** 10 万步不压缩时重新打开要 13.2 秒。原因是解码器每读一行复制整张 `Map`，已用原型实测确认（第 5 节）：只改解码循环后降到 113 ms。原型没有合入，等 7.2 的结论。
 3. **回退快照有约 45% 的转义开销。** 整份快照被编码成一行。
 4. **恢复耗时是 debug 构建的数字。** 没有测 release 构建。
 5. **v2 轨迹没有独立参考模型。**
@@ -113,17 +142,17 @@ bash tools/growth_bench.sh                                # 9 格，约 11 分�
 
 ### 7.2 年度优化范围与收益目标（C04 / D02）
 
-1. **最小复现**：`bash tools/growth_bench.sh` 与 `moon run cmd/loads`。
+1. **最小复现**：`bash tools/growth_bench.sh` 与 `moon run cmd/loads`。解码器的部分：`moon run cmd/decodeprobe -- --cards 2000 --tombstones 19861`（分支 `exp/decoder-proto`）。
 2. **可选方案**：
    - B1 P1：按变更卡占比选全量或增量，并把回退快照改为原始多行块。
    - B2 解码器不再逐行复制 `Map`，配合 7.1 让墓碑可以清零。
    - B3 不设专项，只随缺陷修复改进。
 3. **收益与代价**（基于第 5 节）：
    - B1：回退字节约 −45%。P1 的耗时动机已被等价改动削弱（长离线增量 330 → 26 ms）。代价是应答格式变更和阈值定义。
-   - B2：解码是恢复耗时的主因。把逐行复制改为一次建表后，预期恢复回到与行数成线性，这一点未测。代价是重写解码器，必须保住严格校验和全部错误路径的测试。
-   - B3：零成本，10 万步后 13 秒的重新打开时间留在产品里。
+   - B2：解码是恢复耗时的主因，原型已实测。10 万步三种策略的恢复中位数 13,224 / 12,370 / 2,951 ms → 113 / 121 / 60 ms，1 万步时不超过 15 ms。改动约 30 行，只动解码循环（附录 A），不改格式、不改合并语义，矩阵的其余 153 个单元格不变，95 个测试全过。转正时要补的事：重复 `card` 或 `del` 行的回归测试（现有行为是最后一行为准，原型按同样的 `Map.set` 保持，但没有专门的测试），以及在分支上重生成证据。它不触碰同步应答路径。
+   - B3：零成本，10 万步后 13 秒的重新打开时间留在产品里，而修复它的改动已经写好并量过。
 4. **兼容性与用户数据**：B1 改应答格式；B2 不改格式也不改语义；B3 无影响。
-5. **推荐先做 B2**：不改任何格式，收益最确定，现有矩阵可直接验收。B1 押后到出现真实的回退带宽问题。建议的验收目标：收益目标——10 万步负载下任一策略的恢复中位数 ≤ 200 ms；单卡退化上限——已追平对端的单卡变更回复 ≤ 400 B、应用 ≤ 100 µs（现基线 338 B / 66 µs），压缩后不退化（I5）。
+5. **推荐先做 B2**：不改任何格式，收益已实测，现有矩阵可直接验收。B1 押后到出现真实的回退带宽问题。建议的验收目标：收益目标——10 万步负载下任一策略的恢复中位数 ≤ 200 ms（原型 60–121 ms，留有余量）；单卡退化上限——已追平对端的单卡变更回复 ≤ 400 B、应用 ≤ 100 µs（现基线 338 B / 66 µs），压缩后不退化（I5）。
 
 ### 7.3 已记录、仍待确认的事项
 
@@ -136,6 +165,61 @@ bash tools/growth_bench.sh                                # 9 格，约 11 分�
 1. **发布 0.2.0**（负责人确认后）：合并 PR #44、打 `v0.2.0`、`moon publish`、GitHub release；用 registry 的 0.2.0 生成快照样本接入 `upgrade_test`；按 F01 的记录用发布样本重跑认证与恢复路径。
 2. **F04 合入**：PR #44 合并后把 `feat/f04-growth` 变基到 main 并开 PR。
 3. **7.1 的结论落地**：不依赖 C03，约一个工作日量级，含固定样本、升级测试和矩阵复跑。
-4. **7.2 的结论落地**：解码器改动作为 D02 的首个候选，用现有矩阵验收。
+4. **7.2 的结论落地**：解码器改动作为 D02 的首个候选，用现有矩阵验收；原型在本地分支 `exp/decoder-proto`（`8d0a78a`），转正时补重复 id 行的回归测试并重生成证据。
 5. **B06**：公开征集帖与定向接触由负责人发出；补一个 GitHub 试用报告 issue 模板，让试用不依赖熟人。
 6. **C03 → C04 → D02、F05、D03** 沿原依赖推进；C04 需要在当前代码上重跑 P1 原型后再比较。
+
+## 附录 A　解码器原型的改动
+
+相对 `46ca093` 的全部代码改动，只列增删的行（分支 `exp/decoder-proto` 里有完整文件）。`Board` 的字段是私有的，所以多了一个包内的构造函数；循环里每条 `return SnapshotResult::Failed(...)` 和字段数的校验都留在原处。
+
+`snapshot.mbt`：
+
+```diff
+-  let mut board = Board::new(doc_id).with_clock_hint(clock_hint)
++  let cards : Map[String, Card] = Map([])
++  let deleted : Map[String, Tombstone] = Map([])
++  let compact : Map[String, Int64] = Map([])
+-        board = board.with_deleted_by(id, writer, seq)
++        deleted.set(id, Tombstone::new(writer, seq))
+-        board = board.with_deleted(id)
++        deleted.set(id, Tombstone::new("", 0L))
+-      let one : Map[String, Int64] = Map([(writer, seq)])
+-      board = board.with_compact_barrier(one)
++      match compact.get(writer) {
++        Some(current) => if seq > current { compact.set(writer, seq) }
++        None => compact.set(writer, seq)
++      }
+-      board = board.with_card(id, card)
++      cards.set(id, card)
+-  SnapshotResult::Decoded(board)
++  SnapshotResult::Decoded(
++    Board::from_parts(doc_id, clock_hint, cards, deleted, compact),
++  )
+```
+
+`board.mbt`：
+
+```diff
++/// Builds a board from maps the caller has already filled; the result owns
++/// them (decoder prototype: the decoder fills the maps in place).
++fn Board::from_parts(
++  doc_id : String,
++  clock_hint : Int64,
++  cards : Map[String, Card],
++  deleted : Map[String, Tombstone],
++  compact : Map[String, Int64],
++) -> Board {
++  Board::{
++    doc_id,
++    clock_hint,
++    cards,
++    deleted,
++    compact,
++  }
++}
++
++///|
+```
+
+探针 `cmd/decodeprobe/main.mbt` 约 150 行：`Session::start` 后创建 `--cards` 张卡，再创建并删除 `--tombstones` 张卡，`export_snapshot_v2()`，然后对 `decode_snapshot` 与 `Session::start` 分别计时 `--samples` 次（默认 7），输出中位数、快照字节数、解码出的卡与墓碑数和快照的 FNV-1a。复现矩阵：在原型上 `bash tools/growth_bench.sh <dir>`，原始输出即分支里的 `docs/prototypes/decoder-inplace/summary.txt`。
