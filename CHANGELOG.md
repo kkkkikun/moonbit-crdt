@@ -128,6 +128,26 @@ Install with `moon add kkkkikun/moonbit-crdt@0.2.0`.
   快照体积与恢复耗时随之增长。
 - RFC §9 冲突裁决按默认「删除胜」实现，待规划者确认。
 
+## Unreleased — 历史水位与历史增长基准（2026-12-16）
+
+### Fixed
+
+- **裁剪后的虚假断档**：`Session::compact`、回归重置或 `Session::forget_history`
+  之后，已追平的对端在下一次同步仍会收到一次全量快照。断档判定原以日志最老
+  一条推断裁剪位置并假定自身序号连续，而同步把会话时钟抬到对端时钟提示后，
+  自身序号会跳号。现在会话显式记录裁剪水位，按“请求方水位是否低于水位”判定；
+  水位随 `export_history` 的可选 `floor` 行保存（旧版读取方忽略该行，没有该行
+  的导入不会降低水位）。合并结果与应答格式不变。
+- 同步故障注入新增第三个变体（把旧判定重新注入），由 `history_floor_test.mbt`
+  的回归用例捕获，实测 `[verdict] 3/3 sync faults detected`。
+
+### Changed（等价改动）
+
+- 编码、反转义与视图渲染改用 `StringBuilder`，`answer_sync` 从变更日志尾部
+  反向扫描到请求方水位为止，输出逐字节不变。长离线大面积变更的增量交换从约
+  330 ms 降到约 26 ms（本机、debug 构建、改动前后各两轮，见
+  `docs/BASELINE.md`）。
+
 ## Unreleased — 赛事合规与可追溯性（2026-12-09）
 
 ### Added

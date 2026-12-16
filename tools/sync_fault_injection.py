@@ -10,7 +10,11 @@ Mutants:
   * delete propagation — `delete_card` no longer records the tombstone, so an
     incremental reply cannot tell the peer that the card disappeared;
   * history-gap fallback — the reply no longer falls back to a snapshot when
-    the requested sequence is older than the retained log.
+    the requested sequence is older than the retained log;
+  * history floor — a trimmed log is judged by its first entry again instead
+    of its floor.  Own sequence numbers skip values once a sync raises the
+    session clock, so that test reports a gap where there is none and sends
+    a full snapshot to a peer that only lacks one change (F04).
 
 Usage:
     python3 tools/sync_fault_injection.py
@@ -43,9 +47,16 @@ MUTANTS = [
     {
         "name": "history-gap fallback",
         "file": "sync.mbt",
-        "old": "let mut fallback = n == 0L || self.history.length() == 0 || oldest > n + 1L",
-        "new": "let mut fallback = n == 0L || self.history.length() == 0",
+        "old": "let mut fallback = n == 0L || self.history_has_gap(n)",
+        "new": "let mut fallback = n == 0L",
         "test": "C02: a restarted replica with a history gap falls back to a snapshot",
+    },
+    {
+        "name": "history floor",
+        "file": "sync.mbt",
+        "old": "    return n < self.history_floor",
+        "new": "    return self.history.length() == 0 || self.history[0].seq > n + 1L",
+        "test": "F04: a compacted log whose first entry skips a sequence still answers incrementally",
     },
 ]
 

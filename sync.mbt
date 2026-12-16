@@ -159,7 +159,7 @@ pub fn Session::sync_decision(self : Session, request : String) -> SyncDecision 
   if self.requester_below_barrier(parsed.haves) {
     return SyncDecision::SyncRegression
   }
-  if self.history.length() == 0 || self.history[0].seq > n + 1L {
+  if self.history_has_gap(n) {
     return SyncDecision::SyncHistoryGap
   }
   SyncDecision::SyncIncremental
@@ -208,9 +208,42 @@ pub fn Session::history_length(self : Session) -> Int {
 ///|
 /// Drops the retained change log while keeping the merged board and the
 /// per-writer progress.  A later request that needs the dropped range is
-/// answered with a full snapshot instead.
+/// answered with a full snapshot instead; a peer that already has every
+/// change keeps getting incremental (possibly empty) replies.
 pub fn Session::forget_history(self : Session) -> Unit {
   self.history = []
+  self.raise_history_floor(self.synced_through_value(self.writer))
+}
+
+///|
+/// True when the retained change log may be missing changes the requester
+/// has not applied, so that it cannot be answered incrementally.  Own
+/// sequence numbers are not contiguous — a sync can raise the session clock
+/// to the peer's clock hint, so the next write skips numbers — so once
+/// anything was trimmed the first retained entry says nothing about what is
+/// gone: only the floor does.
+fn Session::history_has_gap(self : Session, n : Int64) -> Bool {
+  if self.history_floor > 0L {
+    return n < self.history_floor
+  }
+  // No floor is known: nothing was trimmed in this session, or a host
+  // restored the log.  Judge by the first retained entry, as before.
+  if self.history.length() == 0 {
+    return true
+  }
+  self.history[0].seq > n + 1L
+}
+
+///|
+/// Records that every own change up to `floor` has left the change log, so
+/// the log is complete above it.  The floor never passes this writer's
+/// latest sequence: later writes always land above it.
+fn Session::raise_history_floor(self : Session, floor : Int64) -> Unit {
+  let latest = self.synced_through_value(self.writer)
+  let bound = if floor > latest { latest } else { floor }
+  if bound > self.history_floor {
+    self.history_floor = bound
+  }
 }
 
 ///|
@@ -223,6 +256,9 @@ const CHANGE_LOG_HEADER : String = "moonbit-crdt-change-log-v1"
 /// snapshots.
 pub fn Session::export_history(self : Session) -> String {
   let lines = [CHANGE_LOG_HEADER, "writer " + escape_field(self.writer)]
+  if self.history_floor > 0L {
+    lines.push("floor " + "\{self.history_floor}")
+  }
   for change in self.history.iter() {
     match change.card {
       Some(card) => lines.push(
@@ -287,6 +323,9 @@ fn parse_history_change(line : String, doc : String) -> Change? {
 /// Restores a retained change log from `export_history`.  Only entries by this
 /// replica's own writer and within its clock are accepted; malformed lines and
 /// foreign logs are ignored, and entries are kept in ascending sequence order.
+/// A `floor` line — written by `export_history` once the log was trimmed —
+/// restores the floor when the imported log is all there is, or when a wider
+/// export reaches the current floor; an import without one never lowers it.
 pub fn Session::import_history(self : Session, text : String) -> Unit {
   let lines = snapshot_lines_of(text)
   if lines.length() < 3 || lines[0] != CHANGE_LOG_HEADER {
@@ -302,8 +341,22 @@ pub fn Session::import_history(self : Session, text : String) -> Unit {
     }
     None => return
   }
-  let entries = []
+  let had_entries = self.history.length() > 0
+  let mut imported_floor : Int64? = None
   let mut i = 2
+  if i < lines.length() {
+    let fields = split_fields(lines[i])
+    if fields.length() == 2 && fields[0] == "floor" {
+      match parse_i64(fields[1]) {
+        Some(v) => if v >= 0L && v <= self.clock {
+          imported_floor = Some(v)
+        }
+        None => ()
+      }
+      i = i + 1
+    }
+  }
+  let entries = []
   while i < lines.length() && lines[i] != "end" {
     match parse_history_change(lines[i], self.board.doc_id) {
       Some(change) => {
@@ -330,7 +383,25 @@ pub fn Session::import_history(self : Session, text : String) -> Unit {
       merged.insert(pos, entry)
     }
   }
+  let newest = if merged.length() > 0 {
+    Some(merged[merged.length() - 1].seq)
+  } else {
+    None
+  }
   self.history = merged
+  match (imported_floor, newest) {
+    (Some(floor), Some(last)) => {
+      // An empty log before the import means the imported log is all there
+      // is (a host restored it, or it was trimmed to nothing), so its floor
+      // is exact.  Otherwise only a wider export that reaches the current
+      // floor may lower it: anything else could leave a hole in between.
+      if !had_entries ||
+        (floor < self.history_floor && last >= self.history_floor) {
+        self.history_floor = floor
+      }
+    }
+    _ => ()
+  }
 }
 
 ///|
@@ -513,12 +584,7 @@ fn Session::answer_sync_impl(self : Session, request : String, v2 : Bool) -> Str
     Some(v) => v
     None => 0L
   }
-  let oldest = if self.history.length() > 0 {
-    self.history[0].seq
-  } else {
-    0L
-  }
-  let mut fallback = n == 0L || self.history.length() == 0 || oldest > n + 1L
+  let mut fallback = n == 0L || self.history_has_gap(n)
   // A requester whose progress falls below this replica's compaction
   // barrier in any writer is regressed; its own history hole may not
   // reveal it, because the hole check only covers the responder's own

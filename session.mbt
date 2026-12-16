@@ -79,6 +79,9 @@ pub struct Session {
   mut history : Array[Change]
   seen : Map[String, Int64]
   mut reset_dropped : Int
+  // The highest own sequence number known to have left `history`: the log is
+  // complete above it.  See `Session::raise_history_floor` in sync.mbt.
+  priv mut history_floor : Int64
 }
 
 ///|
@@ -96,6 +99,7 @@ pub fn Session::start(board : Board, identity : ReplicaIdentity) -> Session {
     history: [],
     seen: Map([]),
     reset_dropped: 0,
+    history_floor: 0L,
   }
 }
 
@@ -333,6 +337,7 @@ pub fn Session::compact(self : Session, barrier : Map[String, Int64]) -> Compact
   }
   let dropped_log = self.history.length() - kept.length()
   self.history = kept
+  self.raise_history_floor(own_floor)
   let (board, reclaimed) = self.board.reclaim_tombstones(barrier)
   self.board = board.with_compact_barrier(barrier)
   CompactResult::Compacted(CompactReport::{ tombstones: reclaimed, log_entries: dropped_log })
@@ -438,6 +443,7 @@ fn Session::reset_for_barrier(
     }
   }
   self.history = kept
+  self.raise_history_floor(own_floor)
   self.board = Board::merge(filtered, snapshot)
   for (writer, seq) in barrier.iter() {
     self.advance_seen(writer, seq)

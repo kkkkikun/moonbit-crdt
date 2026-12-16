@@ -124,7 +124,7 @@ moon run cmd/trace -- "$(cat samples/trace_recovery_v2.txt)"
 #     (this library vs mizchi/converge@0.3.1); first run needs mooncakes.io
 bash tools/ecosystem_compare.sh
 
-# 3. run the test suite (86 tests: 43 unit + 10 property + 33 regression)
+# 3. run the test suite (93 tests: 43 unit + 10 property + 40 regression)
 moon test
 
 # 3c. the relay suite (S2-2, native target; gated by tools/check_relay_tests.py)
@@ -144,7 +144,8 @@ python3 tools/fuzz_diff.py --cases 2500 --seed 20261124
 # 6. check that the harness would actually catch a defect (fault injection)
 python3 tools/fault_injection.py --project . --work /tmp/c05_fault_injection
 
-# 6b. check that the C02 sync tests catch a broken delete or fallback
+# 6b. check that the sync tests catch a broken delete, a missing fallback
+#     or a trimmed log judged by its first entry
 python3 tools/sync_fault_injection.py
 
 # 6c. check that the S3 compaction tests catch a reclaim-too-early or a
@@ -302,7 +303,7 @@ Total tests: 33, passed: 33, failed: 0.
 ```
 
 (That run predates the three regression tests added by the fourth review —
-**33 was the count at that time**; the current suite has **86**, and the number
+**33 was the count at that time**; the current suite has **93**, and the number
 in `evidence/moon_test.log` is the one that describes the current tree.)
 
 The last two lines matter more than the first one: the coverage report and the
@@ -322,8 +323,8 @@ drift from this document.
 
 ### 4.1 Unit tests — `crdt_test.mbt`
 
-Concrete semantics of every operation, pinned down one by one — **86 tests in
-total** (43 unit, 10 property, 33 regression).  `crdt_test.mbt` covers the four
+Concrete semantics of every operation, pinned down one by one — **93 tests in
+total** (43 unit, 10 property, 40 regression).  `crdt_test.mbt` covers the four
 primitives; `board_test.mbt` covers the v0.2 session, card merge, tags,
 deletion, snapshot v1, restart and clone paths (A02–A06) plus the B04
 application trace replay; `sync_test.mbt` covers C02 incremental sync
@@ -356,7 +357,15 @@ resets exactly once (one dropped edit, Y keeps both the offline title and the
 (version, barrier, `no-progress`/`regression`/`incremental` reasons, dropped
 count, final fields), an out-of-order stale pull that cannot resurrect the
 reclaimed card, duplicate deliveries, v1 compatibility, and tampered
-checkpoints that must fail the replay;
+checkpoints that must fail the replay; `history_floor_test.mbt` covers the
+F04 history floor: a compacted log whose first entry skips a sequence still
+answers incrementally, an empty compacted log answers a caught-up peer
+incrementally, a peer below the floor still gets the snapshot once, the
+exported change log carries its floor and a rebuilt session keeps it, a wider
+export lowers it while an import without a floor line never does, and
+`forget_history` keeps lagging peers on the snapshot path —
+`tools/sync_fault_injection.py` proves the first of these can fail by judging
+a trimmed log by its first entry again;
 `upgrade_test.mbt` reads the
 fixed v1 legacy snapshot and local record, catches up after a restart, and
 covers the dropped-history fallback (D01 local matrix); `sync_stress_test.mbt`
@@ -789,8 +798,8 @@ A triple whose category names are **outside** the whitelist
 sentence it happens to sit in:
 
 * **sum == the declared count → it is a compliant statement, not an error.**
-  "The 86 tests are organised as 43 unit suites, 10 property suites and 33
-  regression suites." adds up to 86, so the gate leaves it alone even though
+  "The 93 tests are organised as 43 unit suites, 10 property suites and 40
+  regression suites." adds up to 93, so the gate leaves it alone even though
   the category names are not on the whitelist;
 * **sum ≠ the declared count → it is a contradicting breakdown, and it is
   reported.** The scope of that rule is stated exactly, because it is bounded:
@@ -868,10 +877,10 @@ application, because a merge happens on every sync.
 
 | Benchmark | Time (mean ± σ) |
 |---|---|
-| `gcounter merge` (1000 entries) | **80.44 µs ± 4.71 µs** |
-| `orset merge` (1000 elements) | **196.98 µs ± 14.33 µs** |
-| `orset add` (1000 sequential adds) | **8.64 ms ± 1.31 ms** |
-| `lwwregister merge` (1000 keys) | **88.26 µs ± 5.15 µs** |
+| `gcounter merge` (1000 entries) | **84.86 µs ± 4.89 µs** |
+| `orset merge` (1000 elements) | **209.91 µs ± 21.70 µs** |
+| `orset add` (1000 sequential adds) | **8.12 ms ± 645.93 µs** |
+| `lwwregister merge` (1000 keys) | **94.55 µs ± 8.75 µs** |
 
 The benchmark names above are the ones `moon bench` prints. "1000 entries" means 1000
 distinct replica keys (one increment each) — a counter with a single key would make the
@@ -1005,6 +1014,7 @@ moonbit-crdt/
 ├── compaction_test.mbt          S3 compaction, regressed replicas, invariants I1–I8
 ├── certify_test.mbt             F01 host certification + old-backup recovery on a new device
 ├── recovery_test.mbt            F02 recovery trace replay, checkpoints and tamper failure
+├── history_floor_test.mbt       F04 history floor: trimmed logs are judged by their floor
 ├── upgrade_test.mbt             D01 upgrade matrix incl. the real published 0.1.0 snapshot
 ├── crdt_bench_test.mbt          benchmarks
 ├── cmd/main/                    runnable demonstration of the four primitives
@@ -1053,7 +1063,7 @@ moonbit-crdt/
 │   ├── fuzz_diff.py             differential fuzzing harness with shrinking
 │   ├── trace_diff.py            fixed-seed application-trace differential + shrinking
 │   ├── fault_injection.py       injects known defects, checks the harness fails
-│   ├── sync_fault_injection.py  sync tests must catch a dropped delete / bad fallback (C02)
+│   ├── sync_fault_injection.py  sync tests must catch a dropped delete / bad fallback / lost floor (C02, F04)
 │   ├── compaction_fault_injection.py  compaction tests must catch reclaim / reset defects (S3-4)
 │   ├── coverage_report.py       measures whether the traffic reaches the branches
 │   ├── provenance.py            computes the code fingerprint every log carries
