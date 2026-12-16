@@ -42,10 +42,11 @@ Install with `moon add kkkkikun/moonbit-crdt@0.1.0`.
 - Columns are ordered by `(column, card id)`; no drag-and-drop ordering.
 - External user trials have not happened yet.
 
-## 0.2.0 — 候选版（发布材料就绪，待执行发布）
+## 0.2.0 — 离线恢复、跨设备同步与历史压缩 (2026-12-16)
 
-> 本节在 S4-3 发布准备阶段起草；发布日期、registry 快照与样本归档信息在
-> 实际发布时补入。逐里程碑的详细记录见下方各 "Unreleased —" 开发记录。
+Install with `moon add kkkkikun/moonbit-crdt@0.2.0`.
+
+> 逐里程碑的详细记录见下方各 "Unreleased —" 开发记录。
 
 ### Added
 
@@ -93,8 +94,8 @@ Install with `moon add kkkkikun/moonbit-crdt@0.1.0`.
   `done B@2 Y2`；篡改任一检查点时命令退出 1。
 - 差分 harness 四种子合计 18,000 例 0 不一致；轨迹差分 200 例 0 不一致；
   原语/同步/压缩三套故障注入全部捕获注入缺陷（2/2 各一）。
-- 浏览器烟测四段 `[ok]`（web / transport / trace / incremental）；候选包安装
-  烟测与独立消费者烟测通过。
+- 浏览器烟测五段 `[ok]`（web / transport / trace / incremental / recovery）；
+  候选包安装烟测与独立消费者烟测通过。
 - 基准与边界实测见 `docs/BASELINE.md` 与 `evidence/`（含压缩前后对照与增量
   变差场景）。
 
@@ -109,6 +110,13 @@ Install with `moon add kkkkikun/moonbit-crdt@0.1.0`.
 - 宿主认证 API 目前由核心库与 `cmd/certify` 使用；浏览器宿主与 SDK 的接线
   属 F02 之后的工作。恢复设备若只保存本机记录、未保存变更日志，丢弃编辑
   计数会归零（可见结果仍正确）。
+- 压缩（`Session::compact`）或调用 `Session::forget_history` 之后，已追平的对端在
+  下一次同步仍可能收到一次全量快照：断档判定以日志最老一条推断裁剪位置并
+  假定自身序号连续，而同步后时钟被对端抬高时序号会跳号。合并结果不受影响，
+  只多传一次全量快照。
+- 增量应答中的删除不携带删除写者与序号：其他写者的墓碑在本副本不可回收，
+  全量快照交换会让已回收的墓碑重新出现。多写者长期运行时墓碑数只增不减，
+  快照体积与恢复耗时随之增长。
 - RFC §9 冲突裁决按默认「删除胜」实现，待规划者确认。
 
 ## Unreleased — 赛事合规与可追溯性（2026-12-09）
