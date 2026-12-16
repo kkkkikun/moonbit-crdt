@@ -1,0 +1,143 @@
+///|
+/// F03 ecosystem comparison — the mizchi/converge 0.3.1 consumer.
+///
+/// Same task as the moonbit-crdt consumer: two offline peers edit a card's
+/// title and column, reconnect, save, restore and edit again.  converge has
+/// no materialised view: the application applies MergeOps (and its own local
+/// writes) to its state.  Persistence is the application's job too — the
+/// event runs returned by `get_pending` are the durable unit.  Its public API
+/// creates a document with a fresh peer/counter, so the restore below uses a
+/// new peer (`A2`) and re-merges the saved runs; same-peer counter resumption
+/// is not exposed.
+///
+/// Run by `bash tools/ecosystem_compare.sh`.
+
+///|
+fn fail(message : String) -> Unit {
+  println("error: " + message)
+  @env.exit(1)
+}
+
+///|
+struct CardState {
+  mut title : String
+  mut column : String
+  mut alive : Bool
+}
+
+///|
+fn CardState::new() -> CardState {
+  CardState::{ title: "", column: "", alive: false }
+}
+
+///|
+fn apply_value(state : CardState, col : String, value : @types.Value) -> Unit {
+  match value {
+    @types.Value::Str(s) =>
+      if col == "title" {
+        state.title = s
+      } else if col == "column" {
+        state.column = s
+      }
+    _ => ()
+  }
+}
+
+///|
+fn apply_ops(state : CardState, ops : Array[@merge.MergeOp]) -> Unit {
+  for op in ops {
+    match op {
+      @merge.MergeOp::InsertRow(values~, ..) => {
+        state.alive = true
+        for (col, value) in values.iter() {
+          apply_value(state, col, value)
+        }
+      }
+      @merge.MergeOp::SetCell(col~, value~, ..) => apply_value(state, col, value)
+      @merge.MergeOp::DeleteRow(..) => state.alive = false
+    }
+  }
+}
+
+///|
+fn pull(
+  from : @doc.CrdtDoc,
+  to : @doc.CrdtDoc,
+  to_state : CardState,
+) -> Unit {
+  let (_, known) = to.sync_state()
+  let runs = from.get_pending(known)
+  apply_ops(to_state, to.merge_remote(runs))
+}
+
+///|
+fn check(state : CardState, expected : String, label : String) -> Unit {
+  let actual = state.title + "|" + state.column
+  if !state.alive || actual != expected {
+    fail(label + " fields: " + actual)
+  }
+}
+
+///|
+fn main {
+  let all_known : Map[@types.PeerId, Int] = Map([])
+  let a_doc = @doc.CrdtDoc::new(peer_id="A")
+  let b_doc = @doc.CrdtDoc::new(peer_id="B")
+  let a_state = CardState::new()
+  let b_state = CardState::new()
+  let _ = a_doc.insert(
+    tbl="cards",
+    row_id="card-1",
+    values=[
+      ("title", @types.Value::Str("Draft")),
+      ("column", @types.Value::Str("todo")),
+    ],
+  )
+  a_state.alive = true
+  a_state.title = "Draft"
+  a_state.column = "todo"
+  pull(a_doc, b_doc, b_state)
+  // Offline, concurrent edits on different fields.
+  let _ = a_doc.update(
+    tbl="cards",
+    row_id="card-1",
+    col="title",
+    value=@types.Value::Str("Draft v2"),
+  )
+  a_state.title = "Draft v2"
+  let _ = b_doc.update(
+    tbl="cards",
+    row_id="card-1",
+    col="column",
+    value=@types.Value::Str("doing"),
+  )
+  b_state.column = "doing"
+  pull(b_doc, a_doc, a_state)
+  pull(a_doc, b_doc, b_state)
+  check(a_state, "Draft v2|doing", "A after reconnect")
+  check(b_state, "Draft v2|doing", "B after reconnect")
+  println("merged title=Draft v2 column=doing")
+
+  // Save the durable event runs, build a new document from them, and edit on
+  // the new peer.  The saved array is the application-held persistence unit.
+  let saved_runs = a_doc.get_pending(all_known)
+  let a2_doc = @doc.CrdtDoc::new(peer_id="A2")
+  let a2_state = CardState::new()
+  apply_ops(a2_state, a2_doc.merge_remote(saved_runs))
+  check(a2_state, "Draft v2|doing", "restored A2")
+  let _ = a2_doc.update(
+    tbl="cards",
+    row_id="card-1",
+    col="title",
+    value=@types.Value::Str("Draft v3"),
+  )
+  a2_state.title = "Draft v3"
+  pull(b_doc, a2_doc, a2_state)
+  pull(a2_doc, b_doc, b_state)
+  check(a2_state, "Draft v3|doing", "A2 after reconnect")
+  check(b_state, "Draft v3|doing", "B after restore")
+  println("restored_peer=A2 restored_title=Draft v2 continued_title=Draft v3")
+  println(
+    "[ok] converge consumer: offline rename + offline move kept both fields; event runs restored into a new peer; reconnect converged",
+  )
+}

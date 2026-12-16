@@ -11,7 +11,7 @@
 
 ## 2. 交付材料
 
-- 候选包：`bash tools/make_candidate.sh` 生成的 `dist/moonbit-crdt-0.1.0-candidate.tar.gz` 与 `.sha256`。
+- 候选包：`bash tools/make_candidate.sh` 生成的 `dist/moonbit-crdt-0.2.0-candidate.tar.gz` 与 `.sha256`。
 - 阅读顺序：`docs/QUICKSTART.md` → `docs/CANDIDATE.md` §2–§4 → `docs/DEMO_SCRIPT.md`。
 - 验收脚本：`tools/candidate_install_smoke.sh`（可独立运行）；浏览器部分用 `tools/web_smoke.cjs`（需要本机 Chrome + playwright-core）。
 - SDK：`bash tools/build_sdk.sh` 后 `node sdk/examples/minimal.mjs`（Node ≥ 18）。
@@ -25,10 +25,10 @@
 ```sh
 # 1) 从一个空目录开始
 mkdir trial && cd trial
-cp /path/to/moonbit-crdt-0.1.0-candidate.tar.gz .
-sha256sum -c moonbit-crdt-0.1.0-candidate.tar.gz.sha256
-tar -xzf moonbit-crdt-0.1.0-candidate.tar.gz
-cd moonbit-crdt-0.1.0-candidate
+cp /path/to/moonbit-crdt-0.2.0-candidate.tar.gz .
+sha256sum -c moonbit-crdt-0.2.0-candidate.tar.gz.sha256
+tar -xzf moonbit-crdt-0.2.0-candidate.tar.gz
+cd moonbit-crdt-0.2.0-candidate
 
 # 2) 安装/构建与测试
 moon check
@@ -41,9 +41,9 @@ moon run cmd/trace
 # 4) 独立消费者（registry 安装）
 #    空目录直接 moon add 会报 not in a Moon project；先 moon new consumer
 #    （或照 docs/QUICKSTART.md §2 手写 moon.mod），再：
-#    cd consumer && moon add kkkkikun/moonbit-crdt@0.1.0
+#    cd consumer && moon add kkkkikun/moonbit-crdt@0.2.0
 #    然后按 QUICKSTART §2 写 moon.pkg 与 main.mbt，moon run .
-#    预期视图：todo	C@1	Consumer card v2（2026-12-11 实测 RC=0）
+#    预期视图：todo	C@1	Consumer card v2
 #    registry 不可达时，改用 QUICKSTART §2 的 workspace 方式。
 
 # 5) JS/TS SDK（可选，需要 Node ≥ 18）
@@ -84,7 +84,7 @@ python3 -m http.server 8765 --directory web
 ## 5.1 常见卡点与已实测处理
 
 - `moon: command not found`：按 QUICKSTART §1 安装，并把 `$HOME/.moon/bin` 加入 `PATH`；记录 `moon version --all`（本轮基线为 `0.1.20261126`）。
-- `moon add kkkkikun/moonbit-crdt@0.1.0` 失败：先确认 registry 可达与包名拼写；仍失败时按 QUICKSTART §2 用 `moon.work` 把解压目录与消费者模块并列，`@version` 在 workspace 内会被忽略。
+- `moon add kkkkikun/moonbit-crdt@0.2.0` 失败：先确认 registry 可达与包名拼写；仍失败时按 QUICKSTART §2 用 `moon.work` 把解压目录与消费者模块并列，`@version` 在 workspace 内会被忽略。
 - 端口 8765 被占用：换端口，例如 `python3 -m http.server 8766 --directory web`，并同步修改浏览器地址；浏览器自动化是可选项，手工双端操作即可。
 - 在 WSL 内启动 Windows Chrome 做 Playwright 自动化会报远程调试管道错误：改为在 Windows 侧运行 Node/Chrome，访问 WSL 的静态服务；试用本身不需要这一步。
 - 重复解压后出现旧 `_build` 或临时目录混用：删掉旧目录，从空的解压目录重新开始。

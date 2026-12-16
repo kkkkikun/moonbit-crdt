@@ -30,6 +30,12 @@ function toWslPath(file) {
   if (match) {
     return "/mnt/" + match[1].toLowerCase() + "/" + match[2].replace(/\\/g, "/");
   }
+  // The repository may be opened through the \\wsl.localhost\<distro>\... UNC
+  // path; inside the distro the same file is at /...
+  const unc = /^\\\\wsl\.localhost\\[^\\]+\\(.*)$/.exec(file);
+  if (unc) {
+    return "/" + unc[1].replace(/\\/g, "/");
+  }
   return file.replace(/\\/g, "/");
 }
 
@@ -295,7 +301,8 @@ function waitForCards(page, count) {
 
   const check = spawnSync(
     "wsl.exe",
-    ["-d", "Ubuntu-22.04", "--", "bash", "/tmp/b04_browser_check.sh",
+    ["-d", "Ubuntu-22.04", "--", "bash",
+      toWslPath(path.join(__dirname, "b04_browser_check.sh")),
       toWslPath(downloaded)],
     { encoding: "utf8", timeout: 120000 }
   );
@@ -303,6 +310,29 @@ function waitForCards(page, count) {
   assert.strictEqual(check.stdout.trim(), preview,
     "browser preview, CLI replay and Python reference must agree");
   await download.delete();
+
+  // F02: the recovery trace is exported with its own checkpoints and the
+  // preview records the barrier, fallback reason, dropped count and field.
+  const [recoveryDownload] = await Promise.all([
+    ta.waitForEvent("download"),
+    ta.click("#download-recovery"),
+  ]);
+  const recoveryPath = await recoveryDownload.path();
+  const recoveryPreview = (await ta.textContent("#recovery-preview")).trim();
+  const recoveryText = fs.readFileSync(recoveryPath, "utf8");
+  const recoverySamplePath = path.join(__dirname, "..", "samples", "trace_recovery_v2.txt");
+  assert.strictEqual(recoveryText.trimEnd(),
+    fs.readFileSync(recoverySamplePath, "utf8").trimEnd(),
+    "downloaded recovery trace must equal the fixed sample");
+  assert.ok(
+    recoveryPreview.includes("sync\tR\tA\tfallback=1\treason=regression\tdropped=1"),
+    "browser recovery preview records the regression and dropped count"
+  );
+  assert.ok(
+    recoveryPreview.includes("done\tB@2\tY2\t"),
+    "browser recovery preview shows the final field"
+  );
+  await recoveryDownload.delete();
 
   // S1-4: the incremental path itself.  Every posted BroadcastChannel message
   // is recorded before the page scripts run, so the assertions look at the
@@ -447,6 +477,7 @@ function waitForCards(page, count) {
     "[ok] transport smoke: disconnect / restart / reconnect / duplicate sync / stale re-delivery converged"
   );
   console.log("[ok] trace smoke: browser download, CLI and Python reference agree");
+  console.log("[ok] recovery smoke: browser download equals the fixed sample; preview records reason, dropped count and fields");
   console.log(
     "[ok] incremental smoke: incremental reply / duplicate / out-of-order / history-gap fallback / incremental again"
   );

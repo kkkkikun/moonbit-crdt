@@ -41,10 +41,10 @@ todo	A@4	Second
 优先从 MoonBit registry 安装（目录需已是一个 MoonBit 模块：先 `moon new consumer` 或手写 `moon.mod`，否则 `moon add` 报 `not in a Moon project`；2026-12-11 实测）：
 
 ```sh
-moon add kkkkikun/moonbit-crdt@0.1.0
+moon add kkkkikun/moonbit-crdt@0.2.0
 ```
 
-`0.1.0` 是当前已发布版本；`main` 上的 `0.2.0` 候选已就绪，发布后同一条命令改用 `@0.2.0`。
+`0.2.0` 是当前已发布版本，`0.1.0` 仍可安装。
 
 如果所在环境无法访问 registry（离线或只配置了镜像），把本仓库和一个空消费模块放进同一个 workspace；workspace 会用本地源码代替 registry。
 
@@ -57,7 +57,7 @@ bash tools/consumer_smoke.sh
 参赛候选另提供源码归档与空目录安装验收：
 
 ```sh
-bash tools/make_candidate.sh          # dist/moonbit-crdt-0.1.0-candidate.tar.gz (+ .sha256)
+bash tools/make_candidate.sh          # dist/moonbit-crdt-0.2.0-candidate.tar.gz (+ .sha256)
 bash tools/candidate_install_smoke.sh # 解压、校验、独立消费者、包内 cmd/trace
 ```
 
@@ -80,7 +80,7 @@ version = "0.1.0"
 license = "Apache-2.0"
 
 import {
-  "kkkkikun/moonbit-crdt@0.1.0",
+  "kkkkikun/moonbit-crdt@0.2.0",
 }
 ```
 
@@ -136,7 +136,7 @@ todo	C@1	Consumer card v2
 
 （同样省略了空标签列末尾的制表符。）
 
-注意：`@version` 在 workspace 内被忽略，依赖从本地源码解析；这是 registry 不可达时的本地替代方式。registry 可达时，外部项目直接用 `moon add kkkkikun/moonbit-crdt@0.1.0`，无需 workspace。
+注意：`@version` 在 workspace 内被忽略，依赖从本地源码解析；这是 registry 不可达时的本地替代方式。registry 可达时，外部项目直接用 `moon add kkkkikun/moonbit-crdt@0.2.0`，无需 workspace。
 
 ## 3. 浏览器宿主（B01–B03）
 
@@ -244,7 +244,7 @@ python3 tools/trace_diff.py --cases 200 --seed 20261124 \
 - 列内顺序按 `(列名, 卡片 ID)` 稳定排序，尚未提供拖拽精确排序。
 - 浏览器宿主已接入库的增量同步（见 §8）；跨设备传输经 relay 已实现并验收（浏览器 + CLI 两个副本，断线期间各编辑一卡，重连后收敛；`tools/cross_device_smoke.cjs` 输出 `[ok] cross-device smoke`，2026-12-11 实测），尚未经真人试用。
 - 变更日志在调用 `Session::forget_history` 前会持续增长；历史压缩由宿主认证屏障触发（§8 与 `docs/HISTORY_COMPACTION_RFC.md`）：只回收屏障覆盖的墓碑与自有历史，屏障外永不回收，旧式 v1 墓碑不回收。
-- 外部接入优先使用 registry（当前 0.1.0，0.2.0 待发布）；registry 不可达时用 workspace。真人试用尚未发生。
+- 外部接入优先使用 registry（当前 0.2.0）；registry 不可达时用 workspace。真人试用尚未发生。
 
 ## 7. 全量基线（C01）
 

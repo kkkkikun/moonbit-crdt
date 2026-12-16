@@ -1,0 +1,93 @@
+///|
+/// F03 ecosystem comparison — the moonbit-crdt consumer.
+///
+/// Same task as the converge consumer: two offline peers edit a card's title
+/// and column, reconnect, save, restart and edit again.  Run by
+/// `bash tools/ecosystem_compare.sh`.
+
+///|
+fn fail(message : String) -> Unit {
+  println("error: " + message)
+  @env.exit(1)
+}
+
+///|
+fn card_fields(s : @moonbit-crdt.Session, id : String) -> String {
+  match s.view().find(id) {
+    Some(card) => card.title() + "|" + card.column()
+    None => "<missing>"
+  }
+}
+
+///|
+fn main {
+  let a = @moonbit-crdt.Session::start(
+    @moonbit-crdt.Board::new("ecosystem"),
+    @moonbit-crdt.ReplicaIdentity::new("A", 0L),
+  )
+  let b = @moonbit-crdt.Session::start(
+    @moonbit-crdt.Board::new("ecosystem"),
+    @moonbit-crdt.ReplicaIdentity::new("B", 0L),
+  )
+  let id = a.create_card("Draft", "todo")
+  if !@moonbit-crdt.sync_pair(a, b) {
+    fail("initial sync failed")
+  }
+  // Offline, concurrent edits on different fields.
+  if !a.rename_card(id, "Draft v2") {
+    fail("A rename rejected")
+  }
+  if !b.move_card(id, "doing") {
+    fail("B move rejected")
+  }
+  if !@moonbit-crdt.sync_pair(a, b) {
+    fail("reconnect failed")
+  }
+  let merged = "Draft v2|doing"
+  if card_fields(a, id) != merged {
+    fail("A fields after reconnect: " + card_fields(a, id))
+  }
+  if card_fields(b, id) != merged {
+    fail("B fields after reconnect: " + card_fields(b, id))
+  }
+  println("merged title=Draft v2 column=doing")
+
+  // Save the local record + change log, drop the session, restore it.
+  let record = match @moonbit-crdt.decode_local(a.save_local()).record() {
+    Some(r) => r
+    None => {
+      fail("local record did not decode")
+      panic()
+    }
+  }
+  let history = a.export_history()
+  let restored = @moonbit-crdt.Session::restore(record)
+  restored.import_history(history)
+  if restored.writer() != "A" {
+    fail("restored writer: " + restored.writer())
+  }
+  if restored.clock() != 2L {
+    fail("restored clock: \{restored.clock()}")
+  }
+  if card_fields(restored, id) != merged {
+    fail("restored fields: " + card_fields(restored, id))
+  }
+  // Continue on the same identity and reconnect.
+  if !restored.rename_card(id, "Draft v3") {
+    fail("restored rename rejected")
+  }
+  if !@moonbit-crdt.sync_pair(restored, b) {
+    fail("post-restore sync failed")
+  }
+  let continued = "Draft v3|doing"
+  if card_fields(restored, id) != continued {
+    fail("restored continued fields: " + card_fields(restored, id))
+  }
+  if card_fields(b, id) != continued {
+    fail("peer fields after restore: " + card_fields(b, id))
+  }
+  println("restored_peer=A clock_before=2 continued_title=Draft v3")
+  println(
+    "[ok] moonbit-crdt consumer: offline rename + offline move kept both fields; restart resumed identity A and both fields; reconnect converged",
+  )
+}
