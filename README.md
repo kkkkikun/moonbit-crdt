@@ -1052,6 +1052,7 @@ moonbit-crdt/
 ├── docs/UPGRADE.md              D01 upgrade and long-offline matrix
 ├── docs/BASELINE.md             C01 measured loads: environment, output, interpretation
 ├── docs/PHASE_C.md              C02/C04 economics and the annual optimization options
+├── docs/STAGE_REPORT_F01_F04.md implementer's stage report for F01–F04 (for independent acceptance)
 ├── docs/TASKS.md                task checkboxes, acceptance records and the handoff state
 ├── docs/DEVLOG.md               development log, round by round
 ├── docs/ROADMAP.md              long-term roadmap (seasons, milestones, non-goals)
