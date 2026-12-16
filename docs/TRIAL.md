@@ -1,6 +1,6 @@
 # 外部试用脚本与邀请草稿（B05/B06）
 
-状态：材料已完成（2026-12-11 更新至 0.2.0 候选：registry 安装、SDK、relay 三步均实测通过），**尚未邀请、尚未获得反馈**。负责人确认后按本文件执行；反馈到达后由实施者修复首个接入障碍并复测。
+状态：材料已完成（2026-12-11 更新至 0.2.0 候选：registry 安装、SDK、relay 三步均实测通过），**尚未邀请、尚未获得反馈**。负责人可以直接邀请，也可以按 §6.1 公开征集；反馈到达后由实施者修复首个接入障碍并复测。2026-12-16 补充了公开征集的帖子草稿（§6.1）与试用报告 issue 模板（`.github/ISSUE_TEMPLATE/trial-report.md`）。
 
 ## 1. 邀请对象与目标
 
@@ -105,12 +105,54 @@ python3 -m http.server 8765 --directory web
 >
 > 如果方便，请回复一个可用的时间段；遇到卡住可以直接贴终端输出。
 
+## 6.1 没有现成人选时：公开征集与定向接触（草稿，供负责人发送）
+
+负责人不认识 MoonBit 开发者时，把“邀请两位”换成公开征集加定向接触，目标不变：一位不向实施者提问就能跑通 §3 的人。下面的渠道来自 2026-12-16 的检索，发送前请在 MoonBit 官网页脚核对入口。只有真人交回的试用报告才计入 §7；作者自己或 AI 代理跑脚本只算自测，不算外部反馈。
+
+**渠道**
+
+- 月兔开发者论坛（`taolun.moonbitlang.com`），中文帖子。
+- 官方 Discord 的中文频道，入口在官网页脚。
+- 微信群：通过官方公众号文章回复“进群”。
+- 黑客松参赛者之间：报名回执或飞书里如果有参赛者交流渠道，做应用的同学可能正需要离线同步。
+
+**论坛帖子（中文）**
+
+> **求试用｜moonbit-crdt 0.2.0：离线优先的 CRDT 同步库（约 10 分钟）**
+>
+> 做离线或多设备同步的 MoonBit 项目可以试试：看板引擎支持增量同步、跨设备 relay、历史压缩，以及“旧备份在新版本恢复后哪条编辑被丢弃、为什么”的可解释轨迹。这是 2026 MoonBit 黑客松的参赛项目。
+>
+> - 安装：`moon add kkkkikun/moonbit-crdt@0.2.0`（目录需已是一个 MoonBit 模块）
+> - 步骤：[试用脚本](https://github.com/kkkkikun/moonbit-crdt/blob/main/docs/TRIAL.md)第 3 节，不需要问作者
+> - 想知道：你的系统和 `moon version --all`、跑通用了多久、第一个卡在哪；可以直接用[试用报告模板](https://github.com/kkkkikun/moonbit-crdt/issues/new?template=trial-report.md)
+>
+> 反馈会直接决定接下来先修什么。只收集命令、报错、系统信息和耗时。
+
+**Discord 帖子（英文）**
+
+> **Call for testers: moonbit-crdt 0.2.0, an offline-first CRDT sync library for MoonBit (about 10 minutes)**
+>
+> If your MoonBit project needs offline or multi-device sync, please try it: incremental sync, a forwarding relay, history compaction, and a replayable trace that explains which edit a restored old backup loses and why. This is a 2026 MoonBit Hackathon entry.
+>
+> - Install: `moon add kkkkikun/moonbit-crdt@0.2.0` (inside an existing MoonBit module)
+> - Steps: section 3 of the [trial script](https://github.com/kkkkikun/moonbit-crdt/blob/main/docs/TRIAL.md); no need to ask the author anything
+> - We want to know: your OS and `moon version --all`, how long it took, and where you got stuck. There is a [trial report template](https://github.com/kkkkikun/moonbit-crdt/issues/new?template=trial-report.md).
+>
+> Feedback decides what gets fixed first. We only collect commands, errors, system info and timings.
+
+**给同类库作者的私信**（一次只发一个人，附上真实的对照结果）
+
+> 你好，我是 moonbit-crdt 的作者。我们做离线同步，最近把自己的库和你的 `<库名>` 放在同一个任务下对照过：离线改名加移列、重连、保存后恢复再编辑。记录在这里：<对照页链接>。有两处想请你看看我们理解得对不对：① `<差异点一>`；② `<差异点二>`。如果你愿意花 10 分钟按试用脚本跑一遍我们的库，告诉我们第一个卡点，会很有帮助；不方便也完全没关系。
+
+**自助入口**：仓库的 README 安装段之后有一句“试用后请告诉我们卡在哪”，指向本文件和试用报告 issue 模板；registry 页面显示的就是 README。
+
 ## 7. 记录（待填）
 
 | 项目 | 状态 | 日期/备注 |
 |---|---|---|
 | 0.2.0 候选试用材料更新（registry/SDK/relay 步骤实测） | 已完成 | 2026-12-11，见 §3 第 4–6 步实测记录 |
-| 负责人确认邀请对象 | 未开始 | |
+| 负责人确认邀请对象，或按 §6.1 发出公开征集 | 未开始 | 材料见 §6 与 §6.1 |
+| 收到的试用报告 | 0 份 | 只计真人交回的报告 |
 | 开发者 1 独立跑通 | 未开始 | |
 | 开发者 2 独立跑通 | 未开始 | |
 | 首个接入障碍与修复 | 未开始 | |

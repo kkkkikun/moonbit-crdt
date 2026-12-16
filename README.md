@@ -171,6 +171,11 @@ moon add kkkkikun/moonbit-crdt@0.2.0
 `0.2.0` is the latest published version on mooncakes.io (see
 [CHANGELOG.md](CHANGELOG.md)); `0.1.0` remains installable.
 
+Tried it from a fresh directory? The ten-minute script is
+[`docs/TRIAL.md`](docs/TRIAL.md); please tell us how long it took and where
+you got stuck, using the
+[trial report template](https://github.com/kkkkikun/moonbit-crdt/issues/new?template=trial-report.md).
+
 ```moonbit
 import { "kkkkikun/moonbit-crdt" }
 
@@ -1068,6 +1073,7 @@ moonbit-crdt/
 ├── samples/trace_v1.txt         fixed board-trace-v1 sample downloaded by the demo
 ├── samples/trace_recovery_v2.txt  fixed F02 recovery trace with field checkpoints
 ├── samples/releases/0.1.0/      snapshot produced by the real published 0.1.0 (D01)
+├── .github/ISSUE_TEMPLATE/trial-report.md  trial report template for external testers (B06)
 ├── .github/workflows/ci.yml     CI: check / build / test / bench / differential / coverage / fault injection
 ├── CHANGELOG.md                 the update record: what changed in which version
 ├── tools/

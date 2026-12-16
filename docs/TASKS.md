@@ -42,6 +42,7 @@
   - 进展（2026-12-09）：`0.1.0` 已发布。release-prep 完成（`repository`、registry 安装文档、CHANGELOG 首版说明、证据重生成）；`main` 已推送且 GitHub CI 全绿；`moon publish` 返回 200，registry 构建 `success`；GitHub [pre-release v0.1.0](https://github.com/kkkkikun/moonbit-crdt/releases/tag/v0.1.0) 附件 `moonbit-crdt-0.1.0.tar.gz`（SHA-256 `f11ba1c4…`）。空目录消费者 `moon add kkkkikun/moonbit-crdt@0.1.0` 编译运行输出 `3`。三分钟录像已由负责人降级为可选展示材料；外部试用待 B06。
   - 验收（2026-12-09）：负责人确认参赛方向为“新项目申报-参与季度评选”，申报书已通过初审；registry `0.1.0` 与 GitHub pre-release 已公开；限制说明、试用脚本、邀请草稿与合规材料（`docs/PROPOSAL.md`、`docs/PROPOSAL_ALIGNMENT.md`、`docs/PROVENANCE.md`、`docs/ECOSYSTEM.md`）齐备；CI 覆盖 check/build/test。三分钟录像按负责人决定降级为可选展示材料，不作为完成条件。
 - [ ] **B06 外部试用**（依赖 B05，和 C01 可并行）。负责人邀请两位开发者，目标一位独立跑通；实施者根据真实反馈修复首个接入障碍，复测并记录耗时。等待反馈期间推进 C01。
+  - 进展（2026-12-16，材料补充，仍未联系任何人）：负责人没有现成的 MoonBit 开发者人选，补充不依赖熟人的两条路——`docs/TRIAL.md` §6.1 的公开征集帖草稿（中文论坛、英文 Discord）与给同类库作者的私信草稿，以及 `.github/ISSUE_TEMPLATE/trial-report.md` 试用报告模板；README 安装段后加了一句指向试用脚本和模板的入口（registry 页面显示的就是 README）。渠道信息来自当日检索，发送前需在官网核对。对外发送仍由负责人决定；只有真人交回的试用报告才计为反馈，作者或 AI 代理跑脚本只算自测。
 
 ## C · 2–4 月，增量同步与真实下游
 
