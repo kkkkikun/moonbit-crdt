@@ -568,19 +568,24 @@ fn Session::answer_sync_impl(self : Session, request : String, v2 : Bool) -> Str
     }
     let latest : Map[String, Change] = Map([])
     let deleted_at : Map[String, Int64] = Map([])
-    for change in self.history.iter() {
-      if change.seq > n {
-        match change.card {
-          Some(_) => latest.set(change.card_id, change)
-          None => {
-            let old = match deleted_at.get(change.card_id) {
-              Some(v) => v
-              None => 0L
-            }
-            if change.seq > old {
-              deleted_at.set(change.card_id, change.seq)
-            }
-          }
+    // The own change log is kept in ascending sequence order (trim and reset
+    // keep suffixes, import inserts in order), so everything the requester
+    // already has is a prefix.  Scanning backwards from the tail keeps the
+    // reply cost proportional to the missing changes instead of the whole
+    // retained history — otherwise periodic sync is quadratic in step count.
+    let mut k = self.history.length()
+    while k > 0 {
+      k = k - 1
+      let change = self.history[k]
+      if change.seq <= n {
+        break
+      }
+      match change.card {
+        Some(_) => if !latest.contains(change.card_id) {
+          latest.set(change.card_id, change)
+        }
+        None => if !deleted_at.contains(change.card_id) {
+          deleted_at.set(change.card_id, change.seq)
         }
       }
     }

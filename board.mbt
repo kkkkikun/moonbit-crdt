@@ -501,26 +501,31 @@ pub fn BoardView::find(self : BoardView, id : String) -> CardView? {
 /// This is a display rendering (it keeps spaces and punctuation readable);
 /// convergence is checked on `Board::encode_snapshot`, which is injective.
 pub fn BoardView::render(self : BoardView) -> String {
-  let mut out = ""
+  let buf = StringBuilder()
   let mut first = true
   for card in self.cards.iter() {
     if first {
       first = false
     } else {
-      out = out + "\n"
+      buf.write_char('\n')
     }
-    out = out + card.column + "\t" + card.id + "\t" + card.title + "\t"
+    buf.write_string(card.column)
+    buf.write_char('\t')
+    buf.write_string(card.id)
+    buf.write_char('\t')
+    buf.write_string(card.title)
+    buf.write_char('\t')
     let mut first_tag = true
     for tag in card.tags.iter() {
       if first_tag {
         first_tag = false
       } else {
-        out = out + ","
+        buf.write_char(',')
       }
-      out = out + tag
+      buf.write_string(tag)
     }
   }
-  out
+  buf.to_string()
 }
 
 ///|

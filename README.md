@@ -868,10 +868,10 @@ application, because a merge happens on every sync.
 
 | Benchmark | Time (mean ± σ) |
 |---|---|
-| `gcounter merge` (1000 entries) | **90.66 µs ± 10.10 µs** |
-| `orset merge` (1000 elements) | **236.46 µs ± 21.32 µs** |
-| `orset add` (1000 sequential adds) | **9.07 ms ± 650.84 µs** |
-| `lwwregister merge` (1000 keys) | **105.28 µs ± 6.55 µs** |
+| `gcounter merge` (1000 entries) | **80.44 µs ± 4.71 µs** |
+| `orset merge` (1000 elements) | **196.98 µs ± 14.33 µs** |
+| `orset add` (1000 sequential adds) | **8.64 ms ± 1.31 ms** |
+| `lwwregister merge` (1000 keys) | **88.26 µs ± 5.15 µs** |
 
 The benchmark names above are the ones `moon bench` prints. "1000 entries" means 1000
 distinct replica keys (one increment each) — a counter with a single key would make the
