@@ -1,0 +1,18 @@
+# F04 growth bench
+# date: 2026-12-21T03:39:04Z
+# code fingerprint: 9f81d4fbbd96057ba47bd98f0b2c353c72ff5520554d8287fbab398dae0d515d
+# toolchain: moon 0.1.20261126 (ccd306a 2026-11-26) ~/.moon/bin/moon
+# build: debug (moon run default); wall times are specific to this machine
+# workload: 2000 cards, seed 20261213, pairwise sync every 50 steps, policy every 500 steps
+# pairwise exchange: v2 (v1 = answer_sync baseline, v2 = answer_sync_v2 with delete metadata)
+# recovery: median decode+start of the v2 snapshot over 7 runs
+steps	policy	exchange	wall_s	max_rss_kb	alive	tombstones_a	tombstones_b	tombstones_after_policy_a	tombstones_after_policy_b	reclaimed_a	reclaimed_b	log_a	log_b	snapshot_v1_bytes	snapshot_v2_bytes	catchup_bytes	catchup_fallback	pair_replies	pair_fallbacks	recovery_median_ms
+1000	none	v2	1.20	203056	2000	201	201	201	201	0	0	2603	598	126795	128202	189506	false	42	1	51
+1000	trim	v2	1.20	206516	2000	201	201	201	201	0	0	0	0	126795	128202	372140	true	42	1	47
+1000	reclaim	v2	1.13	201940	2000	0	0	0	0	201	201	0	0	113250	113280	328804	true	42	1	37
+10000	none	v2	4.18	256344	2000	2009	2009	2009	2009	0	0	7988	6009	245056	259119	1133667	false	402	1	175
+10000	trim	v2	3.77	261396	2000	2009	2009	2009	2009	0	0	0	0	245056	259119	748774	true	402	1	172
+10000	reclaim	v2	1.93	222448	2000	0	0	0	0	2009	2009	0	0	111407	111437	321414	true	402	1	35
+100000	none	v2	291.93	703364	2000	19861	19861	19861	19861	0	0	61819	59942	1524972	1681272	7744650	false	4002	1	13150
+100000	trim	v2	251.52	590272	2000	19861	19861	19861	19861	0	0	0	0	1524972	1681272	4753250	true	4002	1	11955
+100000	reclaim	v2	11.19	268780	2000	0	0	0	0	19861	19861	0	0	119738	119770	337834	true	4002	1	35
