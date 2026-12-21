@@ -44,7 +44,9 @@ Install with `moon add kkkkikun/moonbit-crdt@0.1.0`.
 
 ## 0.2.0 — 离线恢复、跨设备同步与历史压缩 (2026-12-16)
 
-Install with `moon add kkkkikun/moonbit-crdt@0.2.0`.
+Install with `moon add kkkkikun/moonbit-crdt@0.2.0` once 0.2.0 is published
+(`0.1.0` is the current registry release; see `docs/CANDIDATE.md` and
+`docs/UPGRADE.md`).
 
 > 逐里程碑的详细记录见下方各 "Unreleased —" 开发记录。
 
@@ -119,7 +121,10 @@ Install with `moon add kkkkikun/moonbit-crdt@0.2.0`.
   注入缺陷（同步 3/3、压缩 2/2、原语 2/2）。
 - 浏览器烟测五段 `[ok]`（web / transport / trace / incremental / recovery）；
   候选包安装烟测与独立消费者烟测通过；下游自有产品 `moonbit-rounds` 的
-  0.2.0 候选公开 API 迁移验证与 0.1.0 公开包回归均通过（详见下游验收记录）。
+  `0.1.0` 公开包基线 `moon test` 7/7、`0.2.0` 候选固定 `0.1.0` 本机记录/快照
+  迁移测试 7/7（恢复、继续编辑、保存重启、操作编号连续、第二设备旧快照与
+  双端合并具体字段）通过；候选结果不替代正式发布后的 registry 升级复验，
+  详见下游 `docs/UPGRADE.md` 与 `docs/ACCEPTANCE.md`。
 - 基准与边界实测见 `docs/BASELINE.md` 与 `evidence/`（含压缩前后对照、
   G01 v1/v2 增长对照、G02 解码器前后对照与增量变差场景）。
 

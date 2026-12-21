@@ -13,7 +13,7 @@ moon run cmd/board   # 离线看板：编辑 -> 保存 -> 重启 -> 交换 -> �
 moon run cmd/sync    # 增量 -> 全量回退 -> 恢复增量（C02/C04）
 ```
 
-`moon test` 应输出 `Total tests: 77, passed: 77, failed: 0.`。四个验收故事对应以下测试，测试名可以在 `board_test.mbt` 中直接搜索：
+`moon test` 应输出 `Total tests: 101, passed: 101, failed: 0.`（43 unit + 10 property + 48 regression）。四个验收故事对应以下测试，测试名可以在 `board_test.mbt` 中直接搜索：
 
 | 故事 | 测试名 | 要看到的具体数据 |
 |---|---|---|
@@ -41,10 +41,10 @@ todo	A@4	Second
 优先从 MoonBit registry 安装（目录需已是一个 MoonBit 模块：先 `moon new consumer` 或手写 `moon.mod`，否则 `moon add` 报 `not in a Moon project`；2026-12-11 实测）：
 
 ```sh
-moon add kkkkikun/moonbit-crdt@0.2.0
+moon add kkkkikun/moonbit-crdt@0.1.0
 ```
 
-`0.2.0` 是当前已发布版本，`0.1.0` 仍可安装。
+registry 当前公开版本是 `0.1.0`；仓库的 `0.2.0` 是本地候选、尚未发布（见 `docs/CANDIDATE.md`；`moon add kkkkikun/moonbit-crdt@0.2.0` 目前返回 no version）。0.2.0 正式发布后再把命令改为 `@0.2.0`；发布前可用下方候选包与 workspace 验证 0.2.0 功能。
 
 如果所在环境无法访问 registry（离线或只配置了镜像），把本仓库和一个空消费模块放进同一个 workspace；workspace 会用本地源码代替 registry。
 
@@ -136,7 +136,7 @@ todo	C@1	Consumer card v2
 
 （同样省略了空标签列末尾的制表符。）
 
-注意：`@version` 在 workspace 内被忽略，依赖从本地源码解析；这是 registry 不可达时的本地替代方式。registry 可达时，外部项目直接用 `moon add kkkkikun/moonbit-crdt@0.2.0`，无需 workspace。
+注意：`@version` 在 workspace 内被忽略，依赖从本地源码解析；这是 registry 不可达或验证 0.2.0 候选时的本地替代方式。registry 可达时，外部项目当前用 `moon add kkkkikun/moonbit-crdt@0.1.0`；0.2.0 正式发布后再改用 `@0.2.0`。
 
 ## 3. 浏览器宿主（B01–B03）
 
@@ -244,7 +244,7 @@ python3 tools/trace_diff.py --cases 200 --seed 20261124 \
 - 列内顺序按 `(列名, 卡片 ID)` 稳定排序，尚未提供拖拽精确排序。
 - 浏览器宿主已接入库的增量同步（见 §8）；跨设备传输经 relay 已实现并验收（浏览器 + CLI 两个副本，断线期间各编辑一卡，重连后收敛；`tools/cross_device_smoke.cjs` 输出 `[ok] cross-device smoke`，2026-12-11 实测），尚未经真人试用。
 - 变更日志在调用 `Session::forget_history` 前会持续增长；历史压缩由宿主认证屏障触发（§8 与 `docs/HISTORY_COMPACTION_RFC.md`）：只回收屏障覆盖的墓碑与自有历史，屏障外永不回收，旧式 v1 墓碑不回收。
-- 外部接入优先使用 registry（当前 0.2.0）；registry 不可达时用 workspace。真人试用尚未发生。
+- 外部接入当前使用 registry 公开版 `0.1.0`；`0.2.0` 仍是待发布候选（发布后切换 `@0.2.0`），registry 不可达或验证候选时用 workspace/候选包。真人试用尚未发生。
 
 ## 7. 全量基线（C01）
 

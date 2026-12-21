@@ -6,8 +6,8 @@
 
 | 项目 | 本地状态 | 实际公开状态 | 证据 |
 |---|---|---|---|
-| 候选源码包 | 已完成：`bash tools/make_candidate.sh` 生成 `dist/moonbit-crdt-0.2.0-candidate.tar.gz` + `.sha256` | 未上传 | 2026-12-21 运行 SHA-256 `9da5c51d…`（重新打包会变，以同目录 `.sha256` 为准）；日志 `docs/H05_CANDIDATE_SMOKE.log`、`docs/H05_PUBLISH_DRYRUN.log` |
-| 空目录安装 | 已完成：`bash tools/candidate_install_smoke.sh` | 不适用（本地） | 0.2.0 候选包（含 G01–G03）：解压、校验、独立消费者与包内 `cmd/trace` 均通过（2026-12-21） |
+| 候选源码包 | 已完成：`bash tools/make_candidate.sh` 生成 `dist/moonbit-crdt-0.2.0-candidate.tar.gz` + `.sha256` | 未上传 | H08 按 tracked tree 重建并核对包内文件与 HEAD 一致；最终 SHA-256 以 `dist/moonbit-crdt-0.2.0-candidate.tar.gz.sha256` 与 `docs/H08_RELEASE_BASELINE.log` 为准（包内不内嵌最终哈希；H05 旧基线 `9da5c51d…` 保留在 `docs/H05_CANDIDATE_SMOKE.log`） |
+| 空目录安装 | 已完成：`bash tools/candidate_install_smoke.sh` | 不适用（本地） | 0.2.0 候选包（含 G01–G03）：解压、校验、独立消费者与包内 `cmd/trace` 均通过（H08 重建后复核） |
 | 中文快速入门 | 已完成：[QUICKSTART.md](QUICKSTART.md) | 随仓库公开 | 命令均在本机执行过 |
 | 双端演示入口 | 已完成：CLI（`cmd/main`、`cmd/board`、`cmd/trace`、`cmd/sync`）与浏览器（`web/`，含 `?relay=` 跨设备） | 随仓库公开 | 见 §3；浏览器验收脚本见 §5 |
 | 三分钟录像 | 脚本与旁白已完成（[DEMO_SCRIPT.md](DEMO_SCRIPT.md)） | **已降级为可选展示材料**（负责人决定，非验收要求） | 需要时按脚本录制 |
@@ -82,4 +82,10 @@ python3 tools/compaction_fault_injection.py
 NODE_PATH=<playwright-core> node tools/web_smoke.cjs http://localhost:8765 "<chrome>"
 ```
 
-最近实测（2026-12-21，当前分支干净副本）：`moon check` 通过、`moon test` 101/101；relay 12/12；SDK 6/6；同步故障注入 3/3、压缩故障注入 2/2、v2 故障注入 3/3 均检出并恢复；1200 例原语差分、30 例轨迹、4 条 v2 固定反例与 12 例 v2 种子差分 0 不一致；1000 步增长烟测通过；候选包安装烟测通过（0.2.0 候选）；`moon publish --dry-run` 通过（打包校验成功、服务器 202，未创建版本）；`registry` 当前仍只可安装 `0.1.0`（`moon add kkkkikun/moonbit-crdt@0.2.0` 返回无此版本）；下游自有产品已完成 0.2.0 候选公开 API 迁移验证，正式发布后的 registry 升级复验仍待办。完整洁净 CI 日志见 `docs/H04_CLEAN_CI.log`。
+最近实测（2026-12-21，当前分支干净副本）：`moon check` 通过、`moon test` 101/101；relay 12/12；SDK 6/6；同步故障注入 3/3、压缩故障注入 2/2、v2 故障注入 3/3 均检出并恢复；1200 例原语差分、30 例轨迹、4 条 v2 固定反例与 12 例 v2 种子差分 0 不一致；1000 步增长烟测通过；候选包安装烟测通过（0.2.0 候选，H08 重建后复核）；`moon publish --dry-run` 通过（打包校验成功、服务器 202，未创建版本）；`registry` 当前仍只可安装 `0.1.0`（`moon add kkkkikun/moonbit-crdt@0.2.0` 返回无此版本）；下游自有产品 `moonbit-rounds` 已完成固定 `0.1.0` 样本与 `0.2.0` 候选迁移验证 7/7，正式发布后的 registry 升级复验仍待办。完整洁净 CI 日志见 `docs/H04_CLEAN_CI.log`，H08 发布基线核对见 `docs/H08_RELEASE_BASELINE.log`。
+
+## 6. 发布基线（H08，2026-12-21）
+
+- **提交关系**：本地 `main` 为 `5c0da44`，`origin/main` 为 #43 的 `0051b88`（`main` 的直接后继）。PR #44 的 `release/0.2.0`（`8be999b`）以 `origin/main` 为基线、包含 #43 与 6 个 F00–F03/发布文档提交；PR #45 的 `origin/feat/f04-growth`（`9457698`）是 `8be999b` 的直接后继、多出 8 个 F04 提交。本地 `feat/f04-growth`（`d2a9648`）在 `9457698` 后又包含 12 个提交（G01–G03、证据与 H04/H05），合计领先 `release/0.2.0` 20 个提交，尚不在远端 PR 中。
+- **安全合并顺序**：先合并 PR #44（F00–F03 与 0.2.0 发布文档），再合并 PR #45（F04，仅剩 F04 差异），最后以新 PR 合入本地 `feat/f04-growth` 的 G01–G03 与发布基线提交；既有公开标签 `v0.1.0` 与远端历史不改写、不强制推送；本批未执行任何合并、推送或发布。
+- **一致性**：`moon.mod` 版本保持 `0.2.0`（候选源码）；候选包由 `tools/make_candidate.sh` 按受版本控制的完整树重建（含 LICENSE/NOTICE、sdk、ecosystem 等），`README`/`QUICKSTART`/`TRIAL` 如实区分已发布 `0.1.0` 与未发布 `0.2.0` 候选；`CHANGELOG`、`docs/UPGRADE.md` 与本文件的测试数统一为 101/101，下游迁移数统一为 7/7。

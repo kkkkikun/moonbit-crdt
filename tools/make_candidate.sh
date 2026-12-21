@@ -5,9 +5,11 @@
 # archive plus a workspace: extract it, put a consumer module next to it, and
 # `moon.work` resolves `kkkkikun/moonbit-crdt` from the extracted directory.
 #
-# The archive contains the sources, tests, demos, docs, samples, tools and
-# evidence.  Build output (`_build/`, `web/app.js`, generated `.mbti`) and VCS
-# state are excluded.  It is written to `dist/` (git-ignored).
+# The archive mirrors every tracked (and untracked, non-ignored) file in the
+# repository: sources, tests, demos, docs, samples, tools, evidence, SDK,
+# ecosystem comparison material and license files.  Build output (`_build/`,
+# `web/app.js`, generated `.mbti`) and VCS state are excluded.  It is written
+# to `dist/` (git-ignored).
 #
 # Usage:
 #   bash tools/make_candidate.sh            # prints the archive path on stdout
@@ -20,12 +22,15 @@ STAGE="$(mktemp -d "${TMPDIR:-/tmp}/moonbit-crdt-candidate.XXXXXX")"
 trap 'rm -rf "$STAGE"' EXIT
 
 mkdir -p "$STAGE/$NAME"
-for item in moon.mod moon.pkg README.md CHANGELOG.md cmd web docs samples tools evidence .github .gitignore; do
-  cp -a "$ROOT/$item" "$STAGE/$NAME/"
-done
-for pattern in '*.mbt'; do
-  cp -a "$ROOT"/$pattern "$STAGE/$NAME/"
-done
+(
+  cd "$ROOT"
+  git ls-files -z --cached --others --exclude-standard |
+    while IFS= read -r -d '' file; do
+      [ -f "$file" ] || continue
+      mkdir -p "$STAGE/$NAME/$(dirname "$file")"
+      cp -a "$file" "$STAGE/$NAME/$file"
+    done
+)
 
 rm -rf "$STAGE/$NAME/web/app.js"
 find "$STAGE/$NAME" -name pkg.generated.mbti -delete

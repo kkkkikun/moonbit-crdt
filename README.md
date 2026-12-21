@@ -165,11 +165,14 @@ python3 tools/coverage_report.py --cases 2500 --seed 20261124
 Using it from another MoonBit project:
 
 ```sh
-moon add kkkkikun/moonbit-crdt@0.2.0
+moon add kkkkikun/moonbit-crdt@0.1.0
 ```
 
-`0.2.0` is the latest published version on mooncakes.io (see
-[CHANGELOG.md](CHANGELOG.md)); `0.1.0` remains installable.
+`0.1.0` is the latest published version on mooncakes.io (see
+[CHANGELOG.md](CHANGELOG.md)); `0.2.0` is the release candidate under local
+verification and is **not yet published** (see `docs/CANDIDATE.md` and
+`docs/UPGRADE.md`). Once `0.2.0` is published, the command becomes
+`moon add kkkkikun/moonbit-crdt@0.2.0`.
 
 Tried it from a fresh directory? The ten-minute script is
 [`docs/TRIAL.md`](docs/TRIAL.md); please tell us how long it took and where
