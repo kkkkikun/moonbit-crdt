@@ -40,6 +40,21 @@
 /// A malformed or rejected event stops the replay with
 /// `error <event number> <code>`.
 pub fn replay_trace(text : String) -> String {
+  let lines = trace_lines(text)
+  if lines.length() == 0 {
+    return "error\t0\tbad-header"
+  }
+  if lines[0] == "moonboard-trace-v2" {
+    return replay_recovery_trace(text)
+  }
+  if lines[0] != "moonboard-trace-v1" {
+    return "error\t0\tbad-header"
+  }
+  return replay_trace_v1(lines)
+}
+
+///|
+fn trace_lines(text : String) -> Array[String] {
   let lines : Array[String] = []
   for raw in text.split("\n").iter() {
     let line = raw.trim()
@@ -47,9 +62,11 @@ pub fn replay_trace(text : String) -> String {
       lines.push(line.to_owned())
     }
   }
-  if lines.length() == 0 || lines[0] != "moonboard-trace-v1" {
-    return "error\t0\tbad-header"
-  }
+  lines
+}
+
+///|
+fn replay_trace_v1(lines : Array[String]) -> String {
   let mut doc_id = ""
   let sessions : Map[String, Session] = Map([])
   let order : Array[String] = []
@@ -228,6 +245,374 @@ pub fn sample_trace() -> String {
 }
 
 ///|
+/// The recovery trace the browser exports (F02): a minimal synthetic board
+/// whose old backup is not involved — a replica goes offline before the
+/// delete, its edits are kept only where the card still exists, and the
+/// v2 exchange resets it once.  Every interesting fact is checkpointed with
+/// `expect-card` / `expect-dropped`, so a third party who edits an expected
+/// field gets a failing replay instead of a silent pass.
+///
+/// The replay output records the barrier, the fallback reason, the dropped
+/// count and the final fields (see `replay_recovery_trace`).
+pub fn sample_recovery_trace() -> String {
+  join_with(
+    [
+      "moonboard-trace-v2",
+      "doc\trecovery-demo",
+      "start\tA\t0",
+      "start\tB\t0",
+      "start\tR\t0",
+      "create\tA\talpha\ttodo",
+      "sync\tB\tA",
+      "sync\tR\tA",
+      "create\tB\tbeta\ttodo",
+      "sync\tA\tB",
+      "sync\tR\tB",
+      "delete\tA\tA@1",
+      "sync\tB\tA",
+      "certify\tA\tA\tB",
+      "compact\tA",
+      "move\tA\tB@2\tdone",
+      "rename\tR\tA@1\tX2",
+      "rename\tR\tB@2\tY2",
+      "sync\tR\tA",
+      "expect-card\tR\tdone\tB@2\tY2\t-",
+      "sync\tA\tR",
+      "expect-card\tA\tdone\tB@2\tY2\t-",
+      "sync\tR\tA",
+      "sync\tA\tR",
+      "deliver\tA\tR",
+      "expect-card\tA\tdone\tB@2\tY2\t-",
+      "sync\tB\tR",
+      "sync\tB\tA",
+      "expect-card\tB\tdone\tB@2\tY2\t-",
+      "expect-dropped\tR\t1",
+      "expect-dropped\tA\t0",
+    ],
+    "\n",
+  )
+}
+
+///|
+/// Replays a `moonboard-trace-v2` document (F02).  It accepts the v1 verbs
+/// unchanged and adds the recovery inputs and checkpoints:
+///
+/// ```text
+/// certify <node> <member>...      confirm the listed members' current progress
+/// compact <node>                  compact with the node's certified barrier
+/// sync    <to> <from>             one v2 request/answer/apply, recorded
+/// expect-card <node> <column> <id> <title> <tags|->  checkpoint one visible card
+/// expect-dropped <node> <n>       checkpoint the cumulative dropped-edit count
+/// ```
+///
+/// The output starts with the trace version and every recorded decision:
+///
+/// ```text
+/// trace    moonboard-trace-v2
+/// doc      <document id>
+/// certify  <node> <w>:<seq> ...
+/// compact  <node> tombstones=<n> log_entries=<n>
+/// sync     <to> <from> fallback=<0|1> reason=<...> dropped=<n> barrier=<...>
+/// node     <node> <clock>
+/// view     <node>
+/// <column>\t<card id>\t<title>\t<tags>
+/// ```
+///
+/// A malformed event, a refused certification/compaction, a rejected reply or
+/// a failed checkpoint stops the replay with `error <event> <code>`.
+pub fn replay_recovery_trace(text : String) -> String {
+  let lines = trace_lines(text)
+  if lines.length() == 0 || lines[0] != "moonboard-trace-v2" {
+    return "error\t0\tbad-header"
+  }
+  let mut doc_id = ""
+  let sessions : Map[String, Session] = Map([])
+  let order : Array[String] = []
+  let last_barrier : Map[String, Map[String, Int64]] = Map([])
+  let events : Array[String] = []
+  let mut index = 1
+  while index < lines.length() {
+    let parts = split_tab(lines[index])
+    let verb = parts[0]
+    if verb == "doc" {
+      if doc_id != "" {
+        return trace_error(index, "duplicate-doc")
+      }
+      if parts.length() != 2 {
+        return trace_error(index, "bad-arity")
+      }
+      doc_id = parts[1]
+    } else if verb == "start" {
+      if doc_id == "" {
+        return trace_error(index, "missing-doc")
+      }
+      if parts.length() != 3 {
+        return trace_error(index, "bad-arity")
+      }
+      let node = parts[1]
+      if sessions.get(node) is Some(_) {
+        return trace_error(index, "duplicate-node")
+      }
+      let clock = match parse_trace_i64(parts[2]) {
+        Some(value) => value
+        None => return trace_error(index, "bad-clock")
+      }
+      sessions.set(
+        node,
+        Session::start(Board::new(doc_id), ReplicaIdentity::new(node, clock)),
+      )
+      order.push(node)
+    } else if verb == "create" {
+      if parts.length() != 4 {
+        return trace_error(index, "bad-arity")
+      }
+      match sessions.get(parts[1]) {
+        None => return trace_error(index, "unknown-node")
+        Some(session) => {
+          let _ = session.create_card(parts[2], parts[3])
+        }
+      }
+    } else if verb == "rename" {
+      if parts.length() != 4 {
+        return trace_error(index, "bad-arity")
+      }
+      match sessions.get(parts[1]) {
+        None => return trace_error(index, "unknown-node")
+        Some(session) =>
+          if !session.rename_card(parts[2], parts[3]) {
+            return trace_error(index, "op-rejected")
+          }
+      }
+    } else if verb == "move" {
+      if parts.length() != 4 {
+        return trace_error(index, "bad-arity")
+      }
+      match sessions.get(parts[1]) {
+        None => return trace_error(index, "unknown-node")
+        Some(session) =>
+          if !session.move_card(parts[2], parts[3]) {
+            return trace_error(index, "op-rejected")
+          }
+      }
+    } else if verb == "tag" {
+      if parts.length() != 4 {
+        return trace_error(index, "bad-arity")
+      }
+      match sessions.get(parts[1]) {
+        None => return trace_error(index, "unknown-node")
+        Some(session) =>
+          if !session.add_tag(parts[2], parts[3]) {
+            return trace_error(index, "op-rejected")
+          }
+      }
+    } else if verb == "untag" {
+      if parts.length() != 4 {
+        return trace_error(index, "bad-arity")
+      }
+      match sessions.get(parts[1]) {
+        None => return trace_error(index, "unknown-node")
+        Some(session) =>
+          if !session.remove_tag(parts[2], parts[3]) {
+            return trace_error(index, "op-rejected")
+          }
+      }
+    } else if verb == "delete" {
+      if parts.length() != 3 {
+        return trace_error(index, "bad-arity")
+      }
+      match sessions.get(parts[1]) {
+        None => return trace_error(index, "unknown-node")
+        Some(session) =>
+          if !session.delete_card(parts[2]) {
+            return trace_error(index, "op-rejected")
+          }
+      }
+    } else if verb == "deliver" {
+      if parts.length() != 3 {
+        return trace_error(index, "bad-arity")
+      }
+      let from = match sessions.get(parts[2]) {
+        Some(session) => session
+        None => return trace_error(index, "unknown-node")
+      }
+      match sessions.get(parts[1]) {
+        None => return trace_error(index, "unknown-node")
+        Some(session) =>
+          match session.receive_snapshot(from.export_snapshot()) {
+            ReceiveResult::Merged => ()
+            ReceiveResult::Rejected(_) =>
+              return trace_error(index, "merge-rejected")
+          }
+      }
+    } else if verb == "restart" {
+      if parts.length() != 2 {
+        return trace_error(index, "bad-arity")
+      }
+      match sessions.get(parts[1]) {
+        None => return trace_error(index, "unknown-node")
+        Some(session) =>
+          match decode_local(session.save_local()) {
+            LocalResult::Restored(saved) => {
+              sessions.set(parts[1], Session::restore(saved))
+            }
+            LocalResult::LocalFailed(_) =>
+              return trace_error(index, "decode-failed")
+          }
+      }
+    } else if verb == "certify" {
+      if parts.length() < 3 {
+        return trace_error(index, "bad-arity")
+      }
+      let node = parts[1]
+      let session = match sessions.get(node) {
+        Some(v) => v
+        None => return trace_error(index, "unknown-node")
+      }
+      let members : Array[MemberConfirmation] = []
+      let mut i = 2
+      while i < parts.length() {
+        let device = match sessions.get(parts[i]) {
+          Some(v) => v
+          None => return trace_error(index, "unknown-node")
+        }
+        let applied : Map[String, Int64] = Map([])
+        for writer in device.progress_writers().iter() {
+          applied.set(writer, device.synced_through(writer))
+        }
+        members.push(
+          MemberConfirmation::new(
+            device.writer(),
+            CompactionCapable,
+            applied,
+          ),
+        )
+        i = i + 1
+      }
+      let cert = session.certify_compaction(members)
+      if !cert.is_authorized() {
+        return trace_error(index, "certify-refused")
+      }
+      let barrier = cert.barrier()
+      last_barrier.set(node, barrier)
+      events.push("certify\t" + node + "\t" + barrier_text(barrier))
+    } else if verb == "compact" {
+      if parts.length() != 2 {
+        return trace_error(index, "bad-arity")
+      }
+      let node = parts[1]
+      let session = match sessions.get(node) {
+        Some(v) => v
+        None => return trace_error(index, "unknown-node")
+      }
+      let barrier = match last_barrier.get(node) {
+        Some(v) => v
+        None => return trace_error(index, "no-certification")
+      }
+      let result = session.compact(barrier)
+      if !result.is_ok() {
+        return trace_error(index, "compact-refused")
+      }
+      match result.report() {
+        Some(report) => events.push(
+          "compact\t" + node + "\ttombstones=\{report.tombstones()}" +
+          "\tlog_entries=\{report.log_entries()}",
+        )
+        None => return trace_error(index, "compact-refused")
+      }
+    } else if verb == "sync" {
+      if parts.length() != 3 {
+        return trace_error(index, "bad-arity")
+      }
+      let to = match sessions.get(parts[1]) {
+        Some(v) => v
+        None => return trace_error(index, "unknown-node")
+      }
+      let from = match sessions.get(parts[2]) {
+        Some(v) => v
+        None => return trace_error(index, "unknown-node")
+      }
+      let request = to.sync_request()
+      let decision = from.sync_decision(request)
+      let reply = from.answer_sync_v2(request)
+      if !to.apply_sync_reply(reply).is_ok() {
+        return trace_error(index, "sync-rejected")
+      }
+      let fallback = if decision.is_fallback() { "1" } else { "0" }
+      events.push(
+        "sync\t" + parts[1] + "\t" + parts[2] + "\tfallback=" + fallback +
+        "\treason=" + decision.label() + "\tdropped=\{to.reset_dropped_edits()}" +
+        "\tbarrier=" + barrier_text(from.board().compact_barrier()),
+      )
+    } else if verb == "expect-card" {
+      if parts.length() != 6 {
+        return trace_error(index, "bad-arity")
+      }
+      let session = match sessions.get(parts[1]) {
+        Some(v) => v
+        None => return trace_error(index, "unknown-node")
+      }
+      let expected_tags = if parts[5] == "-" { "" } else { parts[5] }
+      match session.view().find(parts[3]) {
+        Some(card) => {
+          let actual_tags = join_with(card.tags(), ",")
+          if card.column() != parts[2] || card.title() != parts[4] ||
+            actual_tags != expected_tags {
+            return trace_error(index, "expect-card-mismatch")
+          }
+        }
+        None => return trace_error(index, "expect-card-missing")
+      }
+    } else if verb == "expect-dropped" {
+      if parts.length() != 3 {
+        return trace_error(index, "bad-arity")
+      }
+      let session = match sessions.get(parts[1]) {
+        Some(v) => v
+        None => return trace_error(index, "unknown-node")
+      }
+      let expected = match parse_trace_i64(parts[2]) {
+        Some(v) => v
+        None => return trace_error(index, "bad-count")
+      }
+      if session.reset_dropped_edits().to_int64() != expected {
+        return trace_error(index, "expect-dropped-mismatch")
+      }
+    } else {
+      return trace_error(index, "unknown-op")
+    }
+    index = index + 1
+  }
+  if doc_id == "" {
+    return trace_error(0, "missing-doc")
+  }
+  let out : Array[String] = ["trace\tmoonboard-trace-v2", "doc\t" + doc_id]
+  for event in events.iter() {
+    out.push(event)
+  }
+  for line in trace_render_body(order, sessions).iter() {
+    out.push(line)
+  }
+  join_with(out, "\n")
+}
+
+///|
+fn barrier_text(barrier : Map[String, Int64]) -> String {
+  let writers = []
+  for (writer, _) in barrier.iter() {
+    writers.push(writer)
+  }
+  let parts = []
+  for writer in sort_strings(writers).iter() {
+    let seq = match barrier.get(writer) {
+      Some(v) => v
+      None => 0L
+    }
+    parts.push(writer + ":" + "\{seq}")
+  }
+  join_with(parts, " ")
+}
+
+///|
 fn trace_error(event : Int, code : String) -> String {
   "error\t" + "\{event}" + "\t" + code
 }
@@ -239,6 +624,18 @@ fn trace_render(
   sessions : Map[String, Session],
 ) -> String {
   let out : Array[String] = ["doc\t" + doc_id]
+  for line in trace_render_body(order, sessions).iter() {
+    out.push(line)
+  }
+  join_with(out, "\n")
+}
+
+///|
+fn trace_render_body(
+  order : Array[String],
+  sessions : Map[String, Session],
+) -> Array[String] {
+  let out : Array[String] = []
   for node in order.iter() {
     match sessions.get(node) {
       Some(session) => {
@@ -253,7 +650,7 @@ fn trace_render(
       None => ()
     }
   }
-  join_with(out, "\n")
+  out
 }
 
 ///|

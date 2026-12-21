@@ -98,6 +98,74 @@ pub fn SyncResult::error_message(self : SyncResult) -> String {
 }
 
 ///|
+/// Why a v2 answer is incremental or falls back (F02).  The precedence is the
+/// one the responder applies, with the compaction barrier made explicit: a
+/// requester with no progress at all gets a bootstrap snapshot; a requester
+/// below the responder's certified barrier is a regression and resets even
+/// when its own history hole would also force a fallback; otherwise a
+/// trimmed history is the reason.
+pub enum SyncDecision {
+  SyncIncremental
+  SyncNoProgress
+  SyncRegression
+  SyncHistoryGap
+  SyncInvalid
+  SyncForeignDocument
+}
+
+///|
+pub fn SyncDecision::label(self : SyncDecision) -> String {
+  match self {
+    SyncDecision::SyncIncremental => "incremental"
+    SyncDecision::SyncNoProgress => "no-progress"
+    SyncDecision::SyncRegression => "regression"
+    SyncDecision::SyncHistoryGap => "history-gap"
+    SyncDecision::SyncInvalid => "invalid"
+    SyncDecision::SyncForeignDocument => "wrong-document"
+  }
+}
+
+///|
+pub fn SyncDecision::is_fallback(self : SyncDecision) -> Bool {
+  match self {
+    SyncDecision::SyncIncremental => false
+    SyncDecision::SyncNoProgress => true
+    SyncDecision::SyncRegression => true
+    SyncDecision::SyncHistoryGap => true
+    SyncDecision::SyncInvalid => false
+    SyncDecision::SyncForeignDocument => false
+  }
+}
+
+///|
+/// Explains the decision the v2 answer would take for `request` without
+/// changing any state (F02).  The reply itself stays the wire contract; this
+/// is the human-readable cause a host records next to a fallback.
+pub fn Session::sync_decision(self : Session, request : String) -> SyncDecision {
+  let parsed = match parse_sync_request(request) {
+    Some(v) => v
+    None => return SyncDecision::SyncInvalid
+  }
+  if parsed.doc != self.board.doc_id {
+    return SyncDecision::SyncForeignDocument
+  }
+  let n = match parsed.haves.get(self.writer) {
+    Some(v) => v
+    None => 0L
+  }
+  if n == 0L {
+    return SyncDecision::SyncNoProgress
+  }
+  if self.requester_below_barrier(parsed.haves) {
+    return SyncDecision::SyncRegression
+  }
+  if self.history.length() == 0 || self.history[0].seq > n + 1L {
+    return SyncDecision::SyncHistoryGap
+  }
+  SyncDecision::SyncIncremental
+}
+
+///|
 fn Session::synced_through_value(self : Session, writer : String) -> Int64 {
   match self.seen.get(writer) {
     Some(v) => v

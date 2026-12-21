@@ -99,6 +99,14 @@ extern "js" fn register_trace_replay(f : () -> String) -> Unit =
   #| function(f) { globalThis.moonTraceReplay = f; }
 
 ///|
+extern "js" fn register_recovery_trace(f : () -> String) -> Unit =
+  #| function(f) { globalThis.moonRecoveryTrace = f; }
+
+///|
+extern "js" fn register_recovery_trace_replay(f : () -> String) -> Unit =
+  #| function(f) { globalThis.moonRecoveryReplay = f; }
+
+///|
 extern "js" fn register_sync_request(f : (String, String, String) -> String) -> Unit =
   #| function(f) { globalThis.moonSyncRequest = f; }
 
@@ -326,6 +334,12 @@ fn main {
   register_trace(fn() -> String { @moonbit-crdt.sample_trace() })
   register_trace_replay(fn() -> String {
     @moonbit-crdt.replay_trace(@moonbit-crdt.sample_trace())
+  })
+  register_recovery_trace(fn() -> String {
+    @moonbit-crdt.sample_recovery_trace()
+  })
+  register_recovery_trace_replay(fn() -> String {
+    @moonbit-crdt.replay_trace(@moonbit-crdt.sample_recovery_trace())
   })
   register_sync_request(fn(
     record : String,

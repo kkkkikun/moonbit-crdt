@@ -51,6 +51,18 @@ The 0.2.0 cycle layers three more pieces on top of the board:
   and reclaim tombstones plus their own trimmed history; lagging replicas
   fall back to one full snapshot and reset.  Semantics and invariants I1–I8
   in [docs/HISTORY_COMPACTION_RFC.md](docs/HISTORY_COMPACTION_RFC.md).
+* **Host certification** (F01): `certify_compaction` turns per-device
+  progress and adapter-capability reports into a barrier, or refuses with a
+  reason — a missing writer, a stale report, or an unknown/v1 adapter never
+  reclaims a tombstone.  `moon run cmd/certify` walks the certified room, the
+  stale-report contrast and an old-backup restore on a new device.
+* **Recovery trace replay** (F02): `moonboard-trace-v2` adds `certify`,
+  `compact`, `sync` and field/count checkpoints; the replay records the trace
+  version, the certified barrier, why a peer fell back (`no-progress`,
+  `regression`, `history-gap`), how many edits the reset dropped, and the
+  final fields.  The browser exports the same synthetic trace and previews
+  the MoonBit replay; `Session::sync_decision` names the fallback reason
+  without changing any state.
 
 All four provide the three algebraic laws that make a CRDT usable:
 
@@ -99,7 +111,20 @@ moon run cmd/examples
 # 2d. check the doc site skeleton (docs/site/): links, anchors, navigation
 python3 tools/check_site_links.py
 
-# 3. run the test suite (77 tests: 43 unit + 10 property + 24 regression)
+# 2e. host certification and old-backup recovery (F01): per-device confirmation,
+#     barrier, stale/unknown-capability refusal, new-device restore + reset
+moon run cmd/certify
+
+# 2f. recovery trace replay (F02): the same artefact the browser exports,
+#     with the recorded barrier, fallback reason, dropped count and fields
+moon run cmd/trace -- --sample-recovery
+moon run cmd/trace -- "$(cat samples/trace_recovery_v2.txt)"
+
+# 2g. same-task ecosystem comparison (F03): two minimal consumers
+#     (this library vs mizchi/converge@0.3.1); first run needs mooncakes.io
+bash tools/ecosystem_compare.sh
+
+# 3. run the test suite (86 tests: 43 unit + 10 property + 33 regression)
 moon test
 
 # 3c. the relay suite (S2-2, native target; gated by tools/check_relay_tests.py)
@@ -133,12 +158,11 @@ python3 tools/coverage_report.py --cases 2500 --seed 20261124
 Using it from another MoonBit project:
 
 ```sh
-moon add kkkkikun/moonbit-crdt@0.1.0
+moon add kkkkikun/moonbit-crdt@0.2.0
 ```
 
-`0.1.0` is the latest published version on mooncakes.io; the `0.2.0`
-candidate on `main` is release-ready and its publication is pending (see
-[CHANGELOG.md](CHANGELOG.md)).
+`0.2.0` is the latest published version on mooncakes.io (see
+[CHANGELOG.md](CHANGELOG.md)); `0.1.0` remains installable.
 
 ```moonbit
 import { "kkkkikun/moonbit-crdt" }
@@ -278,7 +302,7 @@ Total tests: 33, passed: 33, failed: 0.
 ```
 
 (That run predates the three regression tests added by the fourth review —
-**33 was the count at that time**; the current suite has **77**, and the number
+**33 was the count at that time**; the current suite has **86**, and the number
 in `evidence/moon_test.log` is the one that describes the current tree.)
 
 The last two lines matter more than the first one: the coverage report and the
@@ -298,8 +322,8 @@ drift from this document.
 
 ### 4.1 Unit tests — `crdt_test.mbt`
 
-Concrete semantics of every operation, pinned down one by one — **77 tests in
-total** (43 unit, 10 property, 24 regression).  `crdt_test.mbt` covers the four
+Concrete semantics of every operation, pinned down one by one — **86 tests in
+total** (43 unit, 10 property, 33 regression).  `crdt_test.mbt` covers the four
 primitives; `board_test.mbt` covers the v0.2 session, card merge, tags,
 deletion, snapshot v1, restart and clone paths (A02–A06) plus the B04
 application trace replay; `sync_test.mbt` covers C02 incremental sync
@@ -322,6 +346,17 @@ no-compaction world).  `tools/compaction_fault_injection.py` proves those
 tests can fail: a reclaim that ignores the barrier and a removed regression
 reset are injected into a scratch tree, and the covering tests (S3-2
 not-covered tombstone, S3-3 I2 and I3) must fail and be named;
+`certify_test.mbt` covers F01 host certification: a fully confirmed room
+authorizes a barrier that reclaims the observed delete, a stale member report
+keeps the tombstone, a missing member or an unknown/legacy adapter refuses
+certification, an old backup restored on a new device keeps its own writer and
+resets exactly once (one dropped edit, Y keeps both the offline title and the
+`done` column), and a restored backup never reuses an old operation time;
+`recovery_test.mbt` covers F02 trace replay: the sample's byte-exact output
+(version, barrier, `no-progress`/`regression`/`incremental` reasons, dropped
+count, final fields), an out-of-order stale pull that cannot resurrect the
+reclaimed card, duplicate deliveries, v1 compatibility, and tampered
+checkpoints that must fail the replay;
 `upgrade_test.mbt` reads the
 fixed v1 legacy snapshot and local record, catches up after a restart, and
 covers the dropped-history fallback (D01 local matrix); `sync_stress_test.mbt`
@@ -754,8 +789,8 @@ A triple whose category names are **outside** the whitelist
 sentence it happens to sit in:
 
 * **sum == the declared count → it is a compliant statement, not an error.**
-  "The 77 tests are organised as 43 unit suites, 10 property suites and 24
-  regression suites." adds up to 77, so the gate leaves it alone even though
+  "The 86 tests are organised as 43 unit suites, 10 property suites and 33
+  regression suites." adds up to 86, so the gate leaves it alone even though
   the category names are not on the whitelist;
 * **sum ≠ the declared count → it is a contradicting breakdown, and it is
   reported.** The scope of that rule is stated exactly, because it is bounded:
@@ -833,10 +868,10 @@ application, because a merge happens on every sync.
 
 | Benchmark | Time (mean ± σ) |
 |---|---|
-| `gcounter merge` (1000 entries) | **111.85 µs ± 18.65 µs** |
-| `orset merge` (1000 elements) | **224.16 µs ± 19.30 µs** |
-| `orset add` (1000 sequential adds) | **9.42 ms ± 720.68 µs** |
-| `lwwregister merge` (1000 keys) | **82.30 µs ± 5.35 µs** |
+| `gcounter merge` (1000 entries) | **90.66 µs ± 10.10 µs** |
+| `orset merge` (1000 elements) | **236.46 µs ± 21.32 µs** |
+| `orset add` (1000 sequential adds) | **9.07 ms ± 650.84 µs** |
+| `lwwregister merge` (1000 keys) | **105.28 µs ± 6.55 µs** |
 
 The benchmark names above are the ones `moon bench` prints. "1000 entries" means 1000
 distinct replica keys (one increment each) — a counter with a single key would make the
@@ -962,11 +997,14 @@ moonbit-crdt/
 ├── board.mbt                    v0.2 board document, cards, view, full-state merge
 ├── session.mbt                  writer identity, write clock, restart/restore
 ├── snapshot.mbt                 snapshot v1/v2 + local recovery record (encode/decode)
-├── trace.mbt                    board-trace-v1 format + application-level replay
+├── certify.mbt                  host certification: member reports → barrier or refusal (F01)
+├── trace.mbt                    board-trace v1/v2 replay; v2 records recovery decisions (F02)
 ├── crdt_test.mbt                unit + property + regression tests
 ├── board_test.mbt               board/session/snapshot/trace integration tests (A02–A06, B04)
 ├── sync_test.mbt                C02 incremental sync, fallbacks, barriers (+ sync_stress_test.mbt)
 ├── compaction_test.mbt          S3 compaction, regressed replicas, invariants I1–I8
+├── certify_test.mbt             F01 host certification + old-backup recovery on a new device
+├── recovery_test.mbt            F02 recovery trace replay, checkpoints and tamper failure
 ├── upgrade_test.mbt             D01 upgrade matrix incl. the real published 0.1.0 snapshot
 ├── crdt_bench_test.mbt          benchmarks
 ├── cmd/main/                    runnable demonstration of the four primitives
@@ -978,11 +1016,14 @@ moonbit-crdt/
 ├── cmd/examples/                the three proposal scenarios as one executable (S4-2)
 ├── docs/site/                   static doc site skeleton: install/quickstart/api/examples/limits/upgrade
 ├── cmd/sync/                    incremental → full fallback → incremental demo (C02/C04)
+├── cmd/certify/                 host certification + old-backup recovery demo (F01)
 ├── cmd/relay/                   forwarding-only WebSocket relay, native only (S2)
 ├── cmd/relayclient/             CLI relay client with --record and render (S2-3)
 ├── cmd/replay/                  replay engine used by the differential harness
-├── cmd/trace/                   replays a board-trace-v1 artefact (B04)
+├── cmd/trace/                   replays a trace artefact; v1 (B04) and v2 recovery (F02)
 ├── cmd/loads/                   C01 full-state baselines + S3-5 compaction benchmarks
+├── ecosystem/                   F03 minimal consumer sources for the same-task comparison
+├── docs/ECOSYSTEM_TRIAL.md      F03 same-task comparison: environment, output, differences
 ├── docs/QUICKSTART.md           reproducible quick start, browser, relay and trace replay
 ├── docs/RELAY_RFC.md            S2 relay protocol: rooms, envelope, reconnect, deployment
 ├── docs/HISTORY_COMPACTION_RFC.md  S3 compaction semantics, barrier, invariants I1–I8
@@ -1002,6 +1043,7 @@ moonbit-crdt/
 ├── samples/snapshot_v1.txt      fixed v1 snapshot sample used by the compatibility test
 ├── samples/local_v1.txt         fixed v1 local recovery record (upgrade matrix)
 ├── samples/trace_v1.txt         fixed board-trace-v1 sample downloaded by the demo
+├── samples/trace_recovery_v2.txt  fixed F02 recovery trace with field checkpoints
 ├── samples/releases/0.1.0/      snapshot produced by the real published 0.1.0 (D01)
 ├── .github/workflows/ci.yml     CI: check / build / test / bench / differential / coverage / fault injection
 ├── CHANGELOG.md                 the update record: what changed in which version
@@ -1029,6 +1071,8 @@ moonbit-crdt/
 │   ├── web_cli_interop_smoke.cjs  browser ↔ CLI through one relay (S2-3)
 │   ├── cross_device_smoke.cjs   browser ↔ CLI cross-device acceptance smoke (S2-4)
 │   ├── check_site_links.py      doc site gate: every local link, anchor and nav target resolves (S4-2)
+│   ├── b04_browser_check.sh     replays a downloaded v1 trace with the CLI + Python reference
+│   ├── ecosystem_compare.sh     F03: builds/runs the two same-task consumers and asserts fields
 │   └── regenerate_evidence.sh   regenerates this round's raw logs in evidence/
 └── evidence/                    raw logs of the runs quoted above
     ├── bench.log

@@ -206,6 +206,12 @@ jobs:
           moon run cmd/board
           # S4-2: the three proposal scenarios whose output the doc site quotes.
           moon run cmd/examples
+          # F01: host certification and the old-backup restore on a new device.
+          moon run cmd/certify
+          # F02: the recovery trace replays with its checkpoints (exits 1 on
+          # a tampered expectation).
+          moon run cmd/trace -- --sample-recovery > "${RUNNER_TEMP}/recovery_trace.txt"
+          moon run cmd/trace -- "$(cat "${RUNNER_TEMP}/recovery_trace.txt")"
 
       # A07: a *separate* module (in a temporary workspace) imports the local
       # package, restarts a session from a local record and prints the view.

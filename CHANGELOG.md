@@ -42,10 +42,11 @@ Install with `moon add kkkkikun/moonbit-crdt@0.1.0`.
 - Columns are ordered by `(column, card id)`; no drag-and-drop ordering.
 - External user trials have not happened yet.
 
-## 0.2.0 — 候选版（发布材料就绪，待执行发布）
+## 0.2.0 — 离线恢复、跨设备同步与历史压缩 (2026-12-16)
 
-> 本节在 S4-3 发布准备阶段起草；发布日期、registry 快照与样本归档信息在
-> 实际发布时补入。逐里程碑的详细记录见下方各 "Unreleased —" 开发记录。
+Install with `moon add kkkkikun/moonbit-crdt@0.2.0`.
+
+> 逐里程碑的详细记录见下方各 "Unreleased —" 开发记录。
 
 ### Added
 
@@ -61,6 +62,19 @@ Install with `moon add kkkkikun/moonbit-crdt@0.1.0`.
 - 历史压缩（S3）：认证屏障（`compact_barrier` / `with_compact_barrier`），
   屏障感知合并（迟到旧状态不再复活已删卡片），墓碑回收
   （`reclaim_tombstones`）与回归重置过滤（`filtered_for_barrier`）。
+- 宿主认证（F01）：`certify_compaction` 把每个设备的进度与适配器能力汇报
+  汇成屏障，或在写者集不闭合、汇报过期、能力未知/仅 v1 时拒绝；
+  `compaction_candidate` 提供引擎侧候选水位；`moon run cmd/certify`
+  演示完整认证、过期汇报对照与旧备份在新设备上的恢复。
+- 可解释恢复轨迹（F02）：`moonboard-trace-v2` 新增 `certify` / `compact` /
+  `sync` / `expect-card` / `expect-dropped`；回放输出记录版本、认证屏障、
+  回退原因（`no-progress` / `regression` / `history-gap` / `incremental`）、
+  丢弃计数与最终字段；`Session::sync_decision` 无副作用地给出原因。浏览器
+  新增 Recovery trace 下载与 MoonBit 预览；`cmd/trace` 在检查点失败时退出 1。
+- 同任务生态对照（F03）：两套最小消费者（本项目与 `mizchi/converge@0.3.1`）
+  执行离线改名 + 离线移列、重连、保存/恢复与再编辑；脚本
+  `tools/ecosystem_compare.sh` 编译运行并断言两边字段。结果、语义差异与未验证
+  范围见 `docs/ECOSYSTEM_TRIAL.md`（作者自测，不构成第三方采用）。
 - JS/TS SDK（S4-1）：`cmd/sdk` + `sdk/`（`globalThis.moonbitCrdtSDK`），与
   浏览器宿主一致的（记录、进度、变更日志）三元组契约，Node/浏览器示例。
 - 文档站（S4-2）：`docs/site/` 七页静态站；`cmd/examples` 三个申报场景可执行
@@ -69,14 +83,28 @@ Install with `moon add kkkkikun/moonbit-crdt@0.1.0`.
   `PROVENANCE.md`、`ECOSYSTEM.md`；CI 覆盖 wasm-gc/JS/native 检查与构建；
   `.mailmap`。
 
+### Changed
+
+- **公开字段类型变更**：`Board` 的公开只读字段 `deleted` 从 `Map[String, Bool]`
+  变为 `Map[String, Tombstone]`（墓碑携带删除写者与序号，供压缩回收判定），并
+  新增只读字段 `compact : Map[String, Int64]`（认证屏障）。直接读取这两个字段
+  或对 `Board` 做全字段模式匹配的 0.1.0 调用方需改用 `Board::is_deleted`、
+  `Board::tombstone` 与 `Board::compact_barrier`。快照、本机记录与同步应答的
+  v1 文本格式保持可读。
+
 ### Verification
 
-- `moon test` 77/77（43 单元 + 10 属性 + 24 回归）；relay 套件 12/12
+- `moon test` 86/86（43 单元 + 10 属性 + 33 回归）；relay 套件 12/12
   （native）；SDK 套件 6/6（JS，CI 计数断言）。
+- `moon run cmd/certify`：完整认证回收墓碑（tombstones=1）、过期汇报保留
+  墓碑（tombstones=0）、未知能力拒绝、旧备份在新设备上丢弃 1 条编辑并收敛。
+- `moon run cmd/trace -- "$(cat samples/trace_recovery_v2.txt)"`：回归副本
+  `fallback 1 reason=regression dropped=1`、随后恢复增量，最终字段
+  `done B@2 Y2`；篡改任一检查点时命令退出 1。
 - 差分 harness 四种子合计 18,000 例 0 不一致；轨迹差分 200 例 0 不一致；
   原语/同步/压缩三套故障注入全部捕获注入缺陷（2/2 各一）。
-- 浏览器烟测四段 `[ok]`（web / transport / trace / incremental）；候选包安装
-  烟测与独立消费者烟测通过。
+- 浏览器烟测五段 `[ok]`（web / transport / trace / incremental / recovery）；
+  候选包安装烟测与独立消费者烟测通过。
 - 基准与边界实测见 `docs/BASELINE.md` 与 `evidence/`（含压缩前后对照与增量
   变差场景）。
 
@@ -88,6 +116,16 @@ Install with `moon add kkkkikun/moonbit-crdt@0.1.0`.
 - 列内无拖拽排序（`(column, card id)` 稳定序，v0.2 承诺范围）。
 - SDK 与浏览器宿主要求宿主持有（记录、进度、变更日志）三元组；只存记录会
   失去增量能力。
+- 宿主认证 API 目前由核心库与 `cmd/certify` 使用；浏览器宿主与 SDK 的接线
+  属 F02 之后的工作。恢复设备若只保存本机记录、未保存变更日志，丢弃编辑
+  计数会归零（可见结果仍正确）。
+- 压缩（`Session::compact`）或调用 `Session::forget_history` 之后，已追平的对端在
+  下一次同步仍可能收到一次全量快照：断档判定以日志最老一条推断裁剪位置并
+  假定自身序号连续，而同步后时钟被对端抬高时序号会跳号。合并结果不受影响，
+  只多传一次全量快照。
+- 增量应答中的删除不携带删除写者与序号：其他写者的墓碑在本副本不可回收，
+  全量快照交换会让已回收的墓碑重新出现。多写者长期运行时墓碑数只增不减，
+  快照体积与恢复耗时随之增长。
 - RFC §9 冲突裁决按默认「删除胜」实现，待规划者确认。
 
 ## Unreleased — 赛事合规与可追溯性（2026-12-09）
