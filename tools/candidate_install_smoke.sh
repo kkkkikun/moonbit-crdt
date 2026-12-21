@@ -13,7 +13,8 @@
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-ARCHIVE="$(bash "$ROOT/tools/make_candidate.sh")"
+COMMIT_REV="${CANDIDATE_COMMIT:-${1:-HEAD}}"
+ARCHIVE="$(bash "$ROOT/tools/make_candidate.sh" --commit "$COMMIT_REV")"
 SHA="$(dirname "$ARCHIVE")/$(basename "$ARCHIVE").sha256"
 WORK="$(mktemp -d "${TMPDIR:-/tmp}/moonbit-crdt-install.XXXXXX")"
 trap 'rm -rf "$WORK"' EXIT

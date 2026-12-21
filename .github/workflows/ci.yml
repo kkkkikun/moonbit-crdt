@@ -42,6 +42,8 @@ jobs:
 
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
 
       - name: Install MoonBit toolchain
         run: |
@@ -277,6 +279,14 @@ jobs:
         run: |
           export PATH="$HOME/.moon/bin:$PATH"
           bash tools/consumer_smoke.sh
+
+      # H10: fixed-commit packaging.  The negative fixture adds an untracked
+      # file and a dirty README in one temporary clone; neither may enter the
+      # archive.  Two different clean clones must build identical bytes.
+      - name: Candidate packaging negative regression (fixed commit, reproducible SHA)
+        run: |
+          export PATH="$HOME/.moon/bin:$PATH"
+          bash tools/candidate_repro_test.sh
 
       # Release reproduction: build the 0.2.0 candidate source archive from
       # this clean checkout, verify it in an empty directory, merge with an
