@@ -80,10 +80,15 @@ jobs:
           export PATH="$HOME/.moon/bin:$PATH"
           moon build --target js cmd/web
 
-      - name: moon test --target js cmd/web/entry
+      # G04: the browser host's certified-compaction contract lives in this
+      # package (cmd/web/entry/compact.mbt).  As with the root suite, a green
+      # exit code is not evidence that the suite ran, so the count is asserted
+      # explicitly — update it together with the entry test suite.
+      - name: moon test --target js cmd/web/entry (count asserted)
         run: |
           export PATH="$HOME/.moon/bin:$PATH"
-          moon test --target js cmd/web/entry
+          moon test --target js cmd/web/entry 2>&1 | tee "$RUNNER_TEMP/entry_test.log" || true
+          grep -q "Total tests: 15, passed: 15, failed: 0." "$RUNNER_TEMP/entry_test.log"
 
       - name: Build browser bundle for headless smoke
         run: |
@@ -125,7 +130,38 @@ jobs:
         run: |
           export PATH="$HOME/.moon/bin:$PATH"
           moon test --target js cmd/sdk/core 2>&1 | tee "$RUNNER_TEMP/sdk_test.log" || true
-          grep -q "Total tests: 6, passed: 6, failed: 0." "$RUNNER_TEMP/sdk_test.log"
+          grep -q "Total tests: 13, passed: 13, failed: 0." "$RUNNER_TEMP/sdk_test.log"
+
+      # G04: the SDK examples call the public `Session` wrapper the way a
+      # JavaScript caller does.  `compact.mjs` asserts the certified-compaction
+      # story on concrete values (refusal, reclamation, old-backup recovery)
+      # and would also fail on the 0.2.0 registration defect — `raw.delete`
+      # was registered as `deleteCard` only, so `Session.deleteCard` threw.
+      - name: SDK bundle + Node examples (minimal, certified compaction)
+        run: |
+          export PATH="$HOME/.moon/bin:$PATH"
+          bash tools/build_sdk.sh
+          node sdk/examples/minimal.mjs
+          node sdk/examples/compact.mjs
+
+      - name: SDK browser smoke (headless Chrome: minimal + compaction pages)
+        run: |
+          export CHROME_PATH="${CHROME_PATH:-$(command -v google-chrome || command -v google-chrome-stable || command -v chromium || command -v chromium-browser || true)}"
+          if [ -z "$CHROME_PATH" ]; then
+            echo "no Chrome/Chromium found for browser smoke" >&2
+            exit 1
+          fi
+          python3 -m http.server 8766 --bind 127.0.0.1 --directory sdk > "$RUNNER_TEMP/sdk_server.log" 2>&1 &
+          SERVER_PID=$!
+          trap 'kill "$SERVER_PID" 2>/dev/null || true' EXIT
+          for attempt in $(seq 1 30); do
+            if curl -fsS http://127.0.0.1:8766/examples/compact.html >/dev/null; then
+              break
+            fi
+            sleep 0.5
+          done
+          curl -fsS http://127.0.0.1:8766/examples/compact.html >/dev/null
+          NODE_PATH=node_modules node tools/sdk_smoke.cjs http://127.0.0.1:8766 "$CHROME_PATH"
 
       - name: moon check --target native
         run: |
