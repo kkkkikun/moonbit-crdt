@@ -1,0 +1,6 @@
+candidate archive: /home/kikun/Competition/moonbit-crdt/dist/moonbit-crdt-0.2.0-candidate.tar.gz
+sha256: 9da5c51dc8ea5bd8e50f875f587f076c23427334c8b8f2022e0f8b252d6e8a7a
+todo	A@1	Candidate v2	trial
+todo	A@1	Candidate v2	trial
+snapshots equal: true
+[ok] candidate install: extracted from an empty directory, consumer merged independently, packaged cmd/trace replayed the sample

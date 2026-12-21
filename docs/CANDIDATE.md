@@ -1,13 +1,13 @@
 # 参赛候选（B05）
 
-状态日期：2026-12-13。`0.1.0` 已发布到 MoonBit registry 与 GitHub pre-release；`0.2.0` 候选已在 `main` 就绪（13 个 PR 已合并、CI 全绿、版本号已升到 0.2.0），发布动作待执行。参赛方向为**新项目申报-参与季度评选**（已通过报名初审）；三分钟录像已由负责人降级为可选展示材料。
+状态日期：2026-12-21。`0.1.0` 已发布到 MoonBit registry 与 GitHub pre-release；`0.2.0` 候选已包含 G01–G03（v2 删除元数据、解码器优化、v2 独立参考模型）并完成发布前本地校验，**尚未发布**，发布动作待负责人确认。参赛方向为**新项目申报-参与季度评选**（已通过报名初审）；三分钟录像已由负责人降级为可选展示材料。
 
 ## 1. 本地完成与实际公开状态
 
 | 项目 | 本地状态 | 实际公开状态 | 证据 |
 |---|---|---|---|
-| 候选源码包 | 已完成：`bash tools/make_candidate.sh` 生成 `dist/moonbit-crdt-0.2.0-candidate.tar.gz` + `.sha256` | 未上传 | 2026-12-13 运行 SHA-256 `e95b5026…`（重新打包会变，以同目录 `.sha256` 为准） |
-| 空目录安装 | 已完成：`bash tools/candidate_install_smoke.sh` | 不适用（本地） | 0.2.0 候选包：解压、校验、独立消费者与包内 `cmd/trace` 均通过（2026-12-13） |
+| 候选源码包 | 已完成：`bash tools/make_candidate.sh` 生成 `dist/moonbit-crdt-0.2.0-candidate.tar.gz` + `.sha256` | 未上传 | 2026-12-21 运行 SHA-256 `9da5c51d…`（重新打包会变，以同目录 `.sha256` 为准）；日志 `docs/H05_CANDIDATE_SMOKE.log`、`docs/H05_PUBLISH_DRYRUN.log` |
+| 空目录安装 | 已完成：`bash tools/candidate_install_smoke.sh` | 不适用（本地） | 0.2.0 候选包（含 G01–G03）：解压、校验、独立消费者与包内 `cmd/trace` 均通过（2026-12-21） |
 | 中文快速入门 | 已完成：[QUICKSTART.md](QUICKSTART.md) | 随仓库公开 | 命令均在本机执行过 |
 | 双端演示入口 | 已完成：CLI（`cmd/main`、`cmd/board`、`cmd/trace`、`cmd/sync`）与浏览器（`web/`，含 `?relay=` 跨设备） | 随仓库公开 | 见 §3；浏览器验收脚本见 §5 |
 | 三分钟录像 | 脚本与旁白已完成（[DEMO_SCRIPT.md](DEMO_SCRIPT.md)） | **已降级为可选展示材料**（负责人决定，非验收要求） | 需要时按脚本录制 |
@@ -82,4 +82,4 @@ python3 tools/compaction_fault_injection.py
 NODE_PATH=<playwright-core> node tools/web_smoke.cjs http://localhost:8765 "<chrome>"
 ```
 
-最近实测（2026-12-13，origin/main 干净检出）：77/77 测试；relay 12/12；SDK 6/6；同步故障注入 2/2、压缩故障注入 2/2 缺陷被对应测试捕获；18000 例差分与 200 例轨迹 0 不一致；候选包安装烟测通过（0.2.0 候选）；`node tools/relay_manual_smoke.mjs` 26/26 断言；浏览器烟测输出 `[ok] web smoke`、`[ok] transport smoke`、`[ok] trace smoke`、`[ok] incremental smoke`；registry 空目录消费者 `moon add kkkkikun/moonbit-crdt@0.1.0` 编译并运行输出 `3`；C02 增量同步单卡回复 338 B/应用 66 µs（`docs/BASELINE.md`）；D01 本地升级矩阵通过（`docs/UPGRADE.md`）。录屏与外部试用尚未发生，不能记作已完成。
+最近实测（2026-12-21，当前分支干净副本）：`moon check` 通过、`moon test` 101/101；relay 12/12；SDK 6/6；同步故障注入 3/3、压缩故障注入 2/2、v2 故障注入 3/3 均检出并恢复；1200 例原语差分、30 例轨迹、4 条 v2 固定反例与 12 例 v2 种子差分 0 不一致；1000 步增长烟测通过；候选包安装烟测通过（0.2.0 候选）；`moon publish --dry-run` 通过（打包校验成功、服务器 202，未创建版本）；`registry` 当前仍只可安装 `0.1.0`（`moon add kkkkikun/moonbit-crdt@0.2.0` 返回无此版本）；下游自有产品已完成 0.2.0 候选公开 API 迁移验证，正式发布后的 registry 升级复验仍待办。完整洁净 CI 日志见 `docs/H04_CLEAN_CI.log`。

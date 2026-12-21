@@ -168,6 +168,11 @@ F 组原计划如下，当前批次以 G 组为准。等待外部操作时直接
   - 升级缺口：`moon add kkkkikun/moonbit-crdt@0.2.0` 原文 `Error: Module \`kkkkikun/moonbit-crdt\` has no version 0.2.0`；按约定标记升级待办（升级→恢复→再编辑→与另一端合并复验）。
   - 接口问题/观察：无阻塞性缺陷；0.1.0 无预览/差异 API（以临时 `Session::restore` + `receive_snapshot` 实现）；无 v2/压缩/历史公开 API（首版文件交班未用）；同字段并发由库裁决（同时钟不同写者保留写者序较大一方，不保证保留双方备注）。未验收项：G04 未开始；远程 CI 待推送；下游未验证 0.2.0；浏览器离线/重启为 Playwright 持久化配置模拟，未做真机人工试用。自有产品不计 B06/C03/F05。
 
+### 独立评审整改
+
+- [x] **H04 两仓库干净构建与 CI 复核**（2026-12-21）。上游：`git archive HEAD` 到 `/tmp/moonbit-crdt-h04-clean` 按 `.github/workflows/ci.yml` 执行全部步骤（check/build/test、relay 12/12、SDK 6/6、101/101、一致性门禁与负向自测、同步/压缩/v2 故障注入 3/3·2/2·3/3、原语故障注入 2/2、1200 例差分、30 例轨迹、4 条 v2 固定反例与 12 例种子、1000 步增长烟测、演示、独立消费者、站点链接），全部通过；原始日志 `docs/H04_CLEAN_CI.log`。下游：`git archive HEAD` 到 `/tmp/moonbit-rounds-h04-clean` 完成 `moon check`（0 warnings/errors）、`moon test` 6/6、`build_web`/`make_samples` 重建前后 SHA-256 一致、Windows Chrome 运行 `[r02]/[r03]/[h01]/[h02]` 4 场景通过；日志在 `moonbit-rounds/docs/evidence/h04_clean_build.log`、`h04_browser_test.log`。远程 GitHub Actions 与推送仍未执行。
+- [x] **H05 0.2.0 公开 API 迁移验证与发布准备**（2026-12-21）。上游：CHANGELOG 0.2.0 候选节补入 G01–G03、验证数更新为 101/101 并修正已知限制；`bash tools/candidate_install_smoke.sh` 在空目录校验新候选包（SHA-256 `9da5c51d…`）并通过独立消费者与包内 `cmd/trace`；`moon publish --dry-run` 打包校验通过、服务器 202、未创建版本（日志 `docs/H05_CANDIDATE_SMOKE.log`、`docs/H05_PUBLISH_DRYRUN.log`）；`docs/CANDIDATE.md` 与 `docs/UPGRADE.md` 更新候选状态。下游（自有，非第三方）：在临时 workspace 将公开 0.2.0 候选包与下游 HEAD 并列，`moon tree` 确认解析为 `0.2.0`，下游 `moon check` 通过、`moon test` 6/6、候选构建样本哈希一致且 4 个浏览器场景通过；另生成 0.1.0 本机记录，与 0.1.0 固定快照一起在 0.2.0 候选上完成恢复、再编辑、与另一设备合并和快照收敛（临时迁移测试 7/7 含原 6 例）；日志 `moonbit-rounds/docs/evidence/h05_0.2.0_candidate_{build,browser,migration}.log`。`moon add kkkkikun/moonbit-crdt@0.2.0` 仍返回无此版本，未推送/未发布/未合并 PR；下游 `moon.mod` 保持公开 `0.1.0` 依赖，R04 保持部分完成，G04/G05 暂缓等待独立评审。
+
 ### 下轮候选（独立评审后再排期）
 
 - [ ] **G04** 浏览器和 SDK 接入认证与回收，覆盖缺确认、未知能力及旧备份。
@@ -197,6 +202,6 @@ python3 tools/fuzz_diff.py --cases 300 --seed 20261124 --max-ops 12 --moon-cmd "
 
 ## 接续记录
 
-- 当前：G01–G03 与 G06 已按规划顺序完成并提交本地材料，停在 G04 前等待独立验收。G01 `bee448b`（证据 `6c7d471`）、G02 `0bf0827`、G03 `9434dab`、顶层证据重生成/README 基准同步 `733e517`、G01–G03 阶段报告 `docs/STAGE_REPORT_G01_G03.md`、联合验收报告 `docs/STAGE_REPORT_G01_G06.md`；未推送、未发布、未合并 PR、未修改路线或验收标准。G06 自有下游 `moonbit-rounds` 本地提交 `177e2a7`/`5cca215`/`10beecb`/`fe28c1e`/`da800f4`，公开依赖 `kkkkikun/moonbit-crdt@0.1.0`。
-- 下一步：独立评审先验收 G01–G03 报告与 G06 联合报告（含下游本地证据与截图）；确认后再安排 G04（浏览器与 SDK 接入认证/回收，复用 G03 反例与故障注入）与 G05。0.2.0 实际发布、registry 样本归档、`upgrade_test` 接入与下游升级复验、下游远程 CI 推送、B06 邀请仍待负责人外部确认。发布与邀请不阻塞本批评审。历史 F01–F04 报告 [STAGE_REPORT_F01_F04.md](STAGE_REPORT_F01_F04.md) 保留原始实验和提案。
+- 当前：G01–G03 与 G06 已提交本地材料，随后完成独立评审整改 H01–H05（下游修复多标签存储竞争、补充并发回归、消除 97 条检查警告、修正 R04 部分完成状态；两仓库干净副本与 CI 复核通过；0.2.0 候选发布材料、dry-run 与下游候选公开 API 迁移验证通过）。G04、G05 按规划者要求暂缓；上游 0.2.0 仍未发布，下游 R04 因远程 CI 与正式 0.2.0 升级仍保持未勾选。未推送、未发布、未合并 PR、未修改路线或验收标准。原始材料：`docs/STAGE_REPORT_G01_G03.md`、`docs/STAGE_REPORT_G01_G06.md`、`docs/H04_CLEAN_CI.log`、`docs/H05_*.log` 及下游 `docs/ACCEPTANCE.md`、`docs/evidence/h01..h05*`。
+- 下一步：交回高级规划者独立验收 H01–H05。外部操作仍待负责人确认：0.2.0 实际发布（`moon publish`、GitHub release、发布快照归档与 `upgrade_test` 接入）、下游远程 CI 推送与正式 0.2.0 升级复验、B06 邀请；确认后再安排 G04/G05。历史 F01–F04 报告 [STAGE_REPORT_F01_F04.md](STAGE_REPORT_F01_F04.md) 保留原始实验和提案。
 - 外部依赖仍为 E04 迁移验证、负责人发布和 B06 真人反馈（#46 已发布）。#45 已开，#44 合并后核对 #45 的基线与差异。发布后补 registry 样本与 F01 复测。C03 真实负载决定 F04、C04、D02 和 F05 的后续验收。
