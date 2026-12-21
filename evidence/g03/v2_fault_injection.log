@@ -1,0 +1,18 @@
+[baseline] all fixed v2 traces agree with the independent model
+[ok] premature-reclaim: detected (a barrier that does not cover a delete reclaims it anyway) class=compact:tombstones
+    raw    : /tmp/moonbit-v2-fault.zus3foi8/artifacts/v2_trace_raw_trace_v2_uncovered_delete.txt
+    minimal: /tmp/moonbit-v2-fault.zus3foi8/artifacts/v2_trace_min_trace_v2_uncovered_delete.txt
+    [minimal] /tmp/moonbit-v2-fault.zus3foi8/artifacts/v2_trace_min_trace_v2_uncovered_delete.txt reproduces compact:tombstones on the mutated tree
+[restored] premature-reclaim: correct implementation passes again
+[ok] delete-metadata-loss: detected (v2 incremental changes forget the deleting writer and sequence) class=compact:tombstones
+    raw    : /tmp/moonbit-v2-fault.zus3foi8/artifacts/v2_trace_raw_trace_v2_g01_metadata.txt
+    minimal: /tmp/moonbit-v2-fault.zus3foi8/artifacts/v2_trace_min_trace_v2_g01_metadata.txt
+    [minimal] /tmp/moonbit-v2-fault.zus3foi8/artifacts/v2_trace_min_trace_v2_g01_metadata.txt reproduces compact:tombstones on the mutated tree
+[restored] delete-metadata-loss: correct implementation passes again
+[ok] valid-edit-loss: detected (the regression reset discards post-barrier edits on live cards) class=error:expect-card-mismatch
+    raw    : /tmp/moonbit-v2-fault.zus3foi8/artifacts/v2_trace_raw_trace_recovery_v2.txt
+    minimal: /tmp/moonbit-v2-fault.zus3foi8/artifacts/v2_trace_min_trace_recovery_v2.txt
+    [minimal] /tmp/moonbit-v2-fault.zus3foi8/artifacts/v2_trace_min_trace_recovery_v2.txt reproduces error:expect-card-mismatch on the mutated tree
+[restored] valid-edit-loss: correct implementation passes again
+[verdict] 3/3 injected v2 faults detected and restored
+[kept] /tmp/moonbit-v2-fault.zus3foi8

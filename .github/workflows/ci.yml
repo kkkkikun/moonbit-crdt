@@ -42,16 +42,27 @@ jobs:
 
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
 
       - name: Install MoonBit toolchain
         run: |
           curl -fsSL https://cli.moonbitlang.com/install/unix.sh | bash
           echo "$HOME/.moon/bin" >> "$GITHUB_PATH"
 
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
       - name: Toolchain version
         run: |
           export PATH="$HOME/.moon/bin:$PATH"
           moon version --all
+          node --version
+          python3 --version
+
+      - name: Install browser smoke dependency (playwright-core)
+        run: npm install --no-save playwright-core@1.65.2
 
       - name: moon check
         run: |
@@ -73,6 +84,31 @@ jobs:
         run: |
           export PATH="$HOME/.moon/bin:$PATH"
           moon test --target js cmd/web/entry
+
+      - name: Build browser bundle for headless smoke
+        run: |
+          export PATH="$HOME/.moon/bin:$PATH"
+          bash tools/build_web.sh
+
+      - name: Browser smoke (headless Chrome)
+        run: |
+          export CHROME_PATH="${CHROME_PATH:-$(command -v google-chrome || command -v google-chrome-stable || command -v chromium || command -v chromium-browser || true)}"
+          if [ -z "$CHROME_PATH" ]; then
+            echo "no Chrome/Chromium found for browser smoke" >&2
+            exit 1
+          fi
+          "$CHROME_PATH" --version
+          python3 -m http.server 8765 --bind 127.0.0.1 --directory web > "$RUNNER_TEMP/web_server.log" 2>&1 &
+          SERVER_PID=$!
+          trap 'kill "$SERVER_PID" 2>/dev/null || true' EXIT
+          for attempt in $(seq 1 30); do
+            if curl -fsS http://127.0.0.1:8765/index.html >/dev/null; then
+              break
+            fi
+            sleep 0.5
+          done
+          curl -fsS http://127.0.0.1:8765/index.html >/dev/null
+          NODE_PATH=node_modules node tools/web_smoke.cjs http://127.0.0.1:8765 "$CHROME_PATH"
 
       # S4-1: the JS/TS SDK.  The executable package only registers the
       # functions on globalThis; the behaviour and the tests live in
@@ -182,6 +218,29 @@ jobs:
           python3 tools/trace_diff.py --cases 30 --seed 20261124 \
             --moon-cmd "moon run cmd/trace --"
 
+      # G03: the v2 independent model.  The fixed counterexamples cover F02,
+      # F01 old-backup restore, G01 delete metadata / reclaim and an uncovered
+      # delete; the seeded subset generates multi-replica traces with
+      # checkpoints from the model (never from the engine).
+      - name: v2 independent reference model (fixed + seeded subset)
+        run: |
+          export PATH="$HOME/.moon/bin:$PATH"
+          python3 tools/v2_model_selftest.py
+          python3 tools/v2_diff.py --moon-cmd "moon run cmd/trace --" \
+            --trace samples/trace_recovery_v2.txt \
+            --trace samples/trace_v2_f01_backup.txt \
+            --trace samples/trace_v2_g01_metadata.txt \
+            --trace samples/trace_v2_uncovered_delete.txt
+          python3 tools/v2_diff.py --moon-cmd "moon run cmd/trace --" \
+            --cases 12 --seed 20261221 --max-events 40
+
+      # G03: prove the v2 differential catches premature reclaim, delete
+      # metadata loss and valid-edit loss, and passes again after restoring.
+      - name: v2 fault injection (the v2 model must catch known defects)
+        run: |
+          export PATH="$HOME/.moon/bin:$PATH"
+          python3 tools/v2_fault_injection.py
+
       # How much of the interesting behaviour does that harness reach?
       # A run that reports zero node-decided conflicts means the tie-break
       # was *not* tested — the command fails so that cannot pass silently.
@@ -220,6 +279,22 @@ jobs:
         run: |
           export PATH="$HOME/.moon/bin:$PATH"
           bash tools/consumer_smoke.sh
+
+      # H10: fixed-commit packaging.  The negative fixture adds an untracked
+      # file and a dirty README in one temporary clone; neither may enter the
+      # archive.  Two different clean clones must build identical bytes.
+      - name: Candidate packaging negative regression (fixed commit, reproducible SHA)
+        run: |
+          export PATH="$HOME/.moon/bin:$PATH"
+          bash tools/candidate_repro_test.sh
+
+      # Release reproduction: build the 0.2.0 candidate source archive from
+      # this clean checkout, verify it in an empty directory, merge with an
+      # independent consumer, and replay the packaged trace CLI.
+      - name: Candidate archive smoke (release reproduction)
+        run: |
+          export PATH="$HOME/.moon/bin:$PATH"
+          bash tools/candidate_install_smoke.sh
 
       # F04: the history-growth harness at its smallest horizon.  The full
       # 1k/10k/100k matrix is a dated measurement (docs/BASELINE.md), not a CI

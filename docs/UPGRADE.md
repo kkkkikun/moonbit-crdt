@@ -1,6 +1,6 @@
 # D01 升级与长离线矩阵
 
-状态：2026-12-09，`0.1.0` 已发布（registry + GitHub pre-release）。本文件只记录实际运行过的路径；后续版本的真实发布样本到达后继续扩充。
+状态：2026-12-21，`0.1.0` 已发布（registry + GitHub pre-release）；`0.2.0` 候选已完成本地验证但**尚未发布**（`moon add kkkkikun/moonbit-crdt@0.2.0` 返回 `has no version 0.2.0`），本文件只记录实际运行过的路径；后续版本的真实发布样本到达后继续扩充。
 
 ## 兼容矩阵
 
@@ -22,7 +22,7 @@
 ## 复现
 
 ```sh
-moon test                       # 77/77，含 D01 三例与同步压力测试
+moon test                       # 101/101，含 D01 三例与同步压力测试
 moon run cmd/loads              # C01/C02 测量
 ```
 
@@ -35,3 +35,5 @@ CI 的 `moon test` 步骤即覆盖本矩阵的本地部分；没有单独的升�
 1. 把该版本的快照与本机记录归档到 `samples/releases/<version>/`；
 2. 在 `upgrade_test.mbt` 的现有 D01 用例中追加读取/重启/追赶断言（保持测试计数不变）；
 3. 把结果回填本表。
+
+2026-12-21 候选验证：`0.2.0` 候选源码包（未发布）在独立 workspace 中被下游 `moonbit-rounds` 导入解析为 `0.2.0`；下游 `moon check`、`moon test` 7/7（含固定 0.1.0 样本迁移测试）、候选 JS 构建通过（候选包安装烟测与 `moon publish --dry-run` 通过，见 `docs/H05_*.log`、`docs/H08_RELEASE_BASELINE.log`）。该迁移测试以已发布 `0.1.0` 生成的固定本机记录和快照为输入，在 `0.2.0` 候选上完成恢复、继续编辑、保存/重启（clock 连续、`alpha@7`/`alpha@8`）、第二设备从旧快照启动（`beta@5`）、双向合并具体业务字段并逐字节收敛；下游固定样本与复现脚本见 `moonbit-rounds/docs/UPGRADE.md`。`moon add kkkkikun/moonbit-crdt@0.2.0` 仍返回 `has no version 0.2.0`，因此真实发布样本行继续保持“待发布”，正式升级复验待发布后执行；候选验证不替代正式发布版升级。

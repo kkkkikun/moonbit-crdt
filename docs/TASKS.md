@@ -2,7 +2,7 @@
 
 [长期路线](ROADMAP.md) · [交给实施模型的 goal](GOAL.md) · [F01–F04 阶段报告](STAGE_REPORT_F01_F04.md)
 
-历史基线为 v0.1.0、提交 `d764e11`。状态由实施者在此维护。年度执行顺序见 F 组，A–E 组保留原验收记录与依赖。同组可拆小步交付。每个勾选项末尾补一行验收记录，写实际命令、结果和测试或样例路径。中断时在“接续记录”覆盖当前断点。规划者维护里程碑、验收语义和优先级。
+历史基线为 v0.1.0、提交 `d764e11`。状态由实施者在此维护。当前已完成 G01–G03、G06 与独立评审整改 H01–H11（G04/G05 暂缓），顺序见 G 组和末尾接续记录，A–E 组保留原验收记录与依赖。同组可拆小步交付。每个勾选项末尾补一行验收记录，写实际命令、结果和测试或样例路径。中断时在“接续记录”覆盖当前断点。规划者维护里程碑、验收语义和优先级。
 
 ## A · v0.2 最小可用引擎
 
@@ -43,6 +43,8 @@
   - 验收（2026-12-09）：负责人确认参赛方向为“新项目申报-参与季度评选”，申报书已通过初审；registry `0.1.0` 与 GitHub pre-release 已公开；限制说明、试用脚本、邀请草稿与合规材料（`docs/PROPOSAL.md`、`docs/PROPOSAL_ALIGNMENT.md`、`docs/PROVENANCE.md`、`docs/ECOSYSTEM.md`）齐备；CI 覆盖 check/build/test。三分钟录像按负责人决定降级为可选展示材料，不作为完成条件。
 - [ ] **B06 外部试用**（依赖 B05，和 C01 可并行）。负责人邀请两位开发者，目标一位独立跑通；实施者根据真实反馈修复首个接入障碍，复测并记录耗时。等待反馈期间推进 C01。
   - 进展（2026-12-16，材料补充，仍未联系任何人）：负责人没有现成的 MoonBit 开发者人选，补充不依赖熟人的两条路——`docs/TRIAL.md` §6.1 的公开征集帖草稿（中文论坛、英文 Discord）与给同类库作者的私信草稿，以及 `.github/ISSUE_TEMPLATE/trial-report.md` 试用报告模板；README 安装段后加了一句指向试用脚本和模板的入口（registry 页面显示的就是 README）。渠道信息来自当日检索，发送前需在官网核对。对外发送仍由负责人决定；只有真人交回的试用报告才计为反馈，作者或 AI 代理跑脚本只算自测。
+
+  - 已发布 [公开招募 #46](https://github.com/kkkkikun/moonbit-crdt/issues/46)，gh issue view 46 确认 OPEN。发布前在 0051b88 的干净导出中运行 moon run cmd/board 和 moon run cmd/sync，两端均为 done / Roadmap v2，回退后恢复增量。仅维护侧预检，等待真人反馈。无人报名方案见 [TRIAL](TRIAL.md) 末节。
 
 ## C · 2–4 月，增量同步与真实下游
 
@@ -99,7 +101,7 @@
 
 ## F · 年度增补任务（2026-12-13）
 
-先检查 E04 发布条件和 B06 邀请状态。等待外部操作时直接做 F01 → F02，F03 可独立启动。试用反馈优先于新增能力。C03 → C04 → D02 沿用原依赖，F04 为 C04 提供数据，F05 为 D03 提供升级证据。
+F 组原计划如下，当前批次以 G 组为准。等待外部操作时直接做 F01 → F02，F03 可独立启动。试用反馈优先于新增能力。C03 → C04 → D02 沿用原依赖，F04 为 C04 提供数据，F05 为 D03 提供升级证据。
 
 - [x] **F00 年度重排**。以 0.2.0 候选与申报对照为输入，更新 ROADMAP 和队列。2026-12-13 用 Python pathlib 检查路线图及队列相对链接，核对 compaction_test.mbt 的 S3-3 用例、RFC §4–5 和季度评分维度，执行 git diff --cached --check。仅规划文档，沿用历史验收记录。
 - [x] **F01 验证宿主认证与旧备份恢复**（无外部依赖，首周）。从 compaction_test.mbt 的 regressed_world 开始，它直接传入屏障。补一条宿主路径，列出 A/B/C 每个写者的确认进度与协议能力。缺 C 确认或能力未知时宿主不授权回收，完整认证后才回收。C 在备份至确认期间只接收不写入。按路线图第一节重启后断言 X 缺席、首次丢弃计数 1、Y 标题 Y2 且列为 done、再次交换恢复增量。另测新设备导入身份独立。先用本地样本，E04 完成后再验证发布样本。
@@ -130,9 +132,56 @@
     - 验证：`moon check` 无警告；`moon test` 95/95（43 单元 + 10 属性 + 42 回归）；同步故障注入 3/3、压缩 2/2、原语 2/2；差分四种子 18,000 例 0 不一致；`check_consistency.py`、`consistency_selftest.py` RC=0；证据重生成并同步 README §5。
     - 解码器原型（2026-12-16，未合入分支）：解码循环每读一行复制整张 `Map`，是恢复耗时超线性增长的原因。原型把它改成三张 `Map` 就地写入（约 30 行），副本里 `moon test` 95/95。实测（同机 debug 构建，输入相同）：2,000 卡、19,861 个墓碑时解码中位数 13,162 → 110 ms；同一 9 格矩阵的恢复中位数在 10 万步时 13,224 / 12,370 / 2,951 → 113 / 121 / 60 ms，其余 153 个非计时单元格与基线逐项相同。原型、探针 `cmd/decodeprobe` 与原始日志在本地分支 `exp/decoder-proto`（`8d0a78a`，未推送，未重生成证据）；是否合入待规划者对阶段报告 §7.2 的结论。
     - P1 原型重跑（2026-12-16，临时副本，未合入分支）：按 `docs/PHASE_C.md` §2.1 的规则在当前代码上重跑。长离线交换（`cmd/loads` 的 `offline_incremental`，背靠背两轮）逐卡增量 145,164 B / 29、26 ms，阈值加原始快照块 75,996 B / 18、17 ms：字节 −48%，耗时优势缩到 10 ms 以内。增长矩阵 10 万步不压缩时落后副本的追赶字节 7,318,051 → 3,206,442，成对同步不变。原始块副本 `moon test` 89/95，6 个失败都是直接读应答文本的断言。原型与原始日志在本地分支 `exp/p1-rerun`（`7d1e06d`，未推送，未重生成证据）。
-    - 未完成：(1) C03 之后用真实下游的操作分布重跑；(2) 收益目标与单卡退化上限待规划者约定，再据此在解码器与 P1 之间选择（两者都已在当前代码的临时副本上量过，真实分布下的比较待 C03）。
-    - 待规划者决定，最小复现、方案、收益代价、兼容性影响与推荐见 `docs/STAGE_REPORT_F01_F04.md` §7：① 增量应答中的删除是否携带删除写者与序号；② 年度优化范围（P1 / P3 / 解码器）及收益目标。
+    - C03 后仍须用真实分布重跑。阶段报告 §7 的 A3、B2 及合成负载目标已在 G 组确认，年度优化验收仍依赖 C04。
 - [ ] **F05 下游独立升级**（依赖 C03 和两个可取得的版本）。由维护者在自己的仓库完成旧版保存、新版恢复、离线再写入、重连与字段核对。记录版本、合入链接、作者介入步骤和复测结果。未经许可不公开原始业务数据。自有消费者只计兼容性回归。
+
+## G · 阶段抽查与下一批实施
+
+### G00 规划者抽查（基线 `9457698`）
+
+- [x] **G00 固化评审结论**。本轮核对 [阶段报告 §7](STAGE_REPORT_F01_F04.md)、增长基准入口和测试。文档检查用 Python 核对相对链接与任务编号，运行 `git diff --cached --check`。下列运行结果来自此前对同一基线的抽查。
+- `moon check` 通过，`moon test` 95/95。将 `samples/trace_recovery_v2.txt` 全文作为单一参数传给 `moon run cmd/trace --`，A/B/R 均为 done、B@2、Y2。追加制表符分隔的 `expect-card A done B@2 Wrong -`，第 31 条报 `expect-card-mismatch`，退出码 1。
+- `moon run cmd/growth -- --steps 10000 --policy reclaim` 得到存活卡 2,000，回收后 A/B 残留墓碑 1,015/994。`cmd/growth/main.mbt` 的 exchange 走 v1，落后副本追赶用 v2。该数字只能作为原路径基线。
+- [PR #44](https://github.com/kkkkikun/moonbit-crdt/pull/44) 和 [PR #45](https://github.com/kkkkikun/moonbit-crdt/pull/45) 抽查时 CI 成功，后者为草稿且包含前者。未独立重跑完整 CI、浏览器与十万步矩阵。F01 待发布样本复测，F03 仅作者自测，F04 保持开放。
+- 确认 F00 与 RFC §9 删除胜及丢弃诊断。技术上接受 `Board.deleted` 从 `Map[String, Bool]` 到 `Map[String, Tombstone]`，E04 发布前须实测旧消费者迁移并由负责人确认。历史记录里的待决项以本节为准。
+
+### 本轮实施与验收
+
+- [x] **G01 增量删除元数据（A3）**。先固定 v1 与现有 v2 样本，写明新旧双方能力协商、降级与未知字段处理。沿 `sync.mbt` 构造、解析、合并路径，在支持的 v2 应答保留真实删除写者和序号。保持 v1 行为，未知来源不得推断为可回收。
+  - 验收记录（2026-12-21，`bee448b`）：`sync.mbt` v2 增量单卡快照保留真实墓碑写者/序号，v1 路径字节不变；`snapshot.mbt` 拒绝 v1 四字段 `del` 且失败不改状态；`docs/SYNC_DELETE_METADATA.md` 写明能力协商/降级/未知字段与互通矩阵；固定样本 `samples/sync_reply_v1_delete.txt`、`samples/sync_reply_v2_delete.txt`；`sync_v2_test.mbt` 4 例随 `moon test` 101/101 通过（固定字节、拒绝、四向互通与未知永不回收、A/B 异卡双回收与缺 C/未知能力拒绝）。F01 旧备份固定轨迹 `samples/trace_v2_f01_backup.txt` 在 G03 模型差分通过。
+  - 给 growth 的常规 exchange 增加显式 v2 对照，保留原 v1 基线。固定种子、操作和追赶方式，分别运行 1 千、1 万、10 万步 × none/trim/reclaim，记录双方墓碑、回收量、字节及最终字段。验证旧旧、新旧双向、新新互通并解释残留。
+  - 验收记录：`cmd/growth --exchange v1|v2` 与 `tools/growth_bench.sh` 9 格 × 2 组完成，原始输出 `evidence/growth_g01_v1/`、`evidence/growth_g01_v2/`（`summary.txt`、各格 `.log/.time`、`check_1000.txt`）；10 万步 reclaim v1 残留 9,988/9,873、v2 双方 0/0 且各回收 19,861（字节/追赶 826,291/2,309,874 → 119,738/337,834）；none/trim 不减墓碑、v2 字节略增的差异与残留原因见 `docs/STAGE_REPORT_G01_G03.md` §2.3。
+  - A、B 各删除不同卡。完整认证后双方可回收已覆盖且来源明确的墓碑。缺 C 确认或能力未知时禁止授权回收。重放 F01 旧备份，断言 X 不复活、首次丢弃 1、Y 为 Y2/done、随后恢复增量。
+  - 验收记录：上述场景由 `sync_v2_test.mbt`、`tools/v2_model_selftest.py` 与固定轨迹 `samples/trace_v2_f01_backup.txt` 覆盖并通过；未知来源（v1 交付）墓碑不回收由 `samples/trace_v2_g01_metadata.txt` 覆盖。
+- [x] **G02 快照解码器（B2）**。参考本地 `exp/decoder-proto`，只提取解码改动。固定 G01 后的代码与输入做前后对照，保持快照格式、旧样本再写入、错误拒绝与失败后原状态不变。复跑 `upgrade_test.mbt` 与压缩回归。
+  - 验收记录（2026-12-21，`0bf0827`，证据 `733e517`）：`board.mbt` 增加 `Board::from_parts`，`snapshot.mbt` 解码就地填充 `cards`/`deleted`/`compact`，不再逐行复制整张 `Map`；线格式、错误码与拒绝顺序不变，重复行语义固定；新增 `decoder_test.mbt` 2 例（重复行、畸形拒绝且失败不改会话状态/导出快照）；`upgrade_test.mbt` 与压缩回归随 `moon test` 101/101（43 unit + 10 property + 48 regression）通过；`python3 tools/check_consistency.py --test-log evidence/moon_test.log` RC=0（测试数锚点 101 与 README 基准同步）。
+  - 同机前后对照（AMD Ryzen 7 8845H 16 核 WSL2，Linux 5.15.167.4-microsoft-standard-WSL2，MoonBit `moon 0.1.20261126`，Python 3.10.12，debug `moon run`；改动前树 `git archive bee448b`，各 2 轮，`evidence/g02_loads/`）：`cmd/loads` 大看板全量合并 38,983/39,633 → 6,583/7,316 µs；单卡变更快照合并 39,433/39,616 → 10,783/10,733 µs；`compaction_bench` 解码 v1 41,300/40,993 → 5,656/5,510 µs、v2 12,846/13,066 → 2,903/2,826 µs，合并 v1 43,066/42,866 → 6,100/6,850 µs、v2 13,033/13,900 → 3,333/3,316 µs；字节、回收/裁剪数、I5 压缩后单卡 273 B 增量全部不变。`large_incremental` 单卡回复 338/338 B（≤400 B），应用 66/50 → 50/100 µs（第二次贴近 ≤100 µs 上限，未超过，原始样本保留）。
+  - 增长矩阵（`bash tools/growth_bench.sh`，种子 20261213，debug，`evidence/growth_g02/summary.txt`，指纹 `d67e3e1c…`）：10 万步恢复中位数 none 108 ms、trim 106 ms、reclaim 56 ms，均 ≤200 ms（旧解码器约 13,150/11,955/3,016 ms）；1 万步 12/14/9 ms，1 千步 8/11/8 ms；10 万步墙钟 185.78/134.83/61.17 s；墓碑、回收、快照、追赶字节及 1,000 步独立模型核对 `a0310b66…` 与旧解码器一致。P1 按 GOAL 暂缓。
+- [x] **G03 v2 独立参考模型**。独立实现认证、压缩、增量与回归重置的预期结果，保留 v1 差分。禁止复用被测合并代码或用引擎输出生成预期。纳入 F01、F02 与 G01 反例，随机生成多副本轨迹，逐检查点比较字段、回退原因、丢弃计数及回收资格。
+  - 固定并公布种子、规模与复现命令。失败保存原始和缩减轨迹，缩减后须复现同类差异。注入过早回收、删除元数据丢失和有效编辑丢失，逐项证明检测失败，恢复正确实现后通过。将可重复子集接入 CI。
+  - 验收记录（2026-12-21）：`tools/reference_v2.py` 独立实现 v2 模型；`tools/v2_model_selftest.py` 通过；固定轨迹 `trace_recovery_v2.txt`（F02）、`trace_v2_f01_backup.txt`（F01）、`trace_v2_g01_metadata.txt`、`trace_v2_uncovered_delete.txt` 4/4 与引擎一致；随机 `--cases 12 --seed 20261221 --max-events 40` 与 `--cases 40 --seed 20261221 --max-events 60` 全过。`tools/v2_fault_injection.py` 检出并恢复 3/3（过早回收 `compact:tombstones`、删除元数据丢失 `compact:tombstones`、有效编辑丢失 `error:expect-card-mismatch`），原始/缩减轨迹由 `v2_diff.py` 保存并在变异树上复验同类差异；原始日志 `evidence/g03/`。CI 已接入模型自检、4 固定轨迹、12 例子集与故障注入。保留 `tools/trace_diff.py` v1 差分。
+
+- [x] **G06 巡记**（紧接 G03）。独立私有仓库 [moonbit-rounds](https://github.com/kkkkikun/moonbit-rounds)，本机同级目录。规划提交 0a3e4be，已按下游 PLAN.md 完成 R01–R04（自有下游，非第三方）。仅使用公开 API，验证甲改设备名、乙标异常并加标签，双端重启、交换、复查和重复导入后的字段与计数。记录公开包版本、干净 CI、升级缺口和接口阻塞。自有产品不计 B06、C03 或 F05。
+  - 实施记录（2026-12-21，自有下游，非第三方）：下游本地提交 `177e2a7`（R01 公开包接入）、`5cca215`（R02 离线巡检）、`10beecb`（R03 文件交班）、`fe28c1e` + `da800f4`（R04 复现/CI/证据）。公开依赖 `kkkkikun/moonbit-crdt@0.1.0`（`moon add` 解析结果），仅用公开 `Session`/`Board`/`CardView` API，无上游源码/路径依赖，无下游重写 CRDT 合并；工具链 `moon 0.1.20261126`、Python 3.10.12、Node v22.21.0、Chrome 159.0.8154.108。
+  - 验证命令：下游 `moon check`（0 errors）、`moon test`（6/6）、`bash tools/build_web.sh`、`bash tools/make_samples.sh`、`node tools/browser_test.cjs --screenshots docs/screenshots`（`[r02] ok`、`[r03] ok`）。README 故事实测：甲改名「机柜 03」、乙标异常并加「温度偏高」，双端断网/重启后双向文件交换，首次同步双方已检 1/异常 1/待检 2，复查后双方已检 1/异常 0/待检 2；重复导入与迟到旧文件不重复计数、不撤销复查；损坏/错误单号/未知状态/空标题拒绝且本机记录不变；记录预览取消/确认、存储失败无「已保存」误报与重试、多标签只读。截图 12 张在 `moonbit-rounds/docs/screenshots/`，验收记录/失败轨迹/接口问题在 `moonbit-rounds/docs/ACCEPTANCE.md`，证据在 `moonbit-rounds/docs/evidence/`。
+  - 干净副本（排除 `.git/_build/.mooncakes/node_modules/...`）：`moon check` 0 errors、`moon test` 6/6、构建与样本生成后 SHA-256 与仓库一致、浏览器两场景通过。远程 GitHub Actions 工作流已写入下游 `.github/workflows/ci.yml`，因未授权推送尚未远程执行，留待确认。
+  - 升级缺口：`moon add kkkkikun/moonbit-crdt@0.2.0` 原文 `Error: Module \`kkkkikun/moonbit-crdt\` has no version 0.2.0`；按约定标记升级待办（升级→恢复→再编辑→与另一端合并复验）。
+  - 接口问题/观察：无阻塞性缺陷；0.1.0 无预览/差异 API（以临时 `Session::restore` + `receive_snapshot` 实现）；无 v2/压缩/历史公开 API（首版文件交班未用）；同字段并发由库裁决（同时钟不同写者保留写者序较大一方，不保证保留双方备注）。未验收项：G04 未开始；远程 CI 待推送；下游未验证 0.2.0；浏览器离线/重启为 Playwright 持久化配置模拟，未做真机人工试用。自有产品不计 B06/C03/F05。
+
+### 独立评审整改
+
+- [x] **H04 两仓库干净构建与 CI 复核**（2026-12-21）。上游：`git archive HEAD` 到 `/tmp/moonbit-crdt-h04-clean` 按 `.github/workflows/ci.yml` 执行全部步骤（check/build/test、relay 12/12、SDK 6/6、101/101、一致性门禁与负向自测、同步/压缩/v2 故障注入 3/3·2/2·3/3、原语故障注入 2/2、1200 例差分、30 例轨迹、4 条 v2 固定反例与 12 例种子、1000 步增长烟测、演示、独立消费者、站点链接），全部通过；原始日志 `docs/H04_CLEAN_CI.log`。下游：`git archive HEAD` 到 `/tmp/moonbit-rounds-h04-clean` 完成 `moon check`（0 warnings/errors）、`moon test` 6/6、`build_web`/`make_samples` 重建前后 SHA-256 一致、Windows Chrome 运行 `[r02]/[r03]/[h01]/[h02]` 4 场景通过；日志在 `moonbit-rounds/docs/evidence/h04_clean_build.log`、`h04_browser_test.log`。远程 GitHub Actions 与推送仍未执行。
+- [x] **H05 0.2.0 公开 API 迁移验证与发布准备**（2026-12-21）。上游：CHANGELOG 0.2.0 候选节补入 G01–G03、验证数更新为 101/101 并修正已知限制；`bash tools/candidate_install_smoke.sh` 在空目录校验新候选包（SHA-256 `9da5c51d…`）并通过独立消费者与包内 `cmd/trace`；`moon publish --dry-run` 打包校验通过、服务器 202、未创建版本（日志 `docs/H05_CANDIDATE_SMOKE.log`、`docs/H05_PUBLISH_DRYRUN.log`）；`docs/CANDIDATE.md` 与 `docs/UPGRADE.md` 更新候选状态。下游（自有，非第三方）：在临时 workspace 将公开 0.2.0 候选包与下游 HEAD 并列，`moon tree` 确认解析为 `0.2.0`，下游 `moon check` 通过、`moon test` 6/6、候选构建样本哈希一致且 4 个浏览器场景通过；另生成 0.1.0 本机记录，与 0.1.0 固定快照一起在 0.2.0 候选上完成恢复、再编辑、与另一设备合并和快照收敛（临时迁移测试 7/7 含原 6 例）；日志 `moonbit-rounds/docs/evidence/h05_0.2.0_candidate_{build,browser,migration}.log`。`moon add kkkkikun/moonbit-crdt@0.2.0` 仍返回无此版本，未推送/未发布/未合并 PR；下游 `moon.mod` 保持公开 `0.1.0` 依赖，R04 保持部分完成，G04/G05 暂缓等待独立评审。
+- [x] **H06/H07 下游整改**（2026-12-21，moonbit-rounds 仓库独立提交）：H06 修复 Service Worker 缓存命名空间隔离（只清理自有 `^moonbit-rounds-v[0-9]+$` 历史缓存，保留同源其他应用缓存，含旧页面离线重载回归）；H07 固化固定 0.1.0 公开样本、`upgrade_migration_test.mbt`（恢复/编辑/保存重启/编号连续/第二设备旧快照/合并字段）与 `tools/candidate_upgrade_check.sh`，候选与正式发布分开标注，R04 仍保持未勾选。
+- [x] **H08 统一发布基线**（2026-12-21）。核对完整 Git 提交关系：本地 `main` 为 `5c0da44`，`origin/main` 为 #43 的 `0051b88` 且是 PR #44 `release/0.2.0` @ `8be999b` 的祖先；PR #45 `origin/feat/f04-growth` @ `9457698` 是 `8be999b` 的直接后继、多 8 个 F04 提交；本地 `feat/f04-growth` @ `d2a9648` 在 `9457698` 后再多 12 个提交（G01–G03、证据与 H04/H05），合计领先 `release/0.2.0` 20 个提交，尚不在远端 PR。安全顺序：先合并 PR #44，再合并 PR #45，最后以新 PR 合入本地包含 G01–G03 与发布基线的提交；不修改既有公开标签 `v0.1.0` 或远端历史，本轮未推送、未合并、未发布。一致性：修正 README/QUICKSTART/TRIAL 中「0.2.0 已发布」的错误表述（当前 registry 公开 `0.1.0`，0.2.0 仅候选未发布），`docs/UPGRADE.md` 测试数 77→101，CHANGELOG/CANDIDATE/UPGRADE/TASKS 统一为 101/101 与下游迁移 7/7；`tools/make_candidate.sh` 按完整 tracked tree 打包（补全 LICENSE/NOTICE、sdk、ecosystem 等），候选包重建并空目录烟测通过；API 与 G01–G03 能力核对无缺失，原始核对输出见 `docs/H08_RELEASE_BASELINE.log`。
+- [x] **H09 两仓库远程 CI 准备**（2026-12-21）。上游 `.github/workflows/ci.yml` 显式 `actions/setup-node@v4` Node 22、打印 moon/node/python 版本、安装 `playwright-core@1.65.2` 并运行 `tools/build_web.sh` + headless Chrome `tools/web_smoke.cjs`（五段 `[ok]`）、加入 `tools/candidate_install_smoke.sh` 发布复现步骤；`.gitignore` 增加 `node_modules/`，`tools/make_candidate.sh` 增加无 `.git` 源码副本的等价排除回退。当前工作树干净副本按完整 CI 流程复核通过：`moon check`、`moon build`/JS web 入口测试、`moon test` 101/101 与一致性门禁/负向自测、三套故障注入（3/3、2/2、3/3）、1200 例差分、轨迹/v2 模型、1000 步增长、演示、独立消费者、候选包空目录烟测（干净副本候选包 SHA-256 `f147ac49…`）、站点链接，原始输出 `docs/H09_CLEAN_CI.log`；Windows Chrome 对同一干净副本运行浏览器 smoke 五段 `[ok]`（`docs/H09_BROWSER_SMOKE.log`）。下游 CI 同步显式 Node 22/版本打印、7 测试计数断言、由公开 0.1.0 再生固定样本并校验 SHA-256SUMS、samples 字节校验与 Chrome 路径检查；下游干净副本 7/7、产物与固定样本哈希一致、5 个浏览器场景通过（日志在下游 `docs/evidence/h09_clean_ci.log`、`h09_browser_test.log`）。远程 GitHub Actions 因未授权推送尚未实际运行，本地干净副本按同等步骤准备与复核；未推送、未合并、未发布。
+- [x] **H10 固定提交可复现候选打包**（2026-12-21，提交 `7e88e93`）。`tools/make_candidate.sh` 删除 `git ls-files --cached --others --exclude-standard`，要求显式 `--commit <commit-sha|HEAD>`（缺失时退出码 2），仅用 `git ls-tree`/`git cat-file` 读取该提交的跟踪文件，工作区改动、未跟踪文件与构建产物均不进入归档；固定路径排序、tar mtime `315532800`、uid/gid `0`、空用户名/组名、Git 树文件模式，gzip 头 mtime 0；输出 `.tar.gz`、`.tar.gz.sha256`、`.manifest.txt`，stderr 打印版本号、commit SHA、压缩包 SHA-256、清单路径、文件数与复现命令。新增 `tools/candidate_repro_test.sh`：在两个临时克隆中构建同一提交，其中一个克隆加入 `review-untracked.txt` 并修改已跟踪 README，断言两者均未入包、归档 README 等于提交对象、两个干净目录字节一致（SHA-256 相同）且清单与 tar/提交树元数据匹配。固定提交 `7e88e930b78f6871428be0b50f32dad2a8755eed` 实测 311 文件、SHA-256 `b5ac6d03862d95a1a06ec2653f8f4ef69c027595a4125efa0050bb9514895658`；`tools/candidate_install_smoke.sh` 空目录消费者与包内 trace 通过；下游自有 `moonbit-rounds` 用 H10 候选包复验固定 0.1.0 样本迁移 7/7 + 上游 101/101，明确标注候选验证（下游 `docs/evidence/h10_candidate_migration.log`）。CI 增加 `fetch-depth: 0` 与 `candidate_repro_test.sh` 步骤；原始输出 `docs/H10_REPRODUCIBLE_CANDIDATE.log`。未推送、未发布、未合并 PR。
+- [x] **H11 0.2.0 最终发布集成方案**（2026-12-21）。重读实际 Git/PR 关系（只读原始输出 `docs/H11_RELEASE_BASELINE.log`）：核查时上游 `origin/main`=`0051b88`，PR #44（OPEN/非 draft/MERGEABLE）`release/0.2.0@8be999b` 领先 6 个提交，PR #45（OPEN/draft/MERGEABLE）`origin/feat/f04-growth@9457698` 是 `8be999b` 直接后继多 8 个 F04 提交，本地 `feat/f04-growth@a8aadd4` 领先 `origin/feat/f04-growth` 16 个提交且三段祖先关系全部成立；下游 `origin/main`=`0a3e4be`，本地 `main@3a94446` 领先 17 个提交。准备 `docs/RELEASE_0.2.0_CHECKLIST.md`（PR #44 → PR #45 → 本地最终新 PR 的安全合并顺序与逐项命令、发布前检查、最终发布提交候选包重建/复验、Mooncakes 发布命令、空目录 registry 正式安装验证、发布后快照归档与文档更新、GitHub Release 标签/附件清单、下游正式 0.2.0 升级复验与 R04 勾选条件）、`docs/RELEASE_NOTES_0.2.0.md` 与 `docs/H10_H11_FINAL_REPORT.md`。所有推送、合并、发布、标签、部署、外部联系均只准备、未执行；`moon.mod` 保持 0.2.0 候选，下游保持公开 0.1.0，R04 不勾选。
+
+### 下轮候选（独立评审后再排期）
+
+- [ ] **G04** 浏览器和 SDK 接入认证与回收，覆盖缺确认、未知能力及旧备份。
+- [ ] **G05** 多副本断网、重复乱序、压缩、崩溃重启与备份回滚联合压力测试。
 
 ## 验收命令
 
@@ -157,7 +206,7 @@ python3 tools/fuzz_diff.py --cases 300 --seed 20261124 --max-ops 12 --moon-cmd "
 - 阶段交接（2026-12-13，S1–S4）：**已完成**——A 组、B01–B05、C01–C02、D01、E01–E04 全部实现与验证，S2/S3/S4 的 13 个 PR（#29–#41）已按序合并进 main，main 干净检出全量门禁通过。**实测证据**：`moon test` 77/77；relay 12/12；SDK 6/6；`node tools/relay_manual_smoke.mjs` 26/26 断言；SDK Node/浏览器示例与 npm tarball 本地安装均 RC=0；registry `moon add` + 消费者 `todo\tC@1\tConsumer card v2\t` RC=0；18000 例差分与 200 例轨迹 0 不一致；三套故障注入 2/2；浏览器烟测四段 `[ok]`；`check_consistency.py`、`consistency_selftest.py`、`regenerate_evidence.sh` 均 RC=0。**待办与恢复入口**：① 0.2.0 发布（`moon publish` 0.2.0、GitHub release、快照样本归档 + 升级测试接入，步骤见 E04 条目；`moon.mod` 已升至 0.2.0）；② B06：负责人确认邀请对象后按 TRIAL.md 执行，实施者修复首个接入障碍并复测；③ C03：真实下游接入（依赖 B06）；④ C04/D02：规划者确认年度优化范围（P1 阈值/快照承载 vs P3，材料在 `docs/PHASE_C.md` §2.1）后实施并对照基准；⑤ RFC §9 冲突裁决待规划者确认（默认删除胜，已按默认实现）；⑥ D03 年度验收：条件满足时交付 0.x/1.0 候选并提交赛事。恢复入口：读本文件与本条目进展 → `git log` 与 PR 列表 → 从最早可执行未完成项继续。
 
 ## 接续记录
-- 当前（2026-12-16）：F01–F03 完成。F04 的合成负载部分完成，提交在 `feat/f04-growth`（基于 `release/0.2.0`）；真实分布与优化范围两项待办。0.2.0 停在发布前：`release/0.2.0`（[PR #44](https://github.com/kkkkikun/moonbit-crdt/pull/44)，CI 通过）含 F00–F03 与发布文档，`moon publish --dry-run` 通过；合并、`v0.2.0` 标签、`moon publish`、GitHub release 等负责人确认。`Board.deleted` 公开字段类型变更待负责人与规划者接受（见 E04）。
-- 最近验收：`feat/f04-growth` 上 `moon test` 95/95；`bash tools/growth_bench.sh` RC=0，9 格收敛、独立模型核对一致；同步故障注入 3/3、压缩 2/2；`release/0.2.0` 上按 CI 工作流本地 27 步全过（`moon test` 86/86，指纹 `be647e3c…`），PR #44 的 CI 通过。阶段自述见 `docs/STAGE_REPORT_F01_F04.md`，最终验收由独立评审负责。
-- 下一步：(1) 负责人确认后合并 PR #44、打 `v0.2.0`、`moon publish`、GitHub release；随后用 registry 的 0.2.0 生成快照样本接入 `upgrade_test`，并按 F01 记录用发布样本重跑认证与恢复路径。(2) PR #44 合并后把 `feat/f04-growth` 变基到 main 并开 PR。(3) 规划者对阶段报告 §7 的决定做出结论后，实施不依赖 C03 的部分（7.2 选解码器方案时从本地分支 `exp/decoder-proto` 起步，选 P1 时从 `exp/p1-rerun` 起步；两个分支都只在本地）。(4) B06 材料齐备，等负责人发公开征集或定向接触。(5) C03 → C04 → D02、F05、D03 沿原依赖。
-- 外部依赖：负责人——发布、GitHub release、对外联系、是否接受 `Board.deleted` 类型变更。规划者——RFC §9 的删除胜、增量删除负载的格式、年度优化范围与收益目标、F00 路线图重排的出处确认。真实采用、发布与参赛提交分别记录。
+
+- 当前：G01–G03 与 G06 已提交本地材料，并完成独立评审整改 H01–H11（下游 H01–H03 存储并发/回归/警告、H04–H05 干净复核与 0.2.0 候选迁移、H06 Service Worker 缓存隔离、H07 固定 0.1.0 样本与跨版本迁移脚本、H08 上游发布基线统一与候选包重建/下游复验、H09 两仓库 CI 依赖/浏览器/发布复现准备与干净副本复核、H10 固定提交可复现候选打包与下游候选复验、H11 最终发布整合方案与发布说明准备）。G04、G05 按规划者要求暂缓；上游 0.2.0 仍未发布，下游 R04 因远程 CI 与正式 0.2.0 升级仍保持未勾选。未推送、未发布、未合并 PR、未创建标签、未修改路线或验收标准。原始材料：上游 `docs/STAGE_REPORT_G01_G03.md`、`docs/STAGE_REPORT_G01_G06.md`、`docs/H04_CLEAN_CI.log`、`docs/H05_*.log`、`docs/H08_RELEASE_BASELINE.log`、`docs/H09_CLEAN_CI.log`、`docs/H09_BROWSER_SMOKE.log`、`docs/H10_REPRODUCIBLE_CANDIDATE.log`、`docs/H11_RELEASE_BASELINE.log`、`docs/H11_LOCAL_CHECKS.log`、`docs/RELEASE_0.2.0_CHECKLIST.md`、`docs/RELEASE_NOTES_0.2.0.md`、`docs/H10_H11_FINAL_REPORT.md`；下游 `docs/ACCEPTANCE.md`、`docs/UPGRADE.md`、`docs/evidence/h01..h11*`。
+- 下一步：交回高级规划者独立验收 H10–H11。外部操作仍待负责人确认：按 `docs/RELEASE_0.2.0_CHECKLIST.md` 执行 PR #44 → #45 → 本地最终提交的新 PR 合并与推送、最终发布提交候选包重建、下游远程 CI 实际运行与正式 0.2.0 升级复验（下游先保持公开 `0.1.0` 与 R04 未勾选）、`moon publish`、registry 正式安装验证、发布后快照归档与 `upgrade_test` 接入、`v0.2.0` GitHub Release、B06 邀请；确认后再安排 G04/G05。历史 F01–F04 报告 [STAGE_REPORT_F01_F04.md](STAGE_REPORT_F01_F04.md) 保留原始实验和提案。
+- 外部依赖仍为 E04 迁移验证、负责人发布和 B06 真人反馈（#46 已发布）。PR #45 已开，#44 合并后核对 #45 的基线与差异；发布后补 registry 样本与 F01 复测。C03 真实负载决定 F04、C04、D02 和 F05 的后续验收。

@@ -34,6 +34,7 @@ set -euo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 OUT="${1:-$ROOT/evidence/growth}"
 STEPS_LIST="${GROWTH_STEPS:-1000 10000 100000}"
+EXCHANGE="${GROWTH_EXCHANGE:-v1}"
 export PATH="$HOME/.moon/bin:$PATH"
 
 cd "$ROOT"
@@ -56,14 +57,15 @@ SUMMARY="$OUT/summary.txt"
   echo "# toolchain: $TOOLCHAIN"
   echo "# build: debug (moon run default); wall times are specific to this machine"
   echo "# workload: 2000 cards, seed 20261213, pairwise sync every 50 steps, policy every 500 steps"
+  echo "# pairwise exchange: $EXCHANGE (v1 = answer_sync baseline, v2 = answer_sync_v2 with delete metadata)"
   echo "# recovery: median decode+start of the v2 snapshot over 7 runs"
-  echo -e "steps\tpolicy\twall_s\tmax_rss_kb\talive\ttombstones_a\ttombstones_b\ttombstones_after_policy_a\ttombstones_after_policy_b\treclaimed_a\treclaimed_b\tlog_a\tlog_b\tsnapshot_v1_bytes\tsnapshot_v2_bytes\tcatchup_bytes\tcatchup_fallback\tpair_replies\tpair_fallbacks\trecovery_median_ms"
+  echo -e "steps\tpolicy\texchange\twall_s\tmax_rss_kb\talive\ttombstones_a\ttombstones_b\ttombstones_after_policy_a\ttombstones_after_policy_b\treclaimed_a\treclaimed_b\tlog_a\tlog_b\tsnapshot_v1_bytes\tsnapshot_v2_bytes\tcatchup_bytes\tcatchup_fallback\tpair_replies\tpair_fallbacks\trecovery_median_ms"
 } > "$SUMMARY"
 
 cells=0
 for steps in $STEPS_LIST; do
   for policy in none trim reclaim; do
-    name="growth_${steps}_${policy}"
+    name="growth_${steps}_${policy}_${EXCHANGE}"
     log="$OUT/$name.log"
     timing="$OUT/$name.time"
     echo "running steps=$steps policy=$policy"
@@ -71,7 +73,7 @@ for steps in $STEPS_LIST; do
       # Two lines on purpose: one value per line keeps the parsing honest.
       "$TIME_BIN" -f 'wall_s=%e\nmax_rss_kb=%M' -o "$timing" \
         timeout --signal=KILL 3600 moon run cmd/growth -- \
-          --steps "$steps" --policy "$policy" > "$log" 2>&1 || {
+          --steps "$steps" --policy "$policy" --exchange "$EXCHANGE" > "$log" 2>&1 || {
         echo "FAILED: steps=$steps policy=$policy (log kept at $log)" >&2
         tail -5 "$log" >&2
         exit 1
@@ -86,7 +88,7 @@ for steps in $STEPS_LIST; do
       printf 'wall_s=%s\nmax_rss_kb=%s\n' "$wall" "$rss" > "$timing"
     else
       timeout --signal=KILL 3600 moon run cmd/growth -- \
-        --steps "$steps" --policy "$policy" > "$log" 2>&1 || {
+        --steps "$steps" --policy "$policy" --exchange "$EXCHANGE" > "$log" 2>&1 || {
         echo "FAILED: steps=$steps policy=$policy (log kept at $log)" >&2
         tail -5 "$log" >&2
         exit 1
@@ -102,8 +104,8 @@ for steps in $STEPS_LIST; do
     awk -v wall="$wall" -v rss="$rss" '
       /^growth / {
         for (i = 2; i <= NF; i++) { split($i, kv, "="); v[kv[1]] = kv[2] }
-        printf "%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\n",
-          v["steps"], v["policy"], wall, rss, v["alive"],
+        printf "%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\n",
+          v["steps"], v["policy"], v["exchange"], wall, rss, v["alive"],
           v["tombstones_a"], v["tombstones_b"],
           v["tombstones_after_policy_a"], v["tombstones_after_policy_b"],
           v["reclaimed_a"], v["reclaimed_b"], v["log_a"], v["log_b"],

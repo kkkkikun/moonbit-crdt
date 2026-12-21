@@ -1,0 +1,36 @@
+moonboard-trace-v2
+doc	f01-backup
+start	A	0
+start	B	0
+start	C	0
+start	D	0
+create	A	X	todo
+sync	B	A
+sync	C	A
+create	B	Y	todo
+sync	A	B
+sync	C	B
+create	C	W	todo
+sync	A	C
+sync	B	C
+deliver	D	C
+delete	A	A@1
+sync	B	A
+sync	C	A
+certify	A	A	B	C
+compact	A
+move	A	B@2	done
+rename	D	A@1	X2
+rename	D	B@2	Y2
+sync	D	A
+expect-card	D	done	B@2	Y2	-
+expect-dropped	D	1
+sync	A	D
+expect-card	A	done	B@2	Y2	-
+sync	D	A
+expect-card	D	done	B@2	Y2	-
+sync	B	A
+expect-card	B	done	B@2	Y2	-
+sync	C	A
+expect-card	C	done	B@2	Y2	-
+expect-dropped	A	0

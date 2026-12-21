@@ -1,0 +1,8 @@
+# F04 independent-model check at 1000 steps
+# code fingerprint: 9f81d4fbbd96057ba47bd98f0b2c353c72ff5520554d8287fbab398dae0d515d
+# moon run cmd/growth -- --steps 1000 --policy none --emit-trace | python3 tools/reference_board.py
+cards_in_view_a: 2000
+trace_lines: 3246
+view_a_sha256: a0310b66c2d7b2a2a056103ff50dd70945f09270acf20af5468f25e9f04fbcef
+reference_view_a_sha256: a0310b66c2d7b2a2a056103ff50dd70945f09270acf20af5468f25e9f04fbcef
+result: identical

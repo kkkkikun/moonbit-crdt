@@ -1,0 +1,7 @@
+moonboard-sync-reply-v1
+doc sync-sample
+writer A
+clock 2
+fallback 0
+change moonbit-crdt-board-snapshot%0Aversion%201%0Adoc%20sync-sample%0Aclock%202%0Adel%20A@1%0Acard%20A@1%0Atitle%201%200%20A%20X%0Acolumn%201%200%20A%20todo%0Aend%0A
+end

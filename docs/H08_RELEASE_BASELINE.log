@@ -1,0 +1,85 @@
+=== H08 release baseline audit (2026-12-21) ===
+Task: H08
+Scope: upstream moonbit-crdt local Git relationship, release docs consistency,
+       candidate archive rebuild, API/G01-G03 capability check.
+No push, no merge, no publish, no tag changes were performed.
+
+=== refs ===
+main                         5c0da445a357d9d34533b68db3de6238edb9d2d1
+origin/main                  0051b88e208f2bf47f94e70ee3dce66b20a8f369
+release/0.2.0                8be999bc462e47f0407445805c13ac1b8f1b35d7
+origin/release/0.2.0         8be999bc462e47f0407445805c13ac1b8f1b35d7
+feat/f04-growth              d2a964840239723fadfbd41c82edee29a4078300
+origin/feat/f04-growth       9457698c5305b38581d3e1a155fac3868ac095ee
+tag v0.1.0                   d8a88db322f81c650d0f855823afa93b3b69baf3 (unchanged)
+
+=== ancestry ===
+main -> origin/main YES
+origin/main -> release/0.2.0 YES
+release/0.2.0 -> origin/feat/f04-growth YES
+origin/feat/f04-growth -> feat/f04-growth YES
+
+=== commit counts ===
+release/0.2.0..origin/feat/f04-growth: 8 (F04 commits)
+origin/feat/f04-growth..feat/f04-growth: 12 (G01-G03 + evidence + H04/H05)
+release/0.2.0..feat/f04-growth: 20
+origin/main..feat/f04-growth: 26
+
+=== GitHub PR state (read-only gh query) ===
+#44 OPEN draft=false base=main head=release/0.2.0@8be999b mergeable=MERGEABLE
+    title: F00–F03 与 0.2.0 发布文档：年度重排、宿主认证、恢复轨迹、生态对照
+    url: https://github.com/kkkkikun/moonbit-crdt/pull/44
+#45 OPEN draft=true  base=main head=feat/f04-growth@9457698 mergeable=MERGEABLE
+    title: feat(growth): F04 历史增长基准、裁剪水位修复与等价性能改动
+    url: https://github.com/kkkkikun/moonbit-crdt/pull/45
+
+=== safe merge order (recorded only; not executed) ===
+1. Merge PR #44 (release/0.2.0 @ 8be999b): includes PR #43 (origin/main
+   0051b88) plus 6 F00-F03/release-doc commits.
+2. Merge PR #45 (origin/feat/f04-growth @ 9457698): 8 F04 commits on top of
+   #44; after #44 is merged only the F04 delta remains.
+3. Merge a new PR from local feat/f04-growth' tip containing the 12 commits
+   after 9457698 (G01-G03, evidence, H04/H05/H08 baseline), so none of
+   G01-G03 is dropped. Do not rewrite v0.1.0 or remote history.
+
+=== docs and test consistency after H08 edits ===
+moon.mod version: 0.2.0 (candidate source; registry still publishes 0.1.0)
+moon check: passed
+moon test: Total tests: 101, passed: 101, failed: 0.
+check_consistency.py --test-log: 101 tests, 101 passed, 0 failed (README agrees)
+consistency_selftest.py: all expected cases passed
+provenance.py --selftest: 63 files, fingerprint d67e3e1c06221d6ae5533fee998bf5691528e55d32ad40360b56f86666ea2074 (stable)
+README.md: install command now points at published 0.1.0; 0.2.0 explicitly marked candidate/not published
+docs/QUICKSTART.md: test count updated 77 -> 101; registry/pub state corrected
+docs/TRIAL.md: current registry 0.1.0 vs pending 0.2.0 corrected; recruitment draft gated on publication/authorization
+docs/UPGRADE.md: test count updated 77 -> 101; candidate migration updated to downstream 7/7 fixed fixtures; 0.2.0 sample row remains pending
+CHANGELOG.md / docs/CANDIDATE.md / docs/TASKS.md: 101/101 and downstream 7/7 aligned; candidate/formal distinction preserved
+
+=== G01-G03 capability presence ===
+sync.mbt:53 SYNC_REPLY_V2_HEADER = "moonboard-sync-reply-v2"
+snapshot.mbt:670 Board::from_parts(...) decoder fill path present
+tools/reference_v2.py present (independent v2 model)
+tools/v2_fault_injection.py present (3/3 fault detection in H04 clean CI)
+docs/SYNC_DELETE_METADATA.md present (G01 fixed v1/v2 reply samples)
+moon test accepts all 101 tests including sync_v2_test / decoder_test / v2 suites
+
+=== candidate archive rebuild (make_candidate.sh) ===
+make_candidate.sh now mirrors every tracked/non-ignored repository file
+(including LICENSE, NOTICE, .gitattributes, .mailmap, sdk/, ecosystem/) and
+excludes only build/VCS artifacts.
+candidate_install_smoke.sh rebuilt archive and passed from an empty directory:
+  todo	A@1	Candidate v2	trial
+  todo	A@1	Candidate v2	trial
+  snapshots equal: true
+  [ok] candidate install: extracted from an empty directory, consumer merged independently, packaged cmd/trace replayed the sample
+Manifest comparison of extracted archive vs repository tree (tracked + non-ignored):
+  missing: []
+  mismatch: []
+  extra: []
+Final archive SHA-256 is recorded in the git-ignored sidecar
+dist/moonbit-crdt-0.2.0-candidate.tar.gz.sha256 (read it there; it is not
+embedded in tracked docs to avoid a self-reference mismatch).
+
+=== publication status ===
+0.2.0 remains UNPUBLISHED (moon add kkkkikun/moonbit-crdt@0.2.0 -> has no version 0.2.0).
+H05 publish --dry-run validation is historical evidence; no publish was run in H08.

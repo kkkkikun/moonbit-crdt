@@ -1,0 +1,5 @@
+[ok] samples/trace_recovery_v2.txt: MoonBit and the Python v2 model agree
+[ok] samples/trace_v2_f01_backup.txt: MoonBit and the Python v2 model agree
+[ok] samples/trace_v2_g01_metadata.txt: MoonBit and the Python v2 model agree
+[ok] samples/trace_v2_uncovered_delete.txt: MoonBit and the Python v2 model agree
+[ok] 4 fixed trace(s): MoonBit and the Python v2 model agree

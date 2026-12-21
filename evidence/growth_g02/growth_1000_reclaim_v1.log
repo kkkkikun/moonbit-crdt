@@ -1,0 +1,1 @@
+growth exchange=v1 steps=1000 policy=reclaim alive=2000 tombstones_a=98 tombstones_b=103 tombstones_after_policy_a=98 tombstones_after_policy_b=103 reclaimed_a=103 reclaimed_b=98 log_a=0 log_b=0 snapshot_v1_bytes=119858 snapshot_v2_bytes=119888 catchup_bytes=348333 catchup_fallback=true pair_replies=42 pair_fallbacks=1 recovery_median_ms=8 recovery_samples=7 converged=true

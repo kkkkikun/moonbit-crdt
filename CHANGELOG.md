@@ -44,7 +44,9 @@ Install with `moon add kkkkikun/moonbit-crdt@0.1.0`.
 
 ## 0.2.0 — 离线恢复、跨设备同步与历史压缩 (2026-12-16)
 
-Install with `moon add kkkkikun/moonbit-crdt@0.2.0`.
+Install with `moon add kkkkikun/moonbit-crdt@0.2.0` once 0.2.0 is published
+(`0.1.0` is the current registry release; see `docs/CANDIDATE.md` and
+`docs/UPGRADE.md`).
 
 > 逐里程碑的详细记录见下方各 "Unreleased —" 开发记录。
 
@@ -71,6 +73,18 @@ Install with `moon add kkkkikun/moonbit-crdt@0.2.0`.
   回退原因（`no-progress` / `regression` / `history-gap` / `incremental`）、
   丢弃计数与最终字段；`Session::sync_decision` 无副作用地给出原因。浏览器
   新增 Recovery trace 下载与 MoonBit 预览；`cmd/trace` 在检查点失败时退出 1。
+- v2 增量删除元数据（G01）：`moonboard-sync-reply-v2` 的增量 `change` 保留真实
+  删除写者与序号；v1 应答逐字节不变且未知来源墓碑永不回收；`snapshot.mbt`
+  拒绝 v1 四字段 `del` 且失败不改状态；固定样本与互通矩阵见
+  `docs/SYNC_DELETE_METADATA.md`。
+- 快照解码器就地填表（G02）：`Board::from_parts` 与解码循环直接填充
+  `cards`/`deleted`/`compact` 映射，线格式、错误路径与失败不改状态语义不变；
+  10 万步增长矩阵恢复中位数降到 108/106/56 ms（none/trim/reclaim，旧解码器
+  约 13.2/12.0/3.0 s），见 `docs/BASELINE.md`。
+- v2 独立参考模型（G03）：`tools/reference_v2.py` 独立实现认证、压缩、增量与
+  回归重置预期；`v2_diff.py` 支持固定反例、多副本随机差分与失败缩减；
+  `v2_fault_injection.py` 验证过早回收、删除元数据丢失、有效编辑丢失均被检出；
+  CI 接入模型自检、固定轨迹、12 例子集与故障注入。
 - 同任务生态对照（F03）：两套最小消费者（本项目与 `mizchi/converge@0.3.1`）
   执行离线改名 + 离线移列、重连、保存/恢复与再编辑；脚本
   `tools/ecosystem_compare.sh` 编译运行并断言两边字段。结果、语义差异与未验证
@@ -94,7 +108,7 @@ Install with `moon add kkkkikun/moonbit-crdt@0.2.0`.
 
 ### Verification
 
-- `moon test` 86/86（43 单元 + 10 属性 + 33 回归）；relay 套件 12/12
+- `moon test` 101/101（43 单元 + 10 属性 + 48 回归）；relay 套件 12/12
   （native）；SDK 套件 6/6（JS，CI 计数断言）。
 - `moon run cmd/certify`：完整认证回收墓碑（tombstones=1）、过期汇报保留
   墓碑（tombstones=0）、未知能力拒绝、旧备份在新设备上丢弃 1 条编辑并收敛。
@@ -102,11 +116,17 @@ Install with `moon add kkkkikun/moonbit-crdt@0.2.0`.
   `fallback 1 reason=regression dropped=1`、随后恢复增量，最终字段
   `done B@2 Y2`；篡改任一检查点时命令退出 1。
 - 差分 harness 四种子合计 18,000 例 0 不一致；轨迹差分 200 例 0 不一致；
-  原语/同步/压缩三套故障注入全部捕获注入缺陷（2/2 各一）。
+  v2 独立模型 4 条固定反例 + 12 例种子子集（另测 40 例 max-events 60）
+  全部一致；v2 故障注入 3/3 检出并恢复；原语/同步/压缩三套故障注入全部捕获
+  注入缺陷（同步 3/3、压缩 2/2、原语 2/2）。
 - 浏览器烟测五段 `[ok]`（web / transport / trace / incremental / recovery）；
-  候选包安装烟测与独立消费者烟测通过。
-- 基准与边界实测见 `docs/BASELINE.md` 与 `evidence/`（含压缩前后对照与增量
-  变差场景）。
+  候选包安装烟测与独立消费者烟测通过；下游自有产品 `moonbit-rounds` 的
+  `0.1.0` 公开包基线 `moon test` 7/7、`0.2.0` 候选固定 `0.1.0` 本机记录/快照
+  迁移测试 7/7（恢复、继续编辑、保存重启、操作编号连续、第二设备旧快照与
+  双端合并具体字段）通过；候选结果不替代正式发布后的 registry 升级复验，
+  详见下游 `docs/UPGRADE.md` 与 `docs/ACCEPTANCE.md`。
+- 基准与边界实测见 `docs/BASELINE.md` 与 `evidence/`（含压缩前后对照、
+  G01 v1/v2 增长对照、G02 解码器前后对照与增量变差场景）。
 
 ### Known limitations
 
@@ -119,13 +139,9 @@ Install with `moon add kkkkikun/moonbit-crdt@0.2.0`.
 - 宿主认证 API 目前由核心库与 `cmd/certify` 使用；浏览器宿主与 SDK 的接线
   属 F02 之后的工作。恢复设备若只保存本机记录、未保存变更日志，丢弃编辑
   计数会归零（可见结果仍正确）。
-- 压缩（`Session::compact`）或调用 `Session::forget_history` 之后，已追平的对端在
-  下一次同步仍可能收到一次全量快照：断档判定以日志最老一条推断裁剪位置并
-  假定自身序号连续，而同步后时钟被对端抬高时序号会跳号。合并结果不受影响，
-  只多传一次全量快照。
-- 增量应答中的删除不携带删除写者与序号：其他写者的墓碑在本副本不可回收，
-  全量快照交换会让已回收的墓碑重新出现。多写者长期运行时墓碑数只增不减，
-  快照体积与恢复耗时随之增长。
+- v1 增量应答与未知来源墓碑仍不携带/不推断删除写者与序号，按规则永不回收；
+  只有 v2 应答与已知来源墓碑可回收，旧式 v1 全量快照交换仍可能让已回收墓碑
+  重新出现。
 - RFC §9 冲突裁决按默认「删除胜」实现，待规划者确认。
 
 ## Unreleased — 历史水位与历史增长基准（2026-12-16）

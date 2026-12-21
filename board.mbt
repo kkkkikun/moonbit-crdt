@@ -211,6 +211,25 @@ pub fn Board::with_card(self : Board, id : String, card : Card) -> Board {
 }
 
 ///|
+/// Builds a board from maps the caller has already filled; the result owns
+/// them (the decoder fills the maps in place instead of copying them per line).
+fn Board::from_parts(
+  doc_id : String,
+  clock_hint : Int64,
+  cards : Map[String, Card],
+  deleted : Map[String, Tombstone],
+  compact : Map[String, Int64],
+) -> Board {
+  Board::{
+    doc_id: doc_id,
+    clock_hint: clock_hint,
+    cards: cards,
+    deleted: deleted,
+    compact: compact,
+  }
+}
+
+///|
 /// The old deletion primitive: a tombstone without a deleting writer, which
 /// is never reclaimable by compaction.  New callers should use
 /// `with_deleted_by`.

@@ -124,15 +124,16 @@ moon run cmd/trace -- "$(cat samples/trace_recovery_v2.txt)"
 #     (this library vs mizchi/converge@0.3.1); first run needs mooncakes.io
 bash tools/ecosystem_compare.sh
 
-# 3. run the test suite (95 tests: 43 unit + 10 property + 42 regression)
+# 3. run the test suite (101 tests: 43 unit + 10 property + 48 regression)
 moon test
 
 # 3c. the relay suite (S2-2, native target; gated by tools/check_relay_tests.py)
 python3 tools/check_relay_tests.py
 
-# 3b. candidate source archive + empty-directory install check (B05)
-bash tools/make_candidate.sh
-bash tools/candidate_install_smoke.sh
+# 3b. candidate source archive + empty-directory install check (B05/H10)
+bash tools/make_candidate.sh --commit HEAD   # explicit commit; fixed metadata + manifest + .sha256
+bash tools/candidate_repro_test.sh HEAD      # untracked/dirty excluded; two clean clones identical
+bash tools/candidate_install_smoke.sh HEAD   # empty dir install + consumer + packaged CLI
 
 # 4. run the benchmarks
 moon bench
@@ -165,11 +166,14 @@ python3 tools/coverage_report.py --cases 2500 --seed 20261124
 Using it from another MoonBit project:
 
 ```sh
-moon add kkkkikun/moonbit-crdt@0.2.0
+moon add kkkkikun/moonbit-crdt@0.1.0
 ```
 
-`0.2.0` is the latest published version on mooncakes.io (see
-[CHANGELOG.md](CHANGELOG.md)); `0.1.0` remains installable.
+`0.1.0` is the latest published version on mooncakes.io (see
+[CHANGELOG.md](CHANGELOG.md)); `0.2.0` is the release candidate under local
+verification and is **not yet published** (see `docs/CANDIDATE.md` and
+`docs/UPGRADE.md`). Once `0.2.0` is published, the command becomes
+`moon add kkkkikun/moonbit-crdt@0.2.0`.
 
 Tried it from a fresh directory? The ten-minute script is
 [`docs/TRIAL.md`](docs/TRIAL.md); please tell us how long it took and where
@@ -314,7 +318,7 @@ Total tests: 33, passed: 33, failed: 0.
 ```
 
 (That run predates the three regression tests added by the fourth review —
-**33 was the count at that time**; the current suite has **95**, and the number
+**33 was the count at that time**; the current suite has **101**, and the number
 in `evidence/moon_test.log` is the one that describes the current tree.)
 
 The last two lines matter more than the first one: the coverage report and the
@@ -334,8 +338,8 @@ drift from this document.
 
 ### 4.1 Unit tests — `crdt_test.mbt`
 
-Concrete semantics of every operation, pinned down one by one — **95 tests in
-total** (43 unit, 10 property, 42 regression).  `crdt_test.mbt` covers the four
+Concrete semantics of every operation, pinned down one by one — **101 tests in
+total** (43 unit, 10 property, 48 regression).  `crdt_test.mbt` covers the four
 primitives; `board_test.mbt` covers the v0.2 session, card merge, tags,
 deletion, snapshot v1, restart and clone paths (A02–A06) plus the B04
 application trace replay; `sync_test.mbt` covers C02 incremental sync
@@ -813,8 +817,8 @@ A triple whose category names are **outside** the whitelist
 sentence it happens to sit in:
 
 * **sum == the declared count → it is a compliant statement, not an error.**
-  "The 95 tests are organised as 43 unit suites, 10 property suites and 42
-  regression suites." adds up to 95, so the gate leaves it alone even though
+  "The 101 tests are organised as 43 unit suites, 10 property suites and 48
+  regression suites." adds up to 101, so the gate leaves it alone even though
   the category names are not on the whitelist;
 * **sum ≠ the declared count → it is a contradicting breakdown, and it is
   reported.** The scope of that rule is stated exactly, because it is bounded:
@@ -892,10 +896,10 @@ application, because a merge happens on every sync.
 
 | Benchmark | Time (mean ± σ) |
 |---|---|
-| `gcounter merge` (1000 entries) | **84.04 µs ± 3.95 µs** |
-| `orset merge` (1000 elements) | **207.41 µs ± 21.19 µs** |
-| `orset add` (1000 sequential adds) | **8.07 ms ± 902.13 µs** |
-| `lwwregister merge` (1000 keys) | **94.54 µs ± 8.20 µs** |
+| `gcounter merge` (1000 entries) | **75.59 µs ± 4.05 µs** |
+| `orset merge` (1000 elements) | **194.13 µs ± 12.39 µs** |
+| `orset add` (1000 sequential adds) | **8.17 ms ± 954.85 µs** |
+| `lwwregister merge` (1000 keys) | **87.24 µs ± 2.66 µs** |
 
 The benchmark names above are the ones `moon bench` prints. "1000 entries" means 1000
 distinct replica keys (one increment each) — a counter with a single key would make the
@@ -1088,7 +1092,8 @@ moonbit-crdt/
 │   ├── provenance.py            computes the code fingerprint every log carries
 │   ├── check_consistency.py     the one test-count / README consistency gate
 │   ├── consistency_selftest.py  negative regression: the gate must be able to fail
-│   ├── make_candidate.sh        candidate source archive + sha256 (B05)
+│   ├── make_candidate.sh        fixed-commit reproducible candidate archive + sha256 + manifest (B05/H10)
+│   ├── candidate_repro_test.sh  negative regression: untracked/dirty excluded, clean clones identical
 │   ├── candidate_install_smoke.sh  empty-directory install + consumer + packaged CLI
 │   ├── build_sdk.sh             builds the SDK bundle into sdk/dist/sdk.js (S4-1)
 │   ├── sdk_smoke.cjs            browser smoke for the SDK example (local only, not CI)

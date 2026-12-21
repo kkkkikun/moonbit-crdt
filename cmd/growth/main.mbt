@@ -150,6 +150,7 @@ struct World {
   b : @moonbit-crdt.Session
   lagging : @moonbit-crdt.Session
   alive : Array[String]
+  exchange_v2 : Bool
   mut next_label : Int
   mut pair_replies : Int
   mut pair_fallbacks : Int
@@ -162,7 +163,7 @@ struct World {
 }
 
 ///|
-fn build_world(cards : Int, emit : Bool, trace : Array[String]) -> World {
+fn build_world(cards : Int, emit : Bool, trace : Array[String], exchange_v2 : Bool) -> World {
   let a = @moonbit-crdt.Session::start(
     @moonbit-crdt.Board::new("growth"),
     @moonbit-crdt.ReplicaIdentity::new("A", 0L),
@@ -208,6 +209,7 @@ fn build_world(cards : Int, emit : Bool, trace : Array[String]) -> World {
     b: b,
     lagging: lagging,
     alive: ids,
+    exchange_v2: exchange_v2,
     next_label: cards,
     pair_replies: 0,
     pair_fallbacks: 0,
@@ -224,9 +226,17 @@ fn build_world(cards : Int, emit : Bool, trace : Array[String]) -> World {
 fn exchange(world : World) -> Bool {
   let a = world.a
   let b = world.b
-  let reply_for_a = b.answer_sync(a.sync_request())
+  let reply_for_a = if world.exchange_v2 {
+    b.answer_sync_v2(a.sync_request())
+  } else {
+    b.answer_sync(a.sync_request())
+  }
   let first = a.apply_sync_reply(reply_for_a).is_ok()
-  let reply_for_b = a.answer_sync(b.sync_request())
+  let reply_for_b = if world.exchange_v2 {
+    a.answer_sync_v2(b.sync_request())
+  } else {
+    a.answer_sync(b.sync_request())
+  }
   let second = b.apply_sync_reply(reply_for_b).is_ok()
   world.pair_replies = world.pair_replies + 2
   if reply_for_a.contains("fallback 1") {
@@ -427,7 +437,8 @@ fn report(world : World, steps : Int, policy : Policy) -> Unit {
   }
   let recovery = recovery_median_ms(v2)
   println(
-    "growth steps=\{steps} policy=" + policy_label(policy) +
+    "growth exchange=" + (if world.exchange_v2 { "v2" } else { "v1" }) +
+    " steps=\{steps} policy=" + policy_label(policy) +
     " alive=\{alive} tombstones_a=\{tombstones_a} tombstones_b=\{tombstones_b}" +
     " tombstones_after_policy_a=\{world.after_policy_a}" +
     " tombstones_after_policy_b=\{world.after_policy_b}" +
@@ -465,6 +476,7 @@ fn main {
   let mut steps = 1000
   let mut cards = CARDS
   let mut policy = Policy::NoRetention
+  let mut exchange_v2 = false
   let mut emit = false
   let mut view_only = false
   let mut i = 1
@@ -484,6 +496,15 @@ fn main {
         }
       }
       i = i + 2
+    } else if args[i] == "--exchange" && i + 1 < args.length() {
+      if args[i + 1] == "v1" {
+        exchange_v2 = false
+      } else if args[i + 1] == "v2" {
+        exchange_v2 = true
+      } else {
+        fail("unknown exchange mode: " + args[i + 1])
+      }
+      i = i + 2
     } else if args[i] == "--emit-trace" {
       emit = true
       i = i + 1
@@ -496,7 +517,7 @@ fn main {
     }
   }
   let trace : Array[String] = []
-  let world = build_world(cards, emit, trace)
+  let world = build_world(cards, emit, trace, exchange_v2)
   run_steps(world, steps, policy, emit, trace)
   if emit {
     println(@moonbit-crdt.join_with(trace, "\n"))

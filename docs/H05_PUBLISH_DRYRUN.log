@@ -1,0 +1,10 @@
+Running moon check ...
+Finished. moon: no work to do
+Check passed
+validating packaged zip: /home/kikun/Competition/moonbit-crdt/_build/publish/kkkkikun-moonbit-crdt-0.2.0.zip
+extracting packaged zip to /home/kikun/Competition/moonbit-crdt/_build/publish/verify/mooncake_publish_check9r5cGS
+running moon check on extracted package
+Running moon check ...
+Finished. moon: ran 20 tasks, now up to date
+Check passed
+Server status: 202 Accepted

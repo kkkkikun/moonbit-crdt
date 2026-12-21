@@ -1,0 +1,18 @@
+moonboard-trace-v2
+doc	g01-metadata
+start	A	0
+start	B	0
+start	E	0
+create	A	X	todo
+create	A	Z	todo
+sync	B	A
+create	B	Y	todo
+delete	A	A@1
+delete	B	B@3
+sync	B	A
+deliver	E	B
+certify	A	A	B
+certify	B	B	A
+compact	B
+create	E	W	todo
+certify	E	E
