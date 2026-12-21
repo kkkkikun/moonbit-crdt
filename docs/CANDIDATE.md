@@ -63,7 +63,7 @@ python3 -m http.server 8765 --directory web
 - 列内顺序固定按 `(列名, 卡片 ID)`；没有拖拽精确排序。
 - 历史压缩是宿主职责（S3）：只有认证屏障覆盖的墓碑与自有历史会被回收，屏障未满足时 `Session::compact` 整体拒绝；旧式 v1 墓碑永不回收（`docs/HISTORY_COMPACTION_RFC.md`）。
 - 轨迹下载是演示内置的双副本场景，不是任意点击序列的自动录制。
-- 浏览器自动化使用本机 Chrome headless + WSL 静态服务；CI 不运行浏览器。
+- 浏览器自动化在 CI（ubuntu-latest + headless google-chrome + `playwright-core`）及本机 Windows Chrome + WSL 静态服务下运行 `tools/web_smoke.cjs`。
 
 ## 5. 候选自检清单（本地已运行）
 
@@ -82,7 +82,7 @@ python3 tools/compaction_fault_injection.py
 NODE_PATH=<playwright-core> node tools/web_smoke.cjs http://localhost:8765 "<chrome>"
 ```
 
-最近实测（2026-12-21，当前分支干净副本）：`moon check` 通过、`moon test` 101/101；relay 12/12；SDK 6/6；同步故障注入 3/3、压缩故障注入 2/2、v2 故障注入 3/3 均检出并恢复；1200 例原语差分、30 例轨迹、4 条 v2 固定反例与 12 例 v2 种子差分 0 不一致；1000 步增长烟测通过；候选包安装烟测通过（0.2.0 候选，H08 重建后复核）；`moon publish --dry-run` 通过（打包校验成功、服务器 202，未创建版本）；`registry` 当前仍只可安装 `0.1.0`（`moon add kkkkikun/moonbit-crdt@0.2.0` 返回无此版本）；下游自有产品 `moonbit-rounds` 已完成固定 `0.1.0` 样本与 `0.2.0` 候选迁移验证 7/7，正式发布后的 registry 升级复验仍待办。完整洁净 CI 日志见 `docs/H04_CLEAN_CI.log`，H08 发布基线核对见 `docs/H08_RELEASE_BASELINE.log`。
+最近实测（2026-12-21，当前分支干净副本）：`moon check` 通过、`moon test` 101/101；relay 12/12；SDK 6/6；同步故障注入 3/3、压缩故障注入 2/2、v2 故障注入 3/3 均检出并恢复；1200 例原语差分、30 例轨迹、4 条 v2 固定反例与 12 例 v2 种子差分 0 不一致；1000 步增长烟测通过；候选包安装烟测通过（0.2.0 候选，H08 重建后复核）；`moon publish --dry-run` 通过（打包校验成功、服务器 202，未创建版本）；`registry` 当前仍只可安装 `0.1.0`（`moon add kkkkikun/moonbit-crdt@0.2.0` 返回无此版本）；下游自有产品 `moonbit-rounds` 已完成固定 `0.1.0` 样本与 `0.2.0` 候选迁移验证 7/7，正式发布后的 registry 升级复验仍待办。完整洁净 CI 日志见 `docs/H04_CLEAN_CI.log`、`docs/H09_CLEAN_CI.log`；浏览器 smoke 见 `docs/H09_BROWSER_SMOKE.log`；H08 发布基线核对见 `docs/H08_RELEASE_BASELINE.log`。
 
 ## 6. 发布基线（H08，2026-12-21）
 

@@ -1,0 +1,793 @@
+=== clean tree ===
+/tmp/moonbit-crdt-h09-clean
+=== moon version ===
+moon 0.1.20261126 (ccd306a 2026-11-26) ~/.moon/bin/moon
+moonc v1.0.0-rc1+3c0520448 (2026-11-26) ~/.moon/bin/moonc
+moonrun 0.1.20261126 (ccd306a 2026-11-26) ~/.moon/bin/moonrun
+=== moon check ===
+Finished. moon: ran 30 tasks, now up to date
+=== moon build (wasm-gc) ===
+Finished. moon: ran 19 tasks, now up to date
+Artifacts:
+  kkkkikun/moonbit-crdt/cmd/board     wasm-gc  /tmp/moonbit-crdt-h09-clean/_build/wasm-gc/debug/build/cmd/board/board.wasm
+  kkkkikun/moonbit-crdt/cmd/certify   wasm-gc  /tmp/moonbit-crdt-h09-clean/_build/wasm-gc/debug/build/cmd/certify/certify.wasm
+  kkkkikun/moonbit-crdt/cmd/examples  wasm-gc  /tmp/moonbit-crdt-h09-clean/_build/wasm-gc/debug/build/cmd/examples/examples.wasm
+  kkkkikun/moonbit-crdt/cmd/growth    wasm-gc  /tmp/moonbit-crdt-h09-clean/_build/wasm-gc/debug/build/cmd/growth/growth.wasm
+  kkkkikun/moonbit-crdt/cmd/loads     wasm-gc  /tmp/moonbit-crdt-h09-clean/_build/wasm-gc/debug/build/cmd/loads/loads.wasm
+  kkkkikun/moonbit-crdt/cmd/main      wasm-gc  /tmp/moonbit-crdt-h09-clean/_build/wasm-gc/debug/build/cmd/main/main.wasm
+  kkkkikun/moonbit-crdt/cmd/replay    wasm-gc  /tmp/moonbit-crdt-h09-clean/_build/wasm-gc/debug/build/cmd/replay/replay.wasm
+  kkkkikun/moonbit-crdt/cmd/sync      wasm-gc  /tmp/moonbit-crdt-h09-clean/_build/wasm-gc/debug/build/cmd/sync/sync.wasm
+  kkkkikun/moonbit-crdt/cmd/trace     wasm-gc  /tmp/moonbit-crdt-h09-clean/_build/wasm-gc/debug/build/cmd/trace/trace.wasm
+=== moon build --target js cmd/web ===
+Finished. moon: ran 4 tasks, now up to date
+Artifacts:
+  kkkkikun/moonbit-crdt/cmd/web  js  /tmp/moonbit-crdt-h09-clean/_build/js/debug/build/cmd/web/web.js
+=== moon test --target js cmd/web/entry ===
+Total tests: 7, passed: 7, failed: 0.
+=== build browser bundle ===
+Finished. moon: no work to do
+Artifacts:
+  kkkkikun/moonbit-crdt/cmd/web  js  /tmp/moonbit-crdt-h09-clean/_build/js/debug/build/cmd/web/web.js
+[ok] web/app.js written from _build/js/debug/build/cmd/web/web.js
+=== moon build --target js cmd/sdk ===
+Finished. moon: ran 3 tasks, now up to date
+Artifacts:
+  kkkkikun/moonbit-crdt/cmd/sdk  js  /tmp/moonbit-crdt-h09-clean/_build/js/debug/build/cmd/sdk/sdk.js
+=== moon test --target js cmd/sdk/core ===
+Warning: [0025]
+    ╭─[ /tmp/moonbit-crdt-h09-clean/cmd/sdk/core/core_test.mbt:78:16 ]
+    │
+ 78 │   let record = new_session("sdk-doc", "alice")
+    │                ─────┬─────  
+    │                     ╰─────── Warning (test_unqualified_package): `new_session` is implicitly imported in test. Use `@core.new_session` instead.
+────╯
+Warning: [0025]
+    ╭─[ /tmp/moonbit-crdt-h09-clean/cmd/sdk/core/core_test.mbt:79:13 ]
+    │
+ 79 │   assert_eq(render(record), "")
+    │             ───┬──  
+    │                ╰──── Warning (test_unqualified_package): `render` is implicitly imported in test. Use `@core.render` instead.
+────╯
+Warning: [0025]
+    ╭─[ /tmp/moonbit-crdt-h09-clean/cmd/sdk/core/core_test.mbt:80:13 ]
+    │
+ 80 │   assert_eq(card_count(record), 0)
+    │             ─────┬────  
+    │                  ╰────── Warning (test_unqualified_package): `card_count` is implicitly imported in test. Use `@core.card_count` instead.
+────╯
+Warning: [0025]
+    ╭─[ /tmp/moonbit-crdt-h09-clean/cmd/sdk/core/core_test.mbt:81:25 ]
+    │
+ 81 │   let parsed = parse_ok(create(record, "", "", "Hello", "todo"))
+    │                         ───┬──  
+    │                            ╰──── Warning (test_unqualified_package): `create` is implicitly imported in test. Use `@core.create` instead.
+────╯
+Warning: [0025]
+    ╭─[ /tmp/moonbit-crdt-h09-clean/cmd/sdk/core/core_test.mbt:85:15 ]
+    │
+ 85 │   assert_true(render(parsed.record).contains("Hello"))
+    │               ───┬──  
+    │                  ╰──── Warning (test_unqualified_package): `render` is implicitly imported in test. Use `@core.render` instead.
+────╯
+Warning: [0025]
+    ╭─[ /tmp/moonbit-crdt-h09-clean/cmd/sdk/core/core_test.mbt:86:13 ]
+    │
+ 86 │   assert_eq(card_count(parsed.record), 1)
+    │             ─────┬────  
+    │                  ╰────── Warning (test_unqualified_package): `card_count` is implicitly imported in test. Use `@core.card_count` instead.
+────╯
+Warning: [0025]
+    ╭─[ /tmp/moonbit-crdt-h09-clean/cmd/sdk/core/core_test.mbt:91:17 ]
+    │
+ 91 │   let record0 = new_session("sdk-doc", "alice")
+    │                 ─────┬─────  
+    │                      ╰─────── Warning (test_unqualified_package): `new_session` is implicitly imported in test. Use `@core.new_session` instead.
+────╯
+Warning: [0025]
+    ╭─[ /tmp/moonbit-crdt-h09-clean/cmd/sdk/core/core_test.mbt:92:23 ]
+    │
+ 92 │   let env1 = parse_ok(create(record0, "", "", "First", "todo"))
+    │                       ───┬──  
+    │                          ╰──── Warning (test_unqualified_package): `create` is implicitly imported in test. Use `@core.create` instead.
+────╯
+Warning: [0025]
+    ╭─[ /tmp/moonbit-crdt-h09-clean/cmd/sdk/core/core_test.mbt:93:23 ]
+    │
+ 93 │   let env2 = parse_ok(create(env1.record, env1.progress, env1.history, "Second", "todo"))
+    │                       ───┬──  
+    │                          ╰──── Warning (test_unqualified_package): `create` is implicitly imported in test. Use `@core.create` instead.
+────╯
+Warning: [0025]
+    ╭─[ /tmp/moonbit-crdt-h09-clean/cmd/sdk/core/core_test.mbt:95:23 ]
+    │
+ 95 │   let env3 = parse_ok(rename(env2.record, env2.progress, env2.history, "alice@1", "First!"))
+    │                       ───┬──  
+    │                          ╰──── Warning (test_unqualified_package): `rename` is implicitly imported in test. Use `@core.rename` instead.
+────╯
+Warning: [0025]
+    ╭─[ /tmp/moonbit-crdt-h09-clean/cmd/sdk/core/core_test.mbt:96:15 ]
+    │
+ 96 │   assert_true(render(env3.record).contains("First!"))
+    │               ───┬──  
+    │                  ╰──── Warning (test_unqualified_package): `render` is implicitly imported in test. Use `@core.render` instead.
+────╯
+Warning: [0025]
+    ╭─[ /tmp/moonbit-crdt-h09-clean/cmd/sdk/core/core_test.mbt:97:23 ]
+    │
+ 97 │   let env4 = parse_ok(move_card(env3.record, env3.progress, env3.history, "alice@1", "doing"))
+    │                       ────┬────  
+    │                           ╰────── Warning (test_unqualified_package): `move_card` is implicitly imported in test. Use `@core.move_card` instead.
+────╯
+Warning: [0025]
+    ╭─[ /tmp/moonbit-crdt-h09-clean/cmd/sdk/core/core_test.mbt:98:15 ]
+    │
+ 98 │   assert_true(render(env4.record).contains("doing\talice@1\tFirst!"))
+    │               ───┬──  
+    │                  ╰──── Warning (test_unqualified_package): `render` is implicitly imported in test. Use `@core.render` instead.
+────╯
+Warning: [0025]
+    ╭─[ /tmp/moonbit-crdt-h09-clean/cmd/sdk/core/core_test.mbt:99:23 ]
+    │
+ 99 │   let env5 = parse_ok(add_tag(env4.record, env4.progress, env4.history, "alice@1", "urgent"))
+    │                       ───┬───  
+    │                          ╰───── Warning (test_unqualified_package): `add_tag` is implicitly imported in test. Use `@core.add_tag` instead.
+────╯
+Warning: [0025]
+     ╭─[ /tmp/moonbit-crdt-h09-clean/cmd/sdk/core/core_test.mbt:100:15 ]
+     │
+ 100 │   assert_true(render(env5.record).contains("urgent"))
+     │               ───┬──  
+     │                  ╰──── Warning (test_unqualified_package): `render` is implicitly imported in test. Use `@core.render` instead.
+─────╯
+Warning: [0025]
+     ╭─[ /tmp/moonbit-crdt-h09-clean/cmd/sdk/core/core_test.mbt:101:23 ]
+     │
+ 101 │   let env6 = parse_ok(remove_tag(env5.record, env5.progress, env5.history, "alice@1", "urgent"))
+     │                       ─────┬────  
+     │                            ╰────── Warning (test_unqualified_package): `remove_tag` is implicitly imported in test. Use `@core.remove_tag` instead.
+─────╯
+Warning: [0025]
+     ╭─[ /tmp/moonbit-crdt-h09-clean/cmd/sdk/core/core_test.mbt:102:16 ]
+     │
+ 102 │   assert_false(render(env6.record).contains("urgent"))
+     │                ───┬──  
+     │                   ╰──── Warning (test_unqualified_package): `render` is implicitly imported in test. Use `@core.render` instead.
+─────╯
+Warning: [0025]
+     ╭─[ /tmp/moonbit-crdt-h09-clean/cmd/sdk/core/core_test.mbt:103:23 ]
+     │
+ 103 │   let env7 = parse_ok(delete(env6.record, env6.progress, env6.history, "alice@2"))
+     │                       ───┬──  
+     │                          ╰──── Warning (test_unqualified_package): `delete` is implicitly imported in test. Use `@core.delete` instead.
+─────╯
+Warning: [0025]
+     ╭─[ /tmp/moonbit-crdt-h09-clean/cmd/sdk/core/core_test.mbt:104:15 ]
+     │
+ 104 │   let view7 = render(env7.record)
+     │               ───┬──  
+     │                  ╰──── Warning (test_unqualified_package): `render` is implicitly imported in test. Use `@core.render` instead.
+─────╯
+Warning: [0025]
+     ╭─[ /tmp/moonbit-crdt-h09-clean/cmd/sdk/core/core_test.mbt:106:13 ]
+     │
+ 106 │   assert_eq(card_count(env7.record), 1)
+     │             ─────┬────  
+     │                  ╰────── Warning (test_unqualified_package): `card_count` is implicitly imported in test. Use `@core.card_count` instead.
+─────╯
+Warning: [0025]
+     ╭─[ /tmp/moonbit-crdt-h09-clean/cmd/sdk/core/core_test.mbt:107:23 ]
+     │
+ 107 │   let noop = parse_ok(rename(env7.record, env7.progress, env7.history, "nobody@9", "X"))
+     │                       ───┬──  
+     │                          ╰──── Warning (test_unqualified_package): `rename` is implicitly imported in test. Use `@core.rename` instead.
+─────╯
+Warning: [0025]
+     ╭─[ /tmp/moonbit-crdt-h09-clean/cmd/sdk/core/core_test.mbt:108:13 ]
+     │
+ 108 │   assert_eq(render(noop.record), view7)
+     │             ───┬──  
+     │                ╰──── Warning (test_unqualified_package): `render` is implicitly imported in test. Use `@core.render` instead.
+─────╯
+Warning: [0025]
+     ╭─[ /tmp/moonbit-crdt-h09-clean/cmd/sdk/core/core_test.mbt:113:16 ]
+     │
+ 113 │   let rec_a0 = new_session("sdk-doc", "alice")
+     │                ─────┬─────  
+     │                     ╰─────── Warning (test_unqualified_package): `new_session` is implicitly imported in test. Use `@core.new_session` instead.
+─────╯
+Warning: [0025]
+     ╭─[ /tmp/moonbit-crdt-h09-clean/cmd/sdk/core/core_test.mbt:114:21 ]
+     │
+ 114 │   let a1 = parse_ok(create(rec_a0, "", "", "Draft", "todo"))
+     │                     ───┬──  
+     │                        ╰──── Warning (test_unqualified_package): `create` is implicitly imported in test. Use `@core.create` instead.
+─────╯
+Warning: [0025]
+     ╭─[ /tmp/moonbit-crdt-h09-clean/cmd/sdk/core/core_test.mbt:115:16 ]
+     │
+ 115 │   let rec_b0 = new_session("sdk-doc", "bob")
+     │                ─────┬─────  
+     │                     ╰─────── Warning (test_unqualified_package): `new_session` is implicitly imported in test. Use `@core.new_session` instead.
+─────╯
+Warning: [0025]
+     ╭─[ /tmp/moonbit-crdt-h09-clean/cmd/sdk/core/core_test.mbt:118:20 ]
+     │
+ 118 │   let boot_reply = sync_answer(a1.record, a1.progress, a1.history, sync_request(rec_b0, ""))
+     │                    ─────┬─────  
+     │                         ╰─────── Warning (test_unqualified_package): `sync_answer` is implicitly imported in test. Use `@core.sync_answer` instead.
+─────╯
+Warning: [0025]
+     ╭─[ /tmp/moonbit-crdt-h09-clean/cmd/sdk/core/core_test.mbt:118:68 ]
+     │
+ 118 │   let boot_reply = sync_answer(a1.record, a1.progress, a1.history, sync_request(rec_b0, ""))
+     │                                                                    ──────┬─────  
+     │                                                                          ╰─────── Warning (test_unqualified_package): `sync_request` is implicitly imported in test. Use `@core.sync_request` instead.
+─────╯
+Warning: [0025]
+     ╭─[ /tmp/moonbit-crdt-h09-clean/cmd/sdk/core/core_test.mbt:121:21 ]
+     │
+ 121 │   let b1 = parse_ok(sync_apply(rec_b0, "", boot_reply))
+     │                     ─────┬────  
+     │                          ╰────── Warning (test_unqualified_package): `sync_apply` is implicitly imported in test. Use `@core.sync_apply` instead.
+─────╯
+Warning: [0025]
+     ╭─[ /tmp/moonbit-crdt-h09-clean/cmd/sdk/core/core_test.mbt:123:15 ]
+     │
+ 123 │   assert_true(render(b1.record).contains("Draft"))
+     │               ───┬──  
+     │                  ╰──── Warning (test_unqualified_package): `render` is implicitly imported in test. Use `@core.render` instead.
+─────╯
+Warning: [0025]
+     ╭─[ /tmp/moonbit-crdt-h09-clean/cmd/sdk/core/core_test.mbt:126:21 ]
+     │
+ 126 │   let a2 = parse_ok(rename(a1.record, a1.progress, a1.history, "alice@1", "Final"))
+     │                     ───┬──  
+     │                        ╰──── Warning (test_unqualified_package): `rename` is implicitly imported in test. Use `@core.rename` instead.
+─────╯
+Warning: [0025]
+     ╭─[ /tmp/moonbit-crdt-h09-clean/cmd/sdk/core/core_test.mbt:127:21 ]
+     │
+ 127 │   let b2 = parse_ok(create(b1.record, b1.progress, b1.history, "From Bob", "todo"))
+     │                     ───┬──  
+     │                        ╰──── Warning (test_unqualified_package): `create` is implicitly imported in test. Use `@core.create` instead.
+─────╯
+Warning: [0025]
+     ╭─[ /tmp/moonbit-crdt-h09-clean/cmd/sdk/core/core_test.mbt:129:14 ]
+     │
+ 129 │   let pull = sync_answer(a2.record, a2.progress, a2.history, sync_request(b2.record, b2.progress))
+     │              ─────┬─────  
+     │                   ╰─────── Warning (test_unqualified_package): `sync_answer` is implicitly imported in test. Use `@core.sync_answer` instead.
+─────╯
+Warning: [0025]
+     ╭─[ /tmp/moonbit-crdt-h09-clean/cmd/sdk/core/core_test.mbt:129:62 ]
+     │
+ 129 │   let pull = sync_answer(a2.record, a2.progress, a2.history, sync_request(b2.record, b2.progress))
+     │                                                              ──────┬─────  
+     │                                                                    ╰─────── Warning (test_unqualified_package): `sync_request` is implicitly imported in test. Use `@core.sync_request` instead.
+─────╯
+Warning: [0025]
+     ╭─[ /tmp/moonbit-crdt-h09-clean/cmd/sdk/core/core_test.mbt:132:21 ]
+     │
+ 132 │   let b3 = parse_ok(sync_apply(b2.record, b2.progress, pull))
+     │                     ─────┬────  
+     │                          ╰────── Warning (test_unqualified_package): `sync_apply` is implicitly imported in test. Use `@core.sync_apply` instead.
+─────╯
+Warning: [0025]
+     ╭─[ /tmp/moonbit-crdt-h09-clean/cmd/sdk/core/core_test.mbt:133:15 ]
+     │
+ 133 │   assert_true(render(b3.record).contains("Final"))
+     │               ───┬──  
+     │                  ╰──── Warning (test_unqualified_package): `render` is implicitly imported in test. Use `@core.render` instead.
+─────╯
+Warning: [0025]
+     ╭─[ /tmp/moonbit-crdt-h09-clean/cmd/sdk/core/core_test.mbt:136:14 ]
+     │
+ 136 │   let back = sync_answer(b3.record, b3.progress, b3.history, sync_request(a2.record, a2.progress))
+     │              ─────┬─────  
+     │                   ╰─────── Warning (test_unqualified_package): `sync_answer` is implicitly imported in test. Use `@core.sync_answer` instead.
+─────╯
+Warning: [0025]
+     ╭─[ /tmp/moonbit-crdt-h09-clean/cmd/sdk/core/core_test.mbt:136:62 ]
+     │
+ 136 │   let back = sync_answer(b3.record, b3.progress, b3.history, sync_request(a2.record, a2.progress))
+     │                                                              ──────┬─────  
+     │                                                                    ╰─────── Warning (test_unqualified_package): `sync_request` is implicitly imported in test. Use `@core.sync_request` instead.
+─────╯
+Warning: [0025]
+     ╭─[ /tmp/moonbit-crdt-h09-clean/cmd/sdk/core/core_test.mbt:138:21 ]
+     │
+ 138 │   let a3 = parse_ok(sync_apply(a2.record, a2.progress, back))
+     │                     ─────┬────  
+     │                          ╰────── Warning (test_unqualified_package): `sync_apply` is implicitly imported in test. Use `@core.sync_apply` instead.
+─────╯
+Warning: [0025]
+     ╭─[ /tmp/moonbit-crdt-h09-clean/cmd/sdk/core/core_test.mbt:140:13 ]
+     │
+ 140 │   assert_eq(render(a3.record), render(b3.record))
+     │             ───┬──  
+     │                ╰──── Warning (test_unqualified_package): `render` is implicitly imported in test. Use `@core.render` instead.
+─────╯
+Warning: [0025]
+     ╭─[ /tmp/moonbit-crdt-h09-clean/cmd/sdk/core/core_test.mbt:140:32 ]
+     │
+ 140 │   assert_eq(render(a3.record), render(b3.record))
+     │                                ───┬──  
+     │                                   ╰──── Warning (test_unqualified_package): `render` is implicitly imported in test. Use `@core.render` instead.
+─────╯
+Warning: [0025]
+     ╭─[ /tmp/moonbit-crdt-h09-clean/cmd/sdk/core/core_test.mbt:141:13 ]
+     │
+ 141 │   assert_eq(card_count(a3.record), 2)
+     │             ─────┬────  
+     │                  ╰────── Warning (test_unqualified_package): `card_count` is implicitly imported in test. Use `@core.card_count` instead.
+─────╯
+Warning: [0025]
+     ╭─[ /tmp/moonbit-crdt-h09-clean/cmd/sdk/core/core_test.mbt:142:13 ]
+     │
+ 142 │   assert_eq(card_count(b3.record), 2)
+     │             ─────┬────  
+     │                  ╰────── Warning (test_unqualified_package): `card_count` is implicitly imported in test. Use `@core.card_count` instead.
+─────╯
+Warning: [0025]
+     ╭─[ /tmp/moonbit-crdt-h09-clean/cmd/sdk/core/core_test.mbt:143:13 ]
+     │
+ 143 │   assert_eq(snapshot(a3.record), snapshot(b3.record))
+     │             ────┬───  
+     │                 ╰───── Warning (test_unqualified_package): `snapshot` is implicitly imported in test. Use `@core.snapshot` instead.
+─────╯
+Warning: [0025]
+     ╭─[ /tmp/moonbit-crdt-h09-clean/cmd/sdk/core/core_test.mbt:143:34 ]
+     │
+ 143 │   assert_eq(snapshot(a3.record), snapshot(b3.record))
+     │                                  ────┬───  
+     │                                      ╰───── Warning (test_unqualified_package): `snapshot` is implicitly imported in test. Use `@core.snapshot` instead.
+─────╯
+Warning: [0025]
+     ╭─[ /tmp/moonbit-crdt-h09-clean/cmd/sdk/core/core_test.mbt:148:14 ]
+     │
+ 148 │   let rec0 = new_session("sdk-doc", "alice")
+     │              ─────┬─────  
+     │                   ╰─────── Warning (test_unqualified_package): `new_session` is implicitly imported in test. Use `@core.new_session` instead.
+─────╯
+Warning: [0025]
+     ╭─[ /tmp/moonbit-crdt-h09-clean/cmd/sdk/core/core_test.mbt:149:21 ]
+     │
+ 149 │   let a1 = parse_ok(create(rec0, "", "", "A", "todo"))
+     │                     ───┬──  
+     │                        ╰──── Warning (test_unqualified_package): `create` is implicitly imported in test. Use `@core.create` instead.
+─────╯
+Warning: [0025]
+     ╭─[ /tmp/moonbit-crdt-h09-clean/cmd/sdk/core/core_test.mbt:151:16 ]
+     │
+ 151 │   let rec_b0 = new_session("sdk-doc", "bob")
+     │                ─────┬─────  
+     │                     ╰─────── Warning (test_unqualified_package): `new_session` is implicitly imported in test. Use `@core.new_session` instead.
+─────╯
+Warning: [0025]
+     ╭─[ /tmp/moonbit-crdt-h09-clean/cmd/sdk/core/core_test.mbt:152:14 ]
+     │
+ 152 │   let boot = sync_answer(a1.record, a1.progress, a1.history, sync_request(rec_b0, ""))
+     │              ─────┬─────  
+     │                   ╰─────── Warning (test_unqualified_package): `sync_answer` is implicitly imported in test. Use `@core.sync_answer` instead.
+─────╯
+Warning: [0025]
+     ╭─[ /tmp/moonbit-crdt-h09-clean/cmd/sdk/core/core_test.mbt:152:62 ]
+     │
+ 152 │   let boot = sync_answer(a1.record, a1.progress, a1.history, sync_request(rec_b0, ""))
+     │                                                              ──────┬─────  
+     │                                                                    ╰─────── Warning (test_unqualified_package): `sync_request` is implicitly imported in test. Use `@core.sync_request` instead.
+─────╯
+Warning: [0025]
+     ╭─[ /tmp/moonbit-crdt-h09-clean/cmd/sdk/core/core_test.mbt:153:21 ]
+     │
+ 153 │   let b1 = parse_ok(sync_apply(rec_b0, "", boot))
+     │                     ─────┬────  
+     │                          ╰────── Warning (test_unqualified_package): `sync_apply` is implicitly imported in test. Use `@core.sync_apply` instead.
+─────╯
+Warning: [0025]
+     ╭─[ /tmp/moonbit-crdt-h09-clean/cmd/sdk/core/core_test.mbt:154:21 ]
+     │
+ 154 │   let a2 = parse_ok(rename(a1.record, a1.progress, a1.history, "alice@1", "A!"))
+     │                     ───┬──  
+     │                        ╰──── Warning (test_unqualified_package): `rename` is implicitly imported in test. Use `@core.rename` instead.
+─────╯
+Warning: [0025]
+     ╭─[ /tmp/moonbit-crdt-h09-clean/cmd/sdk/core/core_test.mbt:155:17 ]
+     │
+ 155 │   let request = sync_request(b1.record, b1.progress)
+     │                 ──────┬─────  
+     │                       ╰─────── Warning (test_unqualified_package): `sync_request` is implicitly imported in test. Use `@core.sync_request` instead.
+─────╯
+Warning: [0025]
+     ╭─[ /tmp/moonbit-crdt-h09-clean/cmd/sdk/core/core_test.mbt:157:19 ]
+     │
+ 157 │   let with_hist = sync_answer(a2.record, a2.progress, a2.history, request)
+     │                   ─────┬─────  
+     │                        ╰─────── Warning (test_unqualified_package): `sync_answer` is implicitly imported in test. Use `@core.sync_answer` instead.
+─────╯
+Warning: [0025]
+     ╭─[ /tmp/moonbit-crdt-h09-clean/cmd/sdk/core/core_test.mbt:160:22 ]
+     │
+ 160 │   let without_hist = sync_answer(a2.record, a2.progress, "", request)
+     │                      ─────┬─────  
+     │                           ╰─────── Warning (test_unqualified_package): `sync_answer` is implicitly imported in test. Use `@core.sync_answer` instead.
+─────╯
+Warning: [0025]
+     ╭─[ /tmp/moonbit-crdt-h09-clean/cmd/sdk/core/core_test.mbt:166:20 ]
+     │
+ 166 │   let create_env = create("garbage", "", "", "X", "todo")
+     │                    ───┬──  
+     │                       ╰──── Warning (test_unqualified_package): `create` is implicitly imported in test. Use `@core.create` instead.
+─────╯
+Warning: [0025]
+     ╭─[ /tmp/moonbit-crdt-h09-clean/cmd/sdk/core/core_test.mbt:168:22 ]
+     │
+ 168 │   assert_eq(lines_of(sync_apply("garbage", "", "moonboard-sync-reply-v2\n"))[0], "error undecodable record")
+     │                      ─────┬────  
+     │                           ╰────── Warning (test_unqualified_package): `sync_apply` is implicitly imported in test. Use `@core.sync_apply` instead.
+─────╯
+Warning: [0025]
+     ╭─[ /tmp/moonbit-crdt-h09-clean/cmd/sdk/core/core_test.mbt:169:13 ]
+     │
+ 169 │   assert_eq(render("garbage"), "")
+     │             ───┬──  
+     │                ╰──── Warning (test_unqualified_package): `render` is implicitly imported in test. Use `@core.render` instead.
+─────╯
+Warning: [0025]
+     ╭─[ /tmp/moonbit-crdt-h09-clean/cmd/sdk/core/core_test.mbt:170:13 ]
+     │
+ 170 │   assert_eq(card_count("garbage"), 0)
+     │             ─────┬────  
+     │                  ╰────── Warning (test_unqualified_package): `card_count` is implicitly imported in test. Use `@core.card_count` instead.
+─────╯
+Warning: [0025]
+     ╭─[ /tmp/moonbit-crdt-h09-clean/cmd/sdk/core/core_test.mbt:171:13 ]
+     │
+ 171 │   assert_eq(snapshot("garbage"), "")
+     │             ────┬───  
+     │                 ╰───── Warning (test_unqualified_package): `snapshot` is implicitly imported in test. Use `@core.snapshot` instead.
+─────╯
+Warning: [0025]
+     ╭─[ /tmp/moonbit-crdt-h09-clean/cmd/sdk/core/core_test.mbt:172:13 ]
+     │
+ 172 │   assert_eq(sync_request("garbage", ""), "")
+     │             ──────┬─────  
+     │                   ╰─────── Warning (test_unqualified_package): `sync_request` is implicitly imported in test. Use `@core.sync_request` instead.
+─────╯
+Warning: [0025]
+     ╭─[ /tmp/moonbit-crdt-h09-clean/cmd/sdk/core/core_test.mbt:173:13 ]
+     │
+ 173 │   assert_eq(sync_answer("garbage", "", "", ""), "")
+     │             ─────┬─────  
+     │                  ╰─────── Warning (test_unqualified_package): `sync_answer` is implicitly imported in test. Use `@core.sync_answer` instead.
+─────╯
+Warning: [0025]
+     ╭─[ /tmp/moonbit-crdt-h09-clean/cmd/sdk/core/core_test.mbt:178:16 ]
+     │
+ 178 │   let record = new_session("sdk-doc", "alice")
+     │                ─────┬─────  
+     │                     ╰─────── Warning (test_unqualified_package): `new_session` is implicitly imported in test. Use `@core.new_session` instead.
+─────╯
+Warning: [0025]
+     ╭─[ /tmp/moonbit-crdt-h09-clean/cmd/sdk/core/core_test.mbt:179:16 ]
+     │
+ 179 │   let before = snapshot(record)
+     │                ────┬───  
+     │                    ╰───── Warning (test_unqualified_package): `snapshot` is implicitly imported in test. Use `@core.snapshot` instead.
+─────╯
+Warning: [0025]
+     ╭─[ /tmp/moonbit-crdt-h09-clean/cmd/sdk/core/core_test.mbt:180:16 ]
+     │
+ 180 │   let result = sync_apply(record, "", "not a sync reply")
+     │                ─────┬────  
+     │                     ╰────── Warning (test_unqualified_package): `sync_apply` is implicitly imported in test. Use `@core.sync_apply` instead.
+─────╯
+Warning: [0025]
+     ╭─[ /tmp/moonbit-crdt-h09-clean/cmd/sdk/core/core_test.mbt:182:13 ]
+     │
+ 182 │   assert_eq(snapshot(record), before)
+     │             ────┬───  
+     │                 ╰───── Warning (test_unqualified_package): `snapshot` is implicitly imported in test. Use `@core.snapshot` instead.
+─────╯
+Total tests: 6, passed: 6, failed: 0.
+=== moon check --target native ===
+Finished. moon: ran 29 tasks, now up to date
+=== relay suite ===
+[relay] 12 tests, 12 passed, 0 failed (native target)
+=== moon test + consistency ===
+Total tests: 101, passed: 101, failed: 0.
+    [assert] moon test: 101 tests, 101 passed, 0 failed (README agrees)
+=== consistency selftest ===
+=== C05 一致性门禁 · 分解判据负向回归（第十一轮 m-8 / 第十二轮 m-2 / 第十四轮 m-1·m-2·m-3 / 第十六轮 m-5·m-6·m-7）===
+诱饵（合法白名单三元组，和 = 101）：For reference, the harness itself counts 56 unit, 10 property, 35 regression fixtures for its own self-checks.
+断言口径：**问题条数 + 机器码**（不核对报错措辞）
+  C0 未改动的 README → 分解问题 0 条（期望0 条） → PASS
+  C1 未改动 + 合法诱饵（和 = 101） → 分解问题 0 条（期望0 条） → PASS
+  C2 合规的非白名单分解（和 = 101） → 分解问题 0 条（期望0 条） → PASS
+  C3 纯散文三元组（和 ≠ 101，同一句未声明测试数） → 分解问题 0 条（期望0 条） → PASS
+  C4 纯散文三元组（分片/副本/可用区） → 分解问题 0 条（期望0 条） → PASS
+  M+ 改句式(+) + 数字错 + 合法诱饵 → 分解问题 2 条（期望≥1 条，且由规则「anchor-sum」报出） → PASS
+        └ [anchor-sum] the README's test breakdown [28, 10, 12] sums to 50, but the same sentence declares 101 tests
+        └ [whitelist-sum] the README's test breakdown [28, 10, 12] sums to 50, but the project declares 101 tests
+  M; 改句式(;) + 数字错 + 合法诱饵 → 分解问题 2 条（期望≥1 条，且由规则「anchor-sum」报出） → PASS
+        └ [anchor-sum] the README's test breakdown [28, 10, 12] sums to 50, but the same sentence declares 101 tests
+        └ [whitelist-sum] the README's test breakdown [28, 10, 12] sums to 50, but the project declares 101 tests
+  Mand 改句式(and) + 数字错 + 合法诱饵 → 分解问题 2 条（期望≥1 条，且由规则「anchor-sum」报出） → PASS
+        └ [anchor-sum] the README's test breakdown [28, 10, 12] sums to 50, but the same sentence declares 101 tests
+        └ [whitelist-sum] the README's test breakdown [28, 10, 12] sums to 50, but the project declares 101 tests
+  M4 分解锚点整句删除 → 分解问题 1 条（期望≥1 条，且由规则「anchor-missing」报出） → PASS
+        └ [anchor-missing] the README no longer contains the 'N tests in total (...)' breakdown anchor - the declared count can no longer be cross-checked again
+  M5 逗号句式 + 数字错 → 分解问题 2 条（期望≥1 条，且由规则「anchor-sum」报出） → PASS
+        └ [anchor-sum] the README's test breakdown [28, 10, 12] sums to 50, but the same sentence declares 101 tests
+        └ [whitelist-sum] the README's test breakdown [28, 10, 12] sums to 50, but the project declares 101 tests
+  M6 第二处多词类别名分解 + 合法诱饵 → 分解问题 1 条（期望≥1 条，且由规则「whitelist-sum」报出） → PASS
+        └ [whitelist-sum] the README's test breakdown [28, 10, 12] sums to 50, but the project declares 101 tests
+  X4 三词类别名（unit test cases）（和 = 50，同一句未声明测试数） → 分解问题 1 条（期望≥1 条，且由规则「category-sum」报出） → PASS
+        └ [category-sum] the README states a three-way breakdown of the test suite whose counts [28, 10, 12] sum to 50, but the project declares 101 tests (the 
+  X7 两词非白名单类别名（unit suites）（和 = 50，同一句未声明测试数） → 分解问题 1 条（期望≥1 条，且由规则「category-sum」报出） → PASS
+        └ [category-sum] the README states a three-way breakdown of the test suite whose counts [28, 10, 12] sum to 50, but the project declares 101 tests (the 
+  X8 复数单词类别名（units/properties/regressions）（和 = 50，同一句未声明测试数） → 分解问题 1 条（期望≥1 条，且由规则「category-sum」报出） → PASS
+        └ [category-sum] the README states a three-way breakdown of the test suite whose counts [28, 10, 12] sum to 50, but the project declares 101 tests (the 
+  X9 对照组：X8 三元组 + 同一句声明了测试数 → 分解问题 1 条（期望≥1 条，且由规则「category-sum」报出） → PASS
+        └ [category-sum] the README states a three-way breakdown of the test suite whose counts [28, 10, 12] sum to 50, but the project declares 101 tests (the 
+  G1 散文三元组（case classes / case groups / case family）（和值 ≠ 101，同一句未声明测试数） → 分解问题 0 条（期望0 条） → PASS
+  G2 散文三元组（unit variants / unit flavors / unit image）（和值 ≠ 101，同一句未声明测试数） → 分解问题 0 条（期望0 条） → PASS
+  G3 散文三元组（regression jobs / regression stages / regression slot）（和值 ≠ 101，同一句未声明测试数） → 分解问题 0 条（期望0 条） → PASS
+  G4 中文散文三元组（单元测试 ×3）（和值 ≠ 101，同一句未声明测试数） → 分解问题 0 条（期望0 条） → PASS
+  G5 散文三元组（test cases / test suites / test batch）（和值 ≠ 101，同一句未声明测试数） → 分解问题 0 条（期望0 条） → PASS
+  G6 非分解三元组 + 同句在三元组之外声明测试数 → 分解问题 1 条（期望≥1 条，且由规则「declared-sum」报出） → PASS
+        └ [declared-sum] the README states a three-way breakdown whose counts [28, 10, 12] sum to 50, but the same sentence declares a test count that this brea
+  S1 斜杠分隔的矛盾分解（unit test cases）（和 = 50） → 分解问题 1 条（期望≥1 条，且由规则「category-sum」报出） → PASS
+        └ [category-sum] the README states a three-way breakdown of the test suite whose counts [28, 10, 12] sum to 50, but the project declares 101 tests (the 
+  S2 与号分隔的矛盾分解（unit test cases）（和 = 50） → 分解问题 1 条（期望≥1 条，且由规则「category-sum」报出） → PASS
+        └ [category-sum] the README states a three-way breakdown of the test suite whose counts [28, 10, 12] sum to 50, but the project declares 101 tests (the 
+  S3 破折号分隔的矛盾分解（unit test cases）（和 = 50） → 分解问题 1 条（期望≥1 条，且由规则「category-sum」报出） → PASS
+        └ [category-sum] the README states a three-way breakdown of the test suite whose counts [28, 10, 12] sum to 50, but the project declares 101 tests (the 
+  S4 连接号分隔的矛盾分解（unit suites）（和 = 50） → 分解问题 1 条（期望≥1 条，且由规则「category-sum」报出） → PASS
+        └ [category-sum] the README states a three-way breakdown of the test suite whose counts [28, 10, 12] sum to 50, but the project declares 101 tests (the 
+  S5 波浪号分隔的矛盾分解（unit suites）（和 = 50） → 分解问题 1 条（期望≥1 条，且由规则「category-sum」报出） → PASS
+        └ [category-sum] the README states a three-way breakdown of the test suite whose counts [28, 10, 12] sum to 50, but the project declares 101 tests (the 
+  文案探针（结构化改写：每条诊断的消息整段替换，判据不动） → PASS
+  注释探针（结构化改写：注释全部抹掉，判据不动） → PASS
+  对照探针（判据级改动：声明的测试数 +1，矩阵必须变化） → PASS
+        └ 对照探针（判据级改动：声明的测试数 +1，矩阵必须变化）：判据级改动被探针看见（矩阵结论确实变了）
+合计：全部符合预期
+鉴别力：本自测要求每只缺陷型变异体由**指定的机器码**报出，且每只合规型变异体**零问题**；在缺少相应判据的旧门禁上，这些用例必然 FAIL（退出码 1）。三只探针的锚点是**结构**（调用位置 / 注释 token / 模块级常量），不是任何一句可编辑的文案 —— 改文案与改注释都不会让自测变红。
+=== sync fault injection ===
+[baseline] 101 tests, 0 failed
+[ok] delete propagation: caught by "C02: deletes travel incrementally and stale snapshots cannot revive them"
+[ok] history-gap fallback: caught by "C02: a restarted replica with a history gap falls back to a snapshot"
+[ok] history floor: caught by "F04: a compacted log whose first entry skips a sequence still answers incrementally"
+[verdict] 3/3 sync faults detected
+=== compaction fault injection ===
+[baseline] 101 tests, 0 failed
+[ok] reclaim-too-early: caught by "S3-2: a barrier that does not cover a delete keeps the tombstone"
+[ok] regression reset removal: caught by "S3-3: a regressed replica resets and keeps its post-barrier edits (I2), S3-3: post-barrier edits on deleted cards are dropped and counted (I3)"
+[verdict] 2/2 compaction faults detected
+=== provenance selftest ===
+[ok] provenance selftest: 63 files, fingerprint d67e3e1c06221d6ae5533fee998bf5691528e55d32ad40360b56f86666ea2074
+     - stable across two computations
+     - nothing from a dependency cache or build directory
+     - every file is inside the allowed set
+=== moon bench ===
+[kkkkikun/moonbit-crdt] bench crdt_bench_test.mbt:35 ("bench gcounter merge (1000 entries)") ok
+time (mean ± σ)         range (min … max) 
+  85.37 µs ±   8.58 µs    74.86 µs … 100.22 µs  in 10 ×   1131 runs
+[kkkkikun/moonbit-crdt] bench crdt_bench_test.mbt:45 ("bench orset merge (1000 elements)") ok
+time (mean ± σ)         range (min … max) 
+ 222.09 µs ±  24.48 µs   197.74 µs … 276.22 µs  in 10 ×    456 runs
+[kkkkikun/moonbit-crdt] bench crdt_bench_test.mbt:55 ("bench orset add (1000 sequential adds)") ok
+time (mean ± σ)         range (min … max) 
+   9.57 ms ± 951.05 µs     8.47 ms …  11.46 ms  in 10 ×     10 runs
+[kkkkikun/moonbit-crdt] bench crdt_bench_test.mbt:63 ("bench lwwregister merge (1000 keys)") ok
+time (mean ± σ)         range (min … max) 
+ 102.58 µs ±   9.54 µs    93.20 µs … 122.91 µs  in 10 ×    916 runs
+Total tests: 4, passed: 4, failed: 0.
+=== differential harness ===
+# code fingerprint: d67e3e1c06221d6ae5533fee998bf5691528e55d32ad40360b56f86666ea2074
+[ok] gcounter: 300 cases — MoonBit and the reference agree
+[ok] pncounter: 300 cases — MoonBit and the reference agree
+[ok] orset: 300 cases — MoonBit and the reference agree
+[ok] lww: 300 cases — MoonBit and the reference agree
+[summary] 1200 cases compared, 0 mismatch(es)
+=== trace replay sample + seeded ===
+[ok] samples/trace_v1.txt: MoonBit and the Python reference agree
+[ok] 30 generated traces (seed=20261124): MoonBit and the Python reference agree
+=== v2 independent model ===
+[ok] v2 model selftest: F01 refusals/backup, G01 metadata/reclaim, F02 sample
+[ok] samples/trace_recovery_v2.txt: MoonBit and the Python v2 model agree
+[ok] samples/trace_v2_f01_backup.txt: MoonBit and the Python v2 model agree
+[ok] samples/trace_v2_g01_metadata.txt: MoonBit and the Python v2 model agree
+[ok] samples/trace_v2_uncovered_delete.txt: MoonBit and the Python v2 model agree
+[ok] 4 fixed trace(s): MoonBit and the Python v2 model agree
+[ok] 12 generated v2 traces (seed=20261221, max_events=40): MoonBit and the Python v2 model agree
+=== v2 fault injection ===
+[baseline] all fixed v2 traces agree with the independent model
+[ok] premature-reclaim: detected (a barrier that does not cover a delete reclaims it anyway) class=compact:tombstones
+    raw    : /tmp/moonbit-v2-fault.osouo5il/artifacts/v2_trace_raw_trace_v2_uncovered_delete.txt
+    minimal: /tmp/moonbit-v2-fault.osouo5il/artifacts/v2_trace_min_trace_v2_uncovered_delete.txt
+    [minimal] /tmp/moonbit-v2-fault.osouo5il/artifacts/v2_trace_min_trace_v2_uncovered_delete.txt reproduces compact:tombstones on the mutated tree
+[restored] premature-reclaim: correct implementation passes again
+[ok] delete-metadata-loss: detected (v2 incremental changes forget the deleting writer and sequence) class=compact:tombstones
+    raw    : /tmp/moonbit-v2-fault.osouo5il/artifacts/v2_trace_raw_trace_v2_g01_metadata.txt
+    minimal: /tmp/moonbit-v2-fault.osouo5il/artifacts/v2_trace_min_trace_v2_g01_metadata.txt
+    [minimal] /tmp/moonbit-v2-fault.osouo5il/artifacts/v2_trace_min_trace_v2_g01_metadata.txt reproduces compact:tombstones on the mutated tree
+[restored] delete-metadata-loss: correct implementation passes again
+[ok] valid-edit-loss: detected (the regression reset discards post-barrier edits on live cards) class=error:expect-card-mismatch
+    raw    : /tmp/moonbit-v2-fault.osouo5il/artifacts/v2_trace_raw_trace_recovery_v2.txt
+    minimal: /tmp/moonbit-v2-fault.osouo5il/artifacts/v2_trace_min_trace_recovery_v2.txt
+    [minimal] /tmp/moonbit-v2-fault.osouo5il/artifacts/v2_trace_min_trace_recovery_v2.txt reproduces error:expect-card-mismatch on the mutated tree
+[restored] valid-edit-loss: correct implementation passes again
+[verdict] 3/3 injected v2 faults detected and restored
+=== differential coverage ===
+# code fingerprint: d67e3e1c06221d6ae5533fee998bf5691528e55d32ad40360b56f86666ea2074
+== differential coverage report ==
+seed=20261124 cases/family=300 max-ops=12
+(the stream below is the one the harness compares — both call fuzz_diff.generate_cases())
+
+[lww]    node-decided conflicts   : 231 / 300 cases
+[lww]    counter-arbitrated cases  : 231 / 300 cases
+[orset]  durable removals         : 595
+[orset]  resurrectable removals   : 499
+[orset]  removals of unknown elem : 479
+[values] cases with a negative    : 41 / 300 cases
+[values] cases with a value > 26  : 263 / 300 cases
+
+[ok] the generated traffic reaches every branch the harness claims to test
+=== primitive fault injection ===
+# code fingerprint (pristine source): d67e3e1c06221d6ae5533fee998bf5691528e55d32ad40360b56f86666ea2074
+[DETECTED] S1-orset-resurrection
+    exit code : 1
+    summary   : [summary] 300 cases compared, 223 mismatch(es)
+    minimal   : minimal: orset|shrink|add node-2 x;merge node-10 node-2;rem node-2 x;merge node-2 node-10
+[DETECTED] S2-lww-numeric-aware-tiebreak
+    exit code : 1
+    summary   : [summary] 300 cases compared, 22 mismatch(es)
+    minimal   : minimal: lww|shrink|set node-2 k1 v3 h !;set node-10 k1 v2 h !;merge node-2 node-10
+
+[verdict] 2/2 injected faults detected by the differential harness
+=== demos ===
+=== moonbit-crdt ===
+
+[1] G-Counter — disjoint increments merge cleanly
+  A = A=3 (value 3)
+  B = B=5 (value 5)
+  merged = A=3;B=5 (value 8)
+  -> no increment is lost, and the merge is order-independent
+
+[2] PN-Counter — increments and decrements coexist
+  state = p=A=10|n=A=4
+  value = 6 (10 increments - 4 decrements)
+
+[3] OR-Set — a concurrent add wins, but an observed removal is durable
+  canonical form = <live dots>|<tombstoned dots>|<dot counters>
+  (a) add-wins — B removed the dot it had seen; A added a dot B never saw
+      A          = lamp=A#0,A#1||A=2
+      B          = lamp=|lamp=A#0|A=1
+      merged     = lamp=A#1|lamp=A#0|A=2
+      contains   = true  <- the concurrent add won
+
+  (b) durable removal — A removed a dot it had observed; B still holds it
+      A          = desk=|desk=A#0|A=1
+      B (stale)  = desk=A#0||A=1
+      merged     = desk=|desk=A#0|A=1
+      contains   = false / false  <- not resurrected
+
+[4] LWW-Register — concurrent writes, deterministic winner
+  A writes "light" at t=1000
+  B writes "dark"  at t=2000
+  merged value = dark
+  (the same winner is chosen no matter which side merges first)
+
+Every merge above is commutative, associative and idempotent,
+under the preconditions stated in the README (distinct node ids,
+each replica writing only its own counter key).
+see crdt_test.mbt and the differential harness in tools/.
+=== moonbit-crdt offline board (v0.2) ===
+A creates card A@1 (writer A, clock 1)
+B imports the initial snapshot
+  A: backlog	A@1	Roadmap	
+  B: backlog	A@1	Roadmap	
+
+[offline] B moves the card; A renames it and adds a tag
+[A] saves a local recovery record and the process stops
+  local record: 213 bytes, writer A, clock 3
+  restarted as writer A at clock 3
+  A creates A@4 after restart (id must not reuse A@1)
+
+[sync] exchange full snapshots
+  A: doing	A@1	Roadmap v2	urgent
+todo	A@4	Second	
+  B: doing	A@1	Roadmap v2	urgent
+todo	A@4	Second	
+  snapshots equal: true
+
+[after sync] A moves the card to done, saves, restarts, reconnects
+  A: done	A@1	Roadmap v2	urgent
+todo	A@4	Second	
+  B: done	A@1	Roadmap v2	urgent
+todo	A@4	Second	
+  snapshots equal: true
+  next write after restart would be at clock 6
+=== scenario 1: local-first notes (ORSet tags + LWW title) ===
+todo	phone@1	Trip plan 2027	budget,travel
+[ok] scenario 1: tags merged, observed removal durable, converged
+=== scenario 2: edge counters (GCounter + PNCounter) ===
+views=14 quota=11
+[ok] scenario 2: increments merged exactly once, no loss or double count
+=== scenario 3: collaborative board (v2 incremental sync) ===
+doing	bob@2	Spec draft	
+todo	alice@1	Wireframe v2	
+[ok] scenario 3: bootstrap fallback, incremental changes, converged
+[ok] three proposal scenarios finished
+[mode] complete certification
+receive_only=true history_before=1 history_after=1
+confirm A v2 A:4 B:2 C:3
+confirm B v2 A:4 B:2 C:3
+confirm C v2 A:4 B:2 C:3
+barrier A:4 B:2 C:3
+compact tombstones=1 log_entries=2
+view todo	B@2	Y	
+todo	C@3	W	
+[ok] complete certification reclaims the deleted card
+[mode] stale confirmation
+confirm A v2 A:4 B:2 C:3
+confirm B v2 A:4 B:2 C:3
+confirm C v2 A:1 B:2 C:3
+barrier A:1 B:2 C:3
+compact tombstones=0 log_entries=1
+tombstone_kept=true
+[ok] stale confirmation keeps the tombstone
+[mode] unknown capability
+refused adapter capability unknown for member C
+[ok] unknown capability refuses certification
+[mode] old backup restored on a new device
+restored writer=D clock=3 backup_clock=3
+first_exchange fallback=1 dropped=1 view=done	B@2	Y2	
+todo	C@3	W	
+second_exchange fallback=0 dropped=1
+converged=true
+[ok] the restored backup keeps the live edits and drops only the deleted card
+trace	moonboard-trace-v2
+doc	recovery-demo
+sync	B	A	fallback=1	reason=no-progress	dropped=0	barrier=
+sync	R	A	fallback=1	reason=no-progress	dropped=0	barrier=
+sync	A	B	fallback=1	reason=no-progress	dropped=0	barrier=
+sync	R	B	fallback=1	reason=no-progress	dropped=0	barrier=
+sync	B	A	fallback=0	reason=incremental	dropped=0	barrier=
+certify	A	A:3 B:2
+compact	A	tombstones=1	log_entries=2
+sync	R	A	fallback=1	reason=regression	dropped=1	barrier=A:3 B:2
+sync	A	R	fallback=1	reason=no-progress	dropped=0	barrier=A:3 B:2
+sync	R	A	fallback=0	reason=incremental	dropped=1	barrier=A:3 B:2
+sync	A	R	fallback=0	reason=incremental	dropped=0	barrier=A:3 B:2
+sync	B	R	fallback=1	reason=no-progress	dropped=0	barrier=A:3 B:2
+sync	B	A	fallback=0	reason=incremental	dropped=0	barrier=A:3 B:2
+node	A	4
+view	A
+done	B@2	Y2	
+node	B	4
+view	B
+done	B@2	Y2	
+node	R	4
+view	R
+done	B@2	Y2	
+=== consumer smoke ===
+todo	C@1	Consumer card v2	
+[ok] consumer smoke: separate module imported the local package and restored a session
+=== candidate archive smoke ===
+candidate archive: /tmp/moonbit-crdt-h09-clean/dist/moonbit-crdt-0.2.0-candidate.tar.gz
+sha256: f147ac49a23e8c0565327d6d753e6e17d971ebfe6193a40483fc19ee28cdcf25
+todo	A@1	Candidate v2	trial
+todo	A@1	Candidate v2	trial
+snapshots equal: true
+[ok] candidate install: extracted from an empty directory, consumer merged independently, packaged cmd/trace replayed the sample
+=== growth harness 1000 ===
+running steps=1000 policy=none
+running steps=1000 policy=trim
+running steps=1000 policy=reclaim
+[ok] growth bench: 3 runs recorded in /tmp/moonbit-crdt-h09-work/growth/summary.txt
+[ok] independent check: 2000-card A view matches Python reference at 1000 steps
+=== doc site links ===
+[ok] doc site links: 7 pages, every local href/src and anchor resolves
+=== UPSTREAM CI CLEAN H09 OK ===

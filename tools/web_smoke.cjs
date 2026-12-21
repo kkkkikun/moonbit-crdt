@@ -1,7 +1,8 @@
 // Browser smoke test for the B01/B02 offline host.
 //
-// Requires `playwright-core` and a locally installed Chrome/Edge.  It is not
-// part of CI (CI has no browser); run it against a served `web/` directory:
+// Requires `playwright-core` and a locally installed Chrome/Edge.  CI runs
+// this step on ubuntu-latest with headless Chrome; locally run it against a
+// served `web/` directory:
 //
 //   bash tools/build_web.sh
 //   python3 -m http.server 8765 --directory web &

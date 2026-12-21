@@ -1,0 +1,7 @@
+[ok] web smoke: isolated writers; atomic two-tab times; failed tx rolled back; offline add
+[ok] transport smoke: disconnect / restart / reconnect / duplicate sync / stale re-delivery converged
+[ok] trace smoke: browser download, CLI and Python reference agree
+[ok] recovery smoke: browser download equals the fixed sample; preview records reason, dropped count and fields
+[ok] incremental smoke: incremental reply / duplicate / out-of-order / history-gap fallback / incremental again
+     ids online : ["web-a@1","web-a@2","web-a@3"]
+     ids offline: ["web-a@1","web-a@2","web-a@3","web-a@4"]

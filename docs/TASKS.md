@@ -2,7 +2,7 @@
 
 [长期路线](ROADMAP.md) · [交给实施模型的 goal](GOAL.md) · [F01–F04 阶段报告](STAGE_REPORT_F01_F04.md)
 
-历史基线为 v0.1.0、提交 `d764e11`。状态由实施者在此维护。当前执行 G01–G03 → G06，顺序见 G 组和末尾接续记录，A–E 组保留原验收记录与依赖。同组可拆小步交付。每个勾选项末尾补一行验收记录，写实际命令、结果和测试或样例路径。中断时在“接续记录”覆盖当前断点。规划者维护里程碑、验收语义和优先级。
+历史基线为 v0.1.0、提交 `d764e11`。状态由实施者在此维护。当前已完成 G01–G03、G06 与独立评审整改 H01–H09（G04/G05 暂缓），顺序见 G 组和末尾接续记录，A–E 组保留原验收记录与依赖。同组可拆小步交付。每个勾选项末尾补一行验收记录，写实际命令、结果和测试或样例路径。中断时在“接续记录”覆盖当前断点。规划者维护里程碑、验收语义和优先级。
 
 ## A · v0.2 最小可用引擎
 
@@ -174,6 +174,7 @@ F 组原计划如下，当前批次以 G 组为准。等待外部操作时直接
 - [x] **H05 0.2.0 公开 API 迁移验证与发布准备**（2026-12-21）。上游：CHANGELOG 0.2.0 候选节补入 G01–G03、验证数更新为 101/101 并修正已知限制；`bash tools/candidate_install_smoke.sh` 在空目录校验新候选包（SHA-256 `9da5c51d…`）并通过独立消费者与包内 `cmd/trace`；`moon publish --dry-run` 打包校验通过、服务器 202、未创建版本（日志 `docs/H05_CANDIDATE_SMOKE.log`、`docs/H05_PUBLISH_DRYRUN.log`）；`docs/CANDIDATE.md` 与 `docs/UPGRADE.md` 更新候选状态。下游（自有，非第三方）：在临时 workspace 将公开 0.2.0 候选包与下游 HEAD 并列，`moon tree` 确认解析为 `0.2.0`，下游 `moon check` 通过、`moon test` 6/6、候选构建样本哈希一致且 4 个浏览器场景通过；另生成 0.1.0 本机记录，与 0.1.0 固定快照一起在 0.2.0 候选上完成恢复、再编辑、与另一设备合并和快照收敛（临时迁移测试 7/7 含原 6 例）；日志 `moonbit-rounds/docs/evidence/h05_0.2.0_candidate_{build,browser,migration}.log`。`moon add kkkkikun/moonbit-crdt@0.2.0` 仍返回无此版本，未推送/未发布/未合并 PR；下游 `moon.mod` 保持公开 `0.1.0` 依赖，R04 保持部分完成，G04/G05 暂缓等待独立评审。
 - [x] **H06/H07 下游整改**（2026-12-21，moonbit-rounds 仓库独立提交）：H06 修复 Service Worker 缓存命名空间隔离（只清理自有 `^moonbit-rounds-v[0-9]+$` 历史缓存，保留同源其他应用缓存，含旧页面离线重载回归）；H07 固化固定 0.1.0 公开样本、`upgrade_migration_test.mbt`（恢复/编辑/保存重启/编号连续/第二设备旧快照/合并字段）与 `tools/candidate_upgrade_check.sh`，候选与正式发布分开标注，R04 仍保持未勾选。
 - [x] **H08 统一发布基线**（2026-12-21）。核对完整 Git 提交关系：本地 `main` 为 `5c0da44`，`origin/main` 为 #43 的 `0051b88` 且是 PR #44 `release/0.2.0` @ `8be999b` 的祖先；PR #45 `origin/feat/f04-growth` @ `9457698` 是 `8be999b` 的直接后继、多 8 个 F04 提交；本地 `feat/f04-growth` @ `d2a9648` 在 `9457698` 后再多 12 个提交（G01–G03、证据与 H04/H05），合计领先 `release/0.2.0` 20 个提交，尚不在远端 PR。安全顺序：先合并 PR #44，再合并 PR #45，最后以新 PR 合入本地包含 G01–G03 与发布基线的提交；不修改既有公开标签 `v0.1.0` 或远端历史，本轮未推送、未合并、未发布。一致性：修正 README/QUICKSTART/TRIAL 中「0.2.0 已发布」的错误表述（当前 registry 公开 `0.1.0`，0.2.0 仅候选未发布），`docs/UPGRADE.md` 测试数 77→101，CHANGELOG/CANDIDATE/UPGRADE/TASKS 统一为 101/101 与下游迁移 7/7；`tools/make_candidate.sh` 按完整 tracked tree 打包（补全 LICENSE/NOTICE、sdk、ecosystem 等），候选包重建并空目录烟测通过；API 与 G01–G03 能力核对无缺失，原始核对输出见 `docs/H08_RELEASE_BASELINE.log`。
+- [x] **H09 两仓库远程 CI 准备**（2026-12-21）。上游 `.github/workflows/ci.yml` 显式 `actions/setup-node@v4` Node 22、打印 moon/node/python 版本、安装 `playwright-core@1.65.2` 并运行 `tools/build_web.sh` + headless Chrome `tools/web_smoke.cjs`（五段 `[ok]`）、加入 `tools/candidate_install_smoke.sh` 发布复现步骤；`.gitignore` 增加 `node_modules/`，`tools/make_candidate.sh` 增加无 `.git` 源码副本的等价排除回退。当前工作树干净副本按完整 CI 流程复核通过：`moon check`、`moon build`/JS web 入口测试、`moon test` 101/101 与一致性门禁/负向自测、三套故障注入（3/3、2/2、3/3）、1200 例差分、轨迹/v2 模型、1000 步增长、演示、独立消费者、候选包空目录烟测（干净副本候选包 SHA-256 `f147ac49…`）、站点链接，原始输出 `docs/H09_CLEAN_CI.log`；Windows Chrome 对同一干净副本运行浏览器 smoke 五段 `[ok]`（`docs/H09_BROWSER_SMOKE.log`）。下游 CI 同步显式 Node 22/版本打印、7 测试计数断言、由公开 0.1.0 再生固定样本并校验 SHA-256SUMS、samples 字节校验与 Chrome 路径检查；下游干净副本 7/7、产物与固定样本哈希一致、5 个浏览器场景通过（日志在下游 `docs/evidence/h09_clean_ci.log`、`h09_browser_test.log`）。远程 GitHub Actions 因未授权推送尚未实际运行，本地干净副本按同等步骤准备与复核；未推送、未合并、未发布。
 
 ### 下轮候选（独立评审后再排期）
 
@@ -204,6 +205,6 @@ python3 tools/fuzz_diff.py --cases 300 --seed 20261124 --max-ops 12 --moon-cmd "
 
 ## 接续记录
 
-- 当前：G01–G03 与 G06 已提交本地材料，随后完成独立评审整改 H01–H05（下游修复多标签存储竞争、补充并发回归、消除 97 条检查警告、修正 R04 部分完成状态；两仓库干净副本与 CI 复核通过；0.2.0 候选发布材料、dry-run 与下游候选公开 API 迁移验证通过）。G04、G05 按规划者要求暂缓；上游 0.2.0 仍未发布，下游 R04 因远程 CI 与正式 0.2.0 升级仍保持未勾选。未推送、未发布、未合并 PR、未修改路线或验收标准。原始材料：`docs/STAGE_REPORT_G01_G03.md`、`docs/STAGE_REPORT_G01_G06.md`、`docs/H04_CLEAN_CI.log`、`docs/H05_*.log` 及下游 `docs/ACCEPTANCE.md`、`docs/evidence/h01..h05*`。
-- 下一步：交回高级规划者独立验收 H01–H05。外部操作仍待负责人确认：0.2.0 实际发布（`moon publish`、GitHub release、发布快照归档与 `upgrade_test` 接入）、下游远程 CI 推送与正式 0.2.0 升级复验、B06 邀请；确认后再安排 G04/G05。历史 F01–F04 报告 [STAGE_REPORT_F01_F04.md](STAGE_REPORT_F01_F04.md) 保留原始实验和提案。
-- 外部依赖仍为 E04 迁移验证、负责人发布和 B06 真人反馈（#46 已发布）。#45 已开，#44 合并后核对 #45 的基线与差异。发布后补 registry 样本与 F01 复测。C03 真实负载决定 F04、C04、D02 和 F05 的后续验收。
+- 当前：G01–G03 与 G06 已提交本地材料，并完成独立评审整改 H01–H09（下游 H01–H03 存储并发/回归/警告、H04–H05 干净复核与 0.2.0 候选迁移、H06 Service Worker 缓存隔离、H07 固定 0.1.0 样本与跨版本迁移脚本、H08 上游发布基线统一与候选包重建/下游复验、H09 两仓库 CI 依赖/浏览器/发布复现准备与干净副本复核）。G04、G05 按规划者要求暂缓；上游 0.2.0 仍未发布，下游 R04 因远程 CI 与正式 0.2.0 升级仍保持未勾选。未推送、未发布、未合并 PR、未修改路线或验收标准。原始材料：上游 `docs/STAGE_REPORT_G01_G03.md`、`docs/STAGE_REPORT_G01_G06.md`、`docs/H04_CLEAN_CI.log`、`docs/H05_*.log`、`docs/H08_RELEASE_BASELINE.log`、`docs/H09_CLEAN_CI.log`、`docs/H09_BROWSER_SMOKE.log`；下游 `docs/ACCEPTANCE.md`、`docs/UPGRADE.md`、`docs/evidence/h01..h09*`。
+- 下一步：交回高级规划者独立验收 H06–H09。外部操作仍待负责人确认：0.2.0 实际发布（`moon publish`、GitHub release、发布快照归档与 `upgrade_test` 接入）、PR #44 → #45 → 本地 G01–G03/发布基线的合并与推送、下游远程 CI 实际运行与正式 0.2.0 升级复验、B06 邀请；确认后再安排 G04/G05。历史 F01–F04 报告 [STAGE_REPORT_F01_F04.md](STAGE_REPORT_F01_F04.md) 保留原始实验和提案。
+- 外部依赖仍为 E04 迁移验证、负责人发布和 B06 真人反馈（#46 已发布）。PR #45 已开，#44 合并后核对 #45 的基线与差异；发布后补 registry 样本与 F01 复测。C03 真实负载决定 F04、C04、D02 和 F05 的后续验收。

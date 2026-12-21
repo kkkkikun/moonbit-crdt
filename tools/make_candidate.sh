@@ -22,15 +22,32 @@ STAGE="$(mktemp -d "${TMPDIR:-/tmp}/moonbit-crdt-candidate.XXXXXX")"
 trap 'rm -rf "$STAGE"' EXIT
 
 mkdir -p "$STAGE/$NAME"
-(
-  cd "$ROOT"
-  git ls-files -z --cached --others --exclude-standard |
-    while IFS= read -r -d '' file; do
-      [ -f "$file" ] || continue
-      mkdir -p "$STAGE/$NAME/$(dirname "$file")"
-      cp -a "$file" "$STAGE/$NAME/$file"
-    done
-)
+if git -C "$ROOT" rev-parse --is-inside-work-tree >/dev/null 2>&1; then
+  (
+    cd "$ROOT"
+    git ls-files -z --cached --others --exclude-standard |
+      while IFS= read -r -d '' file; do
+        [ -f "$file" ] || continue
+        mkdir -p "$STAGE/$NAME/$(dirname "$file")"
+        cp -a "$file" "$STAGE/$NAME/$file"
+      done
+  )
+else
+  # Extracted source archives have no .git; mirror the same exclusions.
+  (
+    cd "$ROOT"
+    find . -type f \
+      ! -path './.git/*' ! -path './_build/*' ! -path './dist/*' \
+      ! -path './.mooncakes/*' ! -path './node_modules/*' ! -path './target/*' \
+      ! -path '*/__pycache__/*' ! -name '*.pyc' \
+      ! -name 'pkg.generated.mbti' ! -path './web/app.js' -print0 |
+      while IFS= read -r -d '' file; do
+        rel="${file#./}"
+        mkdir -p "$STAGE/$NAME/$(dirname "$rel")"
+        cp -a "$file" "$STAGE/$NAME/$rel"
+      done
+  )
+fi
 
 rm -rf "$STAGE/$NAME/web/app.js"
 find "$STAGE/$NAME" -name pkg.generated.mbti -delete

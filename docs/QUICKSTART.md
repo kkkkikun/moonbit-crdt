@@ -182,7 +182,7 @@ NODE_PATH=/path/to/node_modules \
 
 
 
-自动化验收（本机 Chrome/Edge + `playwright-core`，CI 不带浏览器）：
+自动化验收（本机 Chrome/Edge + `playwright-core`；CI 也在 ubuntu-latest 上以 headless Chrome 运行同一脚本）：
 
 ```sh
 # 只需一次：在一个临时目录 npm i playwright-core

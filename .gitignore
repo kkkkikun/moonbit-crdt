@@ -6,6 +6,7 @@ web/app.js
 target/
 .mooncakes/
 .moonagent/
+node_modules/
 __pycache__/
 *.pyc
 pkg.generated.mbti

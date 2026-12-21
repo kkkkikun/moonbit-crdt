@@ -48,10 +48,19 @@ jobs:
           curl -fsSL https://cli.moonbitlang.com/install/unix.sh | bash
           echo "$HOME/.moon/bin" >> "$GITHUB_PATH"
 
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
       - name: Toolchain version
         run: |
           export PATH="$HOME/.moon/bin:$PATH"
           moon version --all
+          node --version
+          python3 --version
+
+      - name: Install browser smoke dependency (playwright-core)
+        run: npm install --no-save playwright-core@1.65.2
 
       - name: moon check
         run: |
@@ -73,6 +82,31 @@ jobs:
         run: |
           export PATH="$HOME/.moon/bin:$PATH"
           moon test --target js cmd/web/entry
+
+      - name: Build browser bundle for headless smoke
+        run: |
+          export PATH="$HOME/.moon/bin:$PATH"
+          bash tools/build_web.sh
+
+      - name: Browser smoke (headless Chrome)
+        run: |
+          export CHROME_PATH="${CHROME_PATH:-$(command -v google-chrome || command -v google-chrome-stable || command -v chromium || command -v chromium-browser || true)}"
+          if [ -z "$CHROME_PATH" ]; then
+            echo "no Chrome/Chromium found for browser smoke" >&2
+            exit 1
+          fi
+          "$CHROME_PATH" --version
+          python3 -m http.server 8765 --bind 127.0.0.1 --directory web > "$RUNNER_TEMP/web_server.log" 2>&1 &
+          SERVER_PID=$!
+          trap 'kill "$SERVER_PID" 2>/dev/null || true' EXIT
+          for attempt in $(seq 1 30); do
+            if curl -fsS http://127.0.0.1:8765/index.html >/dev/null; then
+              break
+            fi
+            sleep 0.5
+          done
+          curl -fsS http://127.0.0.1:8765/index.html >/dev/null
+          NODE_PATH=node_modules node tools/web_smoke.cjs http://127.0.0.1:8765 "$CHROME_PATH"
 
       # S4-1: the JS/TS SDK.  The executable package only registers the
       # functions on globalThis; the behaviour and the tests live in
@@ -243,6 +277,14 @@ jobs:
         run: |
           export PATH="$HOME/.moon/bin:$PATH"
           bash tools/consumer_smoke.sh
+
+      # Release reproduction: build the 0.2.0 candidate source archive from
+      # this clean checkout, verify it in an empty directory, merge with an
+      # independent consumer, and replay the packaged trace CLI.
+      - name: Candidate archive smoke (release reproduction)
+        run: |
+          export PATH="$HOME/.moon/bin:$PATH"
+          bash tools/candidate_install_smoke.sh
 
       # F04: the history-growth harness at its smallest horizon.  The full
       # 1k/10k/100k matrix is a dated measurement (docs/BASELINE.md), not a CI
