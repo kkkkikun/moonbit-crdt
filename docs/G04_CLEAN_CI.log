@@ -1,0 +1,387 @@
+=== G04 clean-copy full CI re-check ===
+commit: cb6e144ee37af91d27ee60cb00bfa691379660a4 (docs(g04): 认证接入的契约、调用示例、证据与验收记录)
+tree:   git archive cb6e144 extracted into /tmp/g04_clean (no .git, no _build)
+parts:  [1]-[36] CI-equivalent script (mirrors .github/workflows/ci.yml)
+        [37]-[38] candidate package scripts, run against the committed tree
+        [39]-[40] browser smokes served from the clean copy
+note:   steps [1]-[38] ran under WSL (node v18.20.8); steps [39]-[40] ran with
+        Windows node v22.21.0 + Chrome 159.0.8154.108 against 127.0.0.1:8768/8769
+        because Chrome is not installed inside WSL.
+
+=== g04: full CI-equivalent on a clean archive ===
+source: /tmp/g04_cb6e144.tar
+date(UTC): 2026-12-21 14:22:33
+moon 0.1.20261126 (ccd306a 2026-11-26) ~/.moon/bin/moon
+moonc v1.0.0-rc1+3c0520448 (2026-11-26) ~/.moon/bin/moonc
+moonrun 0.1.20261126 (ccd306a 2026-11-26) ~/.moon/bin/moonrun
+v18.20.8
+Python 3.10.12
+Linux 5.15.167.4-microsoft-standard-WSL2 x86_64
+
+##### [1] moon check
+$ moon check
+Finished. moon: ran 30 tasks, now up to date
+##### rc=0  [1] moon check
+
+##### [2] moon build (wasm-gc)
+$ moon build
+  kkkkikun/moonbit-crdt/cmd/certify   wasm-gc  /tmp/g04_clean/_build/wasm-gc/debug/build/cmd/certify/certify.wasm
+  kkkkikun/moonbit-crdt/cmd/examples  wasm-gc  /tmp/g04_clean/_build/wasm-gc/debug/build/cmd/examples/examples.wasm
+  kkkkikun/moonbit-crdt/cmd/growth    wasm-gc  /tmp/g04_clean/_build/wasm-gc/debug/build/cmd/growth/growth.wasm
+  kkkkikun/moonbit-crdt/cmd/loads     wasm-gc  /tmp/g04_clean/_build/wasm-gc/debug/build/cmd/loads/loads.wasm
+  kkkkikun/moonbit-crdt/cmd/main      wasm-gc  /tmp/g04_clean/_build/wasm-gc/debug/build/cmd/main/main.wasm
+  kkkkikun/moonbit-crdt/cmd/replay    wasm-gc  /tmp/g04_clean/_build/wasm-gc/debug/build/cmd/replay/replay.wasm
+  kkkkikun/moonbit-crdt/cmd/sync      wasm-gc  /tmp/g04_clean/_build/wasm-gc/debug/build/cmd/sync/sync.wasm
+  kkkkikun/moonbit-crdt/cmd/trace     wasm-gc  /tmp/g04_clean/_build/wasm-gc/debug/build/cmd/trace/trace.wasm
+##### rc=0  [2] moon build (wasm-gc)
+
+##### [3] moon build --target js cmd/web
+$ moon build --target js cmd/web
+Finished. moon: ran 4 tasks, now up to date
+Artifacts:
+  kkkkikun/moonbit-crdt/cmd/web  js  /tmp/g04_clean/_build/js/debug/build/cmd/web/web.js
+##### rc=0  [3] moon build --target js cmd/web
+
+##### [4] moon test --target js cmd/web/entry (expects: Total tests: 15, passed: 15, failed: 0.)
+$ moon test --target js cmd/web/entry
+Total tests: 15, passed: 15, failed: 0.
+##### rc=0  [4] moon test --target js cmd/web/entry
+
+##### [5] build_web.sh
+$ bash tools/build_web.sh
+Finished. moon: no work to do
+Artifacts:
+  kkkkikun/moonbit-crdt/cmd/web  js  /tmp/g04_clean/_build/js/debug/build/cmd/web/web.js
+[ok] web/app.js written from _build/js/debug/build/cmd/web/web.js
+##### rc=0  [5] build_web.sh
+
+##### [6] moon build --target js cmd/sdk
+$ moon build --target js cmd/sdk
+Finished. moon: ran 3 tasks, now up to date
+Artifacts:
+  kkkkikun/moonbit-crdt/cmd/sdk  js  /tmp/g04_clean/_build/js/debug/build/cmd/sdk/sdk.js
+##### rc=0  [6] moon build --target js cmd/sdk
+
+##### [7] moon test --target js cmd/sdk/core (expects: Total tests: 13, passed: 13, failed: 0.)
+$ moon test --target js cmd/sdk/core
+     │                 ╰───── Warning (test_unqualified_package): `snapshot` is implicitly imported in test. Use `@core.snapshot` instead.
+─────╯
+Total tests: 13, passed: 13, failed: 0.
+##### rc=0  [7] moon test --target js cmd/sdk/core
+
+##### [8] build_sdk.sh
+$ bash tools/build_sdk.sh
+Finished. moon: no work to do
+Artifacts:
+  kkkkikun/moonbit-crdt/cmd/sdk  js  /tmp/g04_clean/_build/js/debug/build/cmd/sdk/sdk.js
+[ok] sdk/dist/sdk.js written from _build/js/debug/build/cmd/sdk/sdk.js
+##### rc=0  [8] build_sdk.sh
+
+##### [9] node sdk/examples/minimal.mjs
+$ node sdk/examples/minimal.mjs
+todo	alice@1	Write the SDK example	doc
+[ok] converged after bidirectional sync
+doing	bob@4	Review by Carol	
+todo	alice@1	SDK example done	doc
+[ok] restart keeps identity + history; the next sync is incremental
+doing	bob@4	Review by Carol	
+todo	alice@1	SDK example merged	doc
+[ok] minimal Node example finished
+##### rc=0  [9] node sdk/examples/minimal.mjs
+
+##### [10] node sdk/examples/compact.mjs
+$ node sdk/examples/compact.mjs
+v1 adapter: refused (member bob runs a v1 adapter that cannot apply compaction barriers); v1 reply header=moonboard-sync-reply-v1
+stale confirmation: barrier alice 1; bob 2; carol 3 -> tombstones=0
+complete confirmation: barrier alice 4; bob 2; carol 3
+compact: tombstones=1 logEntries=1
+old backup on a new device: fallback=true regressed=true dropped=1
+view after reconnect: done	bob@2	Y2	 | todo	carol@3	W
+after recovery: second reply incremental, dana@6 reaches both devices, views equal
+[ok] certified compaction: refused when unconfirmed, reclaimed when complete, old backup recovers without resurrecting the deleted card
+##### rc=0  [10] node sdk/examples/compact.mjs
+
+##### [11] moon check --target native
+$ moon check --target native
+Finished. moon: ran 29 tasks, now up to date
+##### rc=0  [11] moon check --target native
+
+##### [12] relay suite gate
+$ python3 tools/check_relay_tests.py
+[relay] 12 tests, 12 passed, 0 failed (native target)
+##### rc=0  [12] relay suite gate
+
+##### [13] moon test (count asserted against the README) (expects: Total tests: 101, passed: 101, failed: 0.)
+$ moon test
+Total tests: 101, passed: 101, failed: 0.
+##### rc=0  [13] moon test (count asserted against the README)
+
+##### [14] consistency gate (clean tree)
+$ python3 tools/check_consistency.py
+    [assert] moon test: 101 tests, 101 passed, 0 failed (README agrees)
+##### rc=0  [14] consistency gate (clean tree)
+
+##### [15] consistency gate negative regression
+$ python3 tools/consistency_selftest.py
+  S5 波浪号分隔的矛盾分解（unit suites）（和 = 50） → 分解问题 1 条（期望≥1 条，且由规则「category-sum」报出） → PASS
+        └ [category-sum] the README states a three-way breakdown of the test suite whose counts [28, 10, 12] sum to 50, but the project declares 101 tests (the 
+  文案探针（结构化改写：每条诊断的消息整段替换，判据不动） → PASS
+  注释探针（结构化改写：注释全部抹掉，判据不动） → PASS
+  对照探针（判据级改动：声明的测试数 +1，矩阵必须变化） → PASS
+        └ 对照探针（判据级改动：声明的测试数 +1，矩阵必须变化）：判据级改动被探针看见（矩阵结论确实变了）
+合计：全部符合预期
+鉴别力：本自测要求每只缺陷型变异体由**指定的机器码**报出，且每只合规型变异体**零问题**；在缺少相应判据的旧门禁上，这些用例必然 FAIL（退出码 1）。三只探针的锚点是**结构**（调用位置 / 注释 token / 模块级常量），不是任何一句可编辑的文案 —— 改文案与改注释都不会让自测变红。
+##### rc=0  [15] consistency gate negative regression
+
+##### [16] sync fault injection
+$ python3 tools/sync_fault_injection.py
+[baseline] 101 tests, 0 failed
+[ok] delete propagation: caught by "C02: deletes travel incrementally and stale snapshots cannot revive them"
+[ok] history-gap fallback: caught by "C02: a restarted replica with a history gap falls back to a snapshot"
+[ok] history floor: caught by "F04: a compacted log whose first entry skips a sequence still answers incrementally"
+[verdict] 3/3 sync faults detected
+##### rc=0  [16] sync fault injection
+
+##### [17] compaction fault injection
+$ python3 tools/compaction_fault_injection.py
+[baseline] 101 tests, 0 failed
+[ok] reclaim-too-early: caught by "S3-2: a barrier that does not cover a delete keeps the tombstone"
+[ok] regression reset removal: caught by "S3-3: a regressed replica resets and keeps its post-barrier edits (I2), S3-3: post-barrier edits on deleted cards are dropped and counted (I3)"
+[verdict] 2/2 compaction faults detected
+##### rc=0  [17] compaction fault injection
+
+##### [18] code fingerprint selftest
+$ python3 tools/provenance.py --selftest
+[ok] provenance selftest: 63 files, fingerprint 274740dacd6af6e873703c1476233583905a13da0d1319182b4ac3d8ca6d0d4e
+     - stable across two computations
+     - nothing from a dependency cache or build directory
+     - every file is inside the allowed set
+##### rc=0  [18] code fingerprint selftest
+
+##### [19] moon bench
+$ moon bench
+[kkkkikun/moonbit-crdt] bench crdt_bench_test.mbt:35 ("bench gcounter merge (1000 entries)") ok
+time (mean ± σ)         range (min … max) 
+  83.26 µs ±   4.87 µs    77.69 µs …  90.28 µs  in 10 ×   1214 runs
+[kkkkikun/moonbit-crdt] bench crdt_bench_test.mbt:45 ("bench orset merge (1000 elements)") ok
+time (mean ± σ)         range (min … max) 
+ 214.32 µs ±   7.76 µs   200.36 µs … 221.38 µs  in 10 ×    441 runs
+[kkkkikun/moonbit-crdt] bench crdt_bench_test.mbt:55 ("bench orset add (1000 sequential adds)") ok
+time (mean ± σ)         range (min … max) 
+   9.09 ms ± 864.25 µs     8.47 ms …  10.76 ms  in 10 ×     10 runs
+[kkkkikun/moonbit-crdt] bench crdt_bench_test.mbt:63 ("bench lwwregister merge (1000 keys)") ok
+time (mean ± σ)         range (min … max) 
+  96.27 µs ±   3.96 µs    91.43 µs … 105.30 µs  in 10 ×    994 runs
+Total tests: 4, passed: 4, failed: 0.
+##### rc=0  [19] moon bench
+
+##### [20] differential harness (300 cases)
+$ python3 tools/fuzz_diff.py --cases 300 --seed 20261124 --max-ops 12 --moon-cmd moon run cmd/replay --
+# code fingerprint: 274740dacd6af6e873703c1476233583905a13da0d1319182b4ac3d8ca6d0d4e
+[ok] gcounter: 300 cases — MoonBit and the reference agree
+[ok] pncounter: 300 cases — MoonBit and the reference agree
+[ok] orset: 300 cases — MoonBit and the reference agree
+[ok] lww: 300 cases — MoonBit and the reference agree
+[summary] 1200 cases compared, 0 mismatch(es)
+##### rc=0  [20] differential harness (300 cases)
+
+##### [21] trace replay: fixed sample
+$ python3 tools/trace_diff.py --trace samples/trace_v1.txt --moon-cmd moon run cmd/trace --
+[ok] samples/trace_v1.txt: MoonBit and the Python reference agree
+##### rc=0  [21] trace replay: fixed sample
+
+##### [22] trace replay: 30 seeded cases
+$ python3 tools/trace_diff.py --cases 30 --seed 20261124 --moon-cmd moon run cmd/trace --
+[ok] 30 generated traces (seed=20261124): MoonBit and the Python reference agree
+##### rc=0  [22] trace replay: 30 seeded cases
+
+##### [23] v2 model selftest
+$ python3 tools/v2_model_selftest.py
+[ok] v2 model selftest: F01 refusals/backup, G01 metadata/reclaim, F02 sample
+##### rc=0  [23] v2 model selftest
+
+##### [24] v2 model: fixed traces
+$ python3 tools/v2_diff.py --moon-cmd moon run cmd/trace -- --trace samples/trace_recovery_v2.txt --trace samples/trace_v2_f01_backup.txt --trace samples/trace_v2_g01_metadata.txt --trace samples/trace_v2_uncovered_delete.txt
+[ok] samples/trace_recovery_v2.txt: MoonBit and the Python v2 model agree
+[ok] samples/trace_v2_f01_backup.txt: MoonBit and the Python v2 model agree
+[ok] samples/trace_v2_g01_metadata.txt: MoonBit and the Python v2 model agree
+[ok] samples/trace_v2_uncovered_delete.txt: MoonBit and the Python v2 model agree
+[ok] 4 fixed trace(s): MoonBit and the Python v2 model agree
+##### rc=0  [24] v2 model: fixed traces
+
+##### [25] v2 model: seeded subset
+$ python3 tools/v2_diff.py --moon-cmd moon run cmd/trace -- --cases 12 --seed 20261221 --max-events 40
+[ok] 12 generated v2 traces (seed=20261221, max_events=40): MoonBit and the Python v2 model agree
+##### rc=0  [25] v2 model: seeded subset
+
+##### [26] v2 fault injection
+$ python3 tools/v2_fault_injection.py
+    [minimal] /tmp/moonbit-v2-fault.e_2yzxw_/artifacts/v2_trace_min_trace_v2_g01_metadata.txt reproduces compact:tombstones on the mutated tree
+[restored] delete-metadata-loss: correct implementation passes again
+[ok] valid-edit-loss: detected (the regression reset discards post-barrier edits on live cards) class=error:expect-card-mismatch
+    raw    : /tmp/moonbit-v2-fault.e_2yzxw_/artifacts/v2_trace_raw_trace_recovery_v2.txt
+    minimal: /tmp/moonbit-v2-fault.e_2yzxw_/artifacts/v2_trace_min_trace_recovery_v2.txt
+    [minimal] /tmp/moonbit-v2-fault.e_2yzxw_/artifacts/v2_trace_min_trace_recovery_v2.txt reproduces error:expect-card-mismatch on the mutated tree
+[restored] valid-edit-loss: correct implementation passes again
+[verdict] 3/3 injected v2 faults detected and restored
+##### rc=0  [26] v2 fault injection
+
+##### [27] differential coverage report
+$ python3 tools/coverage_report.py --cases 300 --seed 20261124 --max-ops 12
+[lww]    counter-arbitrated cases  : 231 / 300 cases
+[orset]  durable removals         : 595
+[orset]  resurrectable removals   : 499
+[orset]  removals of unknown elem : 479
+[values] cases with a negative    : 41 / 300 cases
+[values] cases with a value > 26  : 263 / 300 cases
+
+[ok] the generated traffic reaches every branch the harness claims to test
+##### rc=0  [27] differential coverage report
+
+##### [28] fault injection (harness must catch known defects)
+$ python3 tools/fault_injection.py --project . --work /tmp/g04_fault --cases 300 --seed 20261124
+    summary   : [summary] 300 cases compared, 223 mismatch(es)
+    minimal   : minimal: orset|shrink|add node-2 x;merge node-10 node-2;rem node-2 x;merge node-2 node-10
+[DETECTED] S2-lww-numeric-aware-tiebreak
+    exit code : 1
+    summary   : [summary] 300 cases compared, 22 mismatch(es)
+    minimal   : minimal: lww|shrink|set node-2 k1 v3 h !;set node-10 k1 v2 h !;merge node-2 node-10
+
+[verdict] 2/2 injected faults detected by the differential harness
+##### rc=0  [28] fault injection (harness must catch known defects)
+
+##### [29] demo: cmd/main
+$ moon run cmd/main
+  B writes "dark"  at t=2000
+  merged value = dark
+  (the same winner is chosen no matter which side merges first)
+
+Every merge above is commutative, associative and idempotent,
+under the preconditions stated in the README (distinct node ids,
+each replica writing only its own counter key).
+see crdt_test.mbt and the differential harness in tools/.
+##### rc=0  [29] demo: cmd/main
+
+##### [30] demo: cmd/board
+$ moon run cmd/board
+
+[after sync] A moves the card to done, saves, restarts, reconnects
+  A: done	A@1	Roadmap v2	urgent
+todo	A@4	Second	
+  B: done	A@1	Roadmap v2	urgent
+todo	A@4	Second	
+  snapshots equal: true
+  next write after restart would be at clock 6
+##### rc=0  [30] demo: cmd/board
+
+##### [31] demo: cmd/examples
+$ moon run cmd/examples
+=== scenario 2: edge counters (GCounter + PNCounter) ===
+views=14 quota=11
+[ok] scenario 2: increments merged exactly once, no loss or double count
+=== scenario 3: collaborative board (v2 incremental sync) ===
+doing	bob@2	Spec draft	
+todo	alice@1	Wireframe v2	
+[ok] scenario 3: bootstrap fallback, incremental changes, converged
+[ok] three proposal scenarios finished
+##### rc=0  [31] demo: cmd/examples
+
+##### [32] demo: cmd/certify
+$ moon run cmd/certify
+[ok] unknown capability refuses certification
+[mode] old backup restored on a new device
+restored writer=D clock=3 backup_clock=3
+first_exchange fallback=1 dropped=1 view=done	B@2	Y2	
+todo	C@3	W	
+second_exchange fallback=0 dropped=1
+converged=true
+[ok] the restored backup keeps the live edits and drops only the deleted card
+##### rc=0  [32] demo: cmd/certify
+
+##### [33] demo: recovery trace sample
+$ sh -c moon run cmd/trace -- --sample-recovery > /tmp/g04_recovery_trace.txt && moon run cmd/trace -- "$(cat /tmp/g04_recovery_trace.txt)"
+view	A
+done	B@2	Y2	
+node	B	4
+view	B
+done	B@2	Y2	
+node	R	4
+view	R
+done	B@2	Y2	
+##### rc=0  [33] demo: recovery trace sample
+
+##### [34] consumer smoke (separate module)
+$ bash tools/consumer_smoke.sh
+todo	C@1	Consumer card v2	
+[ok] consumer smoke: separate module imported the local package and restored a session
+##### rc=0  [34] consumer smoke (separate module)
+
+##### [35] history-growth harness (1000-step smoke)
+$ env GROWTH_STEPS=1000 bash tools/growth_bench.sh /tmp/g04_growth
+running steps=1000 policy=none
+running steps=1000 policy=trim
+running steps=1000 policy=reclaim
+[ok] growth bench: 3 runs recorded in /tmp/g04_growth/summary.txt
+[ok] independent check: 2000-card A view matches Python reference at 1000 steps
+##### rc=0  [35] history-growth harness (1000-step smoke)
+
+##### [36] doc site links
+$ python3 tools/check_site_links.py
+[ok] doc site links: 7 pages, every local href/src and anchor resolves
+##### rc=0  [36] doc site links
+
+=== finished 2026-12-21 14:23:23; steps: 36 ===
+ALL STEPS PASSED
+
+##### [37] candidate packaging negative regression (fixed commit, reproducible SHA)
+$ bash tools/candidate_repro_test.sh cb6e144
+metadata/tar/manifest checked: 333 files, mtime=315532800, gzip_mtime=0
+[ok] candidate reproducible packaging: commit=cb6e144ee37af91d27ee60cb00bfa691379660a4 version=0.2.0 sha256=692ff71f7bd41532d49d7db736e9fa779976d277ae8bbfc9980ffa3d9772fbf6 files=333
+[ok] negative fixture review-untracked.txt and dirty README excluded; two clean directories identical
+##### rc=0  [37] candidate_repro_test.sh
+
+##### [38] candidate archive smoke (release reproduction)
+$ bash tools/candidate_install_smoke.sh cb6e144
+candidate version: 0.2.0
+candidate commit: cb6e144ee37af91d27ee60cb00bfa691379660a4
+candidate archive: /home/kikun/Competition/moonbit-crdt/dist/moonbit-crdt-0.2.0-candidate.tar.gz
+candidate sha256: 692ff71f7bd41532d49d7db736e9fa779976d277ae8bbfc9980ffa3d9772fbf6
+candidate manifest: /home/kikun/Competition/moonbit-crdt/dist/moonbit-crdt-0.2.0-candidate.manifest.txt
+candidate files: 333
+reproduce: bash tools/make_candidate.sh --commit cb6e144ee37af91d27ee60cb00bfa691379660a4 --output-dir /home/kikun/Competition/moonbit-crdt/dist
+todo	A@1	Candidate v2	trial
+todo	A@1	Candidate v2	trial
+snapshots equal: true
+[ok] candidate install: extracted from an empty directory, consumer merged independently, packaged cmd/trace replayed the sample
+##### rc=0  [38] candidate_install_smoke.sh
+##### [39] browser web smoke on the clean copy
+$ node tools/web_smoke.cjs http://127.0.0.1:8768 <chrome>
+[ok] web smoke: isolated writers; atomic two-tab times; failed tx rolled back; offline add
+[ok] transport smoke: disconnect / restart / reconnect / duplicate sync / stale re-delivery converged
+[ok] trace smoke: browser download, CLI and Python reference agree
+[ok] recovery smoke: browser download equals the fixed sample; preview records reason, dropped count and fields
+[ok] incremental smoke: incremental reply / duplicate / out-of-order / history-gap fallback / incremental again
+[ok] certify smoke: refusal without a confirmation / v1 reply for unknown requesters / stale vs complete certification / old backup resets once without resurrecting the deleted card / incremental again
+     ids online : ["web-a@1","web-a@2","web-a@3"]
+     ids offline: ["web-a@1","web-a@2","web-a@3","web-a@4"]
+##### rc=0  [39] web_smoke
+
+##### [40] SDK browser smoke on the clean copy
+$ node tools/sdk_smoke.cjs http://127.0.0.1:8769 <chrome>
+[ok] sdk browser smoke: example page converges, no page errors, raw API works
+     board: todo	alice@1	Seen in the browser	
+[ok] sdk compaction smoke: browser example refuses, reclaims and recovers the old backup
+     before: tombstones=1 history=2
+     missing confirmation: refused (no confirmation from writer bob: the confirmed writer set is not closed)
+     unknown capability: refused (adapter capability unknown for member bob)
+     v1 adapter: refused (member bob runs a v1 adapter that cannot apply compaction barriers); v1 reply header=moonboard-sync-reply-v1
+     stale confirmation: barrier alice 1; bob 2; carol 3 -> tombstones=0
+     complete confirmation: barrier alice 4; bob 2; carol 3
+     compact: tombstones=1 logEntries=1
+     old backup on a new device: fallback=true regressed=true dropped=1
+     view after reconnect: done	bob@2	Y2	 | todo	carol@3	W
+     after recovery: second reply incremental, dana@6 reaches both devices, views equal
+     [ok] certified compaction: refused when unconfirmed, reclaimed when complete, old backup recovers without resurrecting the deleted card
+##### rc=0  [40] sdk_smoke
+
+=== G04 clean-copy re-check finished: 40 steps, all rc=0 ===
