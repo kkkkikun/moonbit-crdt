@@ -1,0 +1,12 @@
+# moonbit-crdt C01 board load baseline
+# seed=20261204 (deterministic LCG; times are wall-clock on this host)
+scenario=small_board cards=20 snapshot_bytes=1267 recover_avg_us=166
+scenario=large_board cards=2000 snapshot_bytes=122624 changed_snapshot_bytes=122653 full_merge_avg_us=39633 single_change_merge_avg_us=39616
+scenario=long_offline base_cards=500 offline_ops_per_replica=1000 exchange_ms=13 final_snapshot_bytes=40549 converged=true
+# moonbit-crdt C02 incremental sync baseline
+scenario=small_incremental cards=20 full_snapshot_bytes=1073 incremental_reply_bytes=246 bootstrap_reply_bytes=1695 converged=true
+scenario=large_incremental cards=2000 full_snapshot_bytes=122611 bootstrap_reply_bytes=177115 incremental_reply_bytes=338 incremental_apply_avg_us=50 converged=true
+scenario=offline_incremental base_cards=500 offline_ops_per_replica=1000 exchange_ms=29 exchange_bytes=145164 final_snapshot_bytes=40549 converged=true
+# moonbit-crdt S3-5 compaction baseline
+scenario=compaction_bench cards=2000 deleted=840 snapshot_v1_bytes=125109 snapshot_v1_after_bytes=67555 snapshot_v2_bytes=67570 history_before=2843 history_after=1 tombstones_reclaimed=840 log_entries_trimmed=2843 compact_ms=0 recover_v1_avg_us=40993 recover_v2_avg_us=13066 merge_v1_avg_us=42866 merge_v2_avg_us=13900
+scenario=compaction_sync_bench pre_catchup_incremental_reply_bytes=162333 pre_near_catchup_reply_bytes=272 post_catchup_fallback_reply_bytes=97853 post_near_catchup_fallback_reply_bytes=97853 post_bootstrap_reply_bytes=97853 post_single_change_reply_bytes=273 converged=true

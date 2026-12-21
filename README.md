@@ -124,7 +124,7 @@ moon run cmd/trace -- "$(cat samples/trace_recovery_v2.txt)"
 #     (this library vs mizchi/converge@0.3.1); first run needs mooncakes.io
 bash tools/ecosystem_compare.sh
 
-# 3. run the test suite (95 tests: 43 unit + 10 property + 42 regression)
+# 3. run the test suite (101 tests: 43 unit + 10 property + 48 regression)
 moon test
 
 # 3c. the relay suite (S2-2, native target; gated by tools/check_relay_tests.py)
@@ -314,7 +314,7 @@ Total tests: 33, passed: 33, failed: 0.
 ```
 
 (That run predates the three regression tests added by the fourth review —
-**33 was the count at that time**; the current suite has **95**, and the number
+**33 was the count at that time**; the current suite has **101**, and the number
 in `evidence/moon_test.log` is the one that describes the current tree.)
 
 The last two lines matter more than the first one: the coverage report and the
@@ -334,8 +334,8 @@ drift from this document.
 
 ### 4.1 Unit tests — `crdt_test.mbt`
 
-Concrete semantics of every operation, pinned down one by one — **95 tests in
-total** (43 unit, 10 property, 42 regression).  `crdt_test.mbt` covers the four
+Concrete semantics of every operation, pinned down one by one — **101 tests in
+total** (43 unit, 10 property, 48 regression).  `crdt_test.mbt` covers the four
 primitives; `board_test.mbt` covers the v0.2 session, card merge, tags,
 deletion, snapshot v1, restart and clone paths (A02–A06) plus the B04
 application trace replay; `sync_test.mbt` covers C02 incremental sync
@@ -813,8 +813,8 @@ A triple whose category names are **outside** the whitelist
 sentence it happens to sit in:
 
 * **sum == the declared count → it is a compliant statement, not an error.**
-  "The 95 tests are organised as 43 unit suites, 10 property suites and 42
-  regression suites." adds up to 95, so the gate leaves it alone even though
+  "The 101 tests are organised as 43 unit suites, 10 property suites and 48
+  regression suites." adds up to 101, so the gate leaves it alone even though
   the category names are not on the whitelist;
 * **sum ≠ the declared count → it is a contradicting breakdown, and it is
   reported.** The scope of that rule is stated exactly, because it is bounded:

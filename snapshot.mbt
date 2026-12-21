@@ -478,7 +478,9 @@ pub fn decode_snapshot(text : String) -> SnapshotResult {
     Some(v) => v
     None => return SnapshotResult::Failed(SnapshotError::Truncated)
   }
-  let mut board = Board::new(doc_id).with_clock_hint(clock_hint)
+  let cards : Map[String, Card] = Map([])
+  let deleted : Map[String, Tombstone] = Map([])
+  let compact : Map[String, Int64] = Map([])
   let mut i = 4
   let mut saw_end = false
   while i < lines.length() {
@@ -516,9 +518,9 @@ pub fn decode_snapshot(text : String) -> SnapshotResult {
           Some(v) => v
           None => return SnapshotResult::Failed(SnapshotError::Truncated)
         }
-        board = board.with_deleted_by(id, writer, seq)
+        deleted.set(id, Tombstone::new(writer, seq))
       } else {
-        board = board.with_deleted(id)
+        deleted.set(id, Tombstone::new("", 0L))
       }
       i = i + 1
     } else if fields[0] == "compact" {
@@ -533,8 +535,12 @@ pub fn decode_snapshot(text : String) -> SnapshotResult {
         Some(v) => v
         None => return SnapshotResult::Failed(SnapshotError::Truncated)
       }
-      let one : Map[String, Int64] = Map([(writer, seq)])
-      board = board.with_compact_barrier(one)
+      match compact.get(writer) {
+        Some(current) => if seq > current {
+          compact.set(writer, seq)
+        }
+        None => compact.set(writer, seq)
+      }
       i = i + 1
     } else if fields[0] == "card" {
       if fields.length() != 2 {
@@ -646,7 +652,7 @@ pub fn decode_snapshot(text : String) -> SnapshotResult {
         column: LWWRegister::{ entries: Map([("column", (cw, cc, cn, cv))]) },
         tags: ORSet::{ elems: Map(live), counters: Map(counters), tombstones: Map(dead) },
       }
-      board = board.with_card(id, card)
+      cards.set(id, card)
     } else {
       return SnapshotResult::Failed(SnapshotError::Truncated)
     }
@@ -660,7 +666,9 @@ pub fn decode_snapshot(text : String) -> SnapshotResult {
     }
     i = i + 1
   }
-  SnapshotResult::Decoded(board)
+  SnapshotResult::Decoded(
+    Board::from_parts(doc_id, clock_hint, cards, deleted, compact),
+  )
 }
 
 ///|

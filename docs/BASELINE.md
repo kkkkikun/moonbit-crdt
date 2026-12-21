@@ -110,6 +110,24 @@ scenario=compaction_sync_bench pre_catchup_incremental_reply_bytes=162333 pre_ne
 
 独立模型核对：1,000 步的终态视图（2,000 张卡）与 `tools/reference_board.py` 的输出逐字节相同（SHA-256 `a0310b66…`，见 `evidence/growth/check_1000.txt`）。本轮 9 格没有超时或失败；脚本在失败时保留日志与比对文件并以 1 退出。
 
+## G02 解码器优化（2026-12-21 实测）
+
+本机环境：AMD Ryzen 7 8845H（16 核 WSL2），Linux 5.15.167.4-microsoft-standard-WSL2 x86_64，MoonBit `moon 0.1.20261126 (ccd306a 2026-11-26)`，Python 3.10.12，debug `moon run`。改动仅来自 `snapshot.mbt` 解码器就地填表与 `Board::from_parts`（`board.mbt`），不改快照格式与错误路径。输入固定为 `moon run cmd/loads`（种子 20261204）；改动前树为 `git archive bee448b` 解压副本，改动后为当前树；各跑 2 轮，原始日志在 `evidence/g02_loads/`。
+
+| `cmd/loads` 指标（µs） | 改动前 2 轮 | 改动后 2 轮 |
+|---|---|---|
+| `small_board` 解码+启动 | 166 / 166 | 156 / 160 |
+| `large_board` 全量合并 | 38,983 / 39,633 | 6,583 / 7,316 |
+| `large_board` 单卡变更合并 | 39,433 / 39,616 | 10,783 / 10,733 |
+| `large_incremental` 单卡回复字节 | 338 / 338 | 338 / 338 |
+| `large_incremental` 单卡应用 | 66 / 50 | 50 / 100 |
+| `compaction_bench` 解码 v1 / v2 | 41,300 / 40,993；12,846 / 13,066 | 5,656 / 5,510；2,903 / 2,826 |
+| `compaction_bench` 合并 v1 / v2 | 43,066 / 42,866；13,033 / 13,900 | 6,100 / 6,850；3,333 / 3,316 |
+
+快照字节、压缩回收/裁剪数、单卡回复 273 B 与 I5 断言均不变；改动前 10 万步增长恢复中位数超过 10 秒的根因就是每行复制整张 `Map`，G02 后恢复中位数见 `evidence/growth_g02/summary.txt`：
+
+G02 后 10 万步恢复中位数（`evidence/growth_g02/summary.txt`，debug `moon run`，7 次中位数）：`none` 108 ms、`trim` 106 ms、`reclaim` 56 ms（旧解码器分别约 13,150 / 11,955 / 3,016 ms）；1 万步为 12 / 14 / 9 ms，1 千步为 8 / 11 / 8 ms。10 万步墙钟相应为 185.78 / 134.83 / 61.17 s，墓碑、回收、快照与追赶字节与旧解码器完全一致。G01 v2 与 G02 的完整日志分别在 `evidence/growth_g01_{v1,v2}/` 与 `evidence/growth_g02/`。
+
 ## 结论与下一步
 
 C01 的基线给出了 C02 的直接对照：C02 之前“单卡变更合并”没有比全量合并便宜（43.08 ms vs 42.83 ms），快照也只从 122,624 增到 122,653 字节；全量状态在变更后仍需整体重并。
