@@ -57,8 +57,9 @@ bash tools/consumer_smoke.sh
 参赛候选另提供源码归档与空目录安装验收：
 
 ```sh
-bash tools/make_candidate.sh          # dist/moonbit-crdt-0.2.0-candidate.tar.gz (+ .sha256)
-bash tools/candidate_install_smoke.sh # 解压、校验、独立消费者、包内 cmd/trace
+bash tools/make_candidate.sh --commit HEAD # dist/moonbit-crdt-0.2.0-candidate.tar.gz (+ .sha256 + .manifest.txt)
+bash tools/candidate_repro_test.sh HEAD    # 未跟踪/脏工作区不入包；两个干净克隆字节一致
+bash tools/candidate_install_smoke.sh HEAD # 解压、校验、独立消费者、包内 cmd/trace
 ```
 
 它等价于以下手工步骤：

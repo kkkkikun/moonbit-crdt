@@ -1,0 +1,50 @@
+=== H10 fixed-commit reproducible candidate packaging ===
+candidate commit: 7e88e930b78f6871428be0b50f32dad2a8755eed
+moon.mod version: 0.2.0
+
+=== negative regression (temporary clones, untracked + dirty README, identical archives) ===
+metadata/tar/manifest checked: 311 files, mtime=315532800, gzip_mtime=0
+[ok] candidate reproducible packaging: commit=7e88e930b78f6871428be0b50f32dad2a8755eed version=0.2.0 sha256=b5ac6d03862d95a1a06ec2653f8f4ef69c027595a4125efa0050bb9514895658 files=311
+[ok] negative fixture review-untracked.txt and dirty README excluded; two clean directories identical
+
+=== explicit --commit is required ===
+exit=2
+error: --commit is required; formal candidates must name an explicit Git commit
+usage: bash tools/make_candidate.sh --commit <commit-sha|HEAD> [--output-dir <dir>]
+
+=== candidate install smoke (empty directory, independent consumer, packaged trace CLI) ===
+candidate version: 0.2.0
+candidate commit: 7e88e930b78f6871428be0b50f32dad2a8755eed
+candidate archive: /home/kikun/Competition/moonbit-crdt/dist/moonbit-crdt-0.2.0-candidate.tar.gz
+candidate sha256: b5ac6d03862d95a1a06ec2653f8f4ef69c027595a4125efa0050bb9514895658
+candidate manifest: /home/kikun/Competition/moonbit-crdt/dist/moonbit-crdt-0.2.0-candidate.manifest.txt
+candidate files: 311
+reproduce: bash tools/make_candidate.sh --commit 7e88e930b78f6871428be0b50f32dad2a8755eed --output-dir /home/kikun/Competition/moonbit-crdt/dist
+todo	A@1	Candidate v2	trial
+todo	A@1	Candidate v2	trial
+snapshots equal: true
+[ok] candidate install: extracted from an empty directory, consumer merged independently, packaged cmd/trace replayed the sample
+
+=== archive metadata and manifest output ===
+b5ac6d03862d95a1a06ec2653f8f4ef69c027595a4125efa0050bb9514895658  dist/moonbit-crdt-0.2.0-candidate.tar.gz
+b5ac6d03862d95a1a06ec2653f8f4ef69c027595a4125efa0050bb9514895658  moonbit-crdt-0.2.0-candidate.tar.gz
+manifest: dist/moonbit-crdt-0.2.0-candidate.manifest.txt (311 files)
+manifest head:
+e24f94175cddf7358b844ad2994f8ae43599d341849b759d15198361c7bd0d9a  .gitattributes
+ae5b0869f0932fcee9cb0e1ad42ff4372da83e26ec1b315424df90c48618aac9  .github/ISSUE_TEMPLATE/bug_report.md
+ad2dfad5cd29c494aba82d17b7e8c9d1fc9fa9caeac36bd307bcb61b43b31a86  .github/ISSUE_TEMPLATE/rfc.md
+manifest tail:
+fea4cc33f145af17ee4041202ea7b78d41c2f2a42340330b93d9fba1366c2732  web/index.html
+97bedc760bd113d94dc1e5b69949bd31657dbdf4accf950890bcfef10674a905  web/sw.js
+6029076d5b38cb227b650d997cb9ca3877e9c652d7313b6f24bec2a7741962c3  world.mbt
+gzip_mtime: 0
+tar_members: 311
+tar_sorted: True
+mtime_set: [315532800]
+uid_gid_set: [(0, 0)]
+uname_gname_set: [('', '')]
+mode_set: ['0o644', '0o755']
+has_review_untracked: False
+
+=== worktree status after build ===
+=== H10 UPSTREAM EVIDENCE OK ===

@@ -130,9 +130,10 @@ moon test
 # 3c. the relay suite (S2-2, native target; gated by tools/check_relay_tests.py)
 python3 tools/check_relay_tests.py
 
-# 3b. candidate source archive + empty-directory install check (B05)
-bash tools/make_candidate.sh
-bash tools/candidate_install_smoke.sh
+# 3b. candidate source archive + empty-directory install check (B05/H10)
+bash tools/make_candidate.sh --commit HEAD   # explicit commit; fixed metadata + manifest + .sha256
+bash tools/candidate_repro_test.sh HEAD      # untracked/dirty excluded; two clean clones identical
+bash tools/candidate_install_smoke.sh HEAD   # empty dir install + consumer + packaged CLI
 
 # 4. run the benchmarks
 moon bench
@@ -1091,7 +1092,8 @@ moonbit-crdt/
 │   ├── provenance.py            computes the code fingerprint every log carries
 │   ├── check_consistency.py     the one test-count / README consistency gate
 │   ├── consistency_selftest.py  negative regression: the gate must be able to fail
-│   ├── make_candidate.sh        candidate source archive + sha256 (B05)
+│   ├── make_candidate.sh        fixed-commit reproducible candidate archive + sha256 + manifest (B05/H10)
+│   ├── candidate_repro_test.sh  negative regression: untracked/dirty excluded, clean clones identical
 │   ├── candidate_install_smoke.sh  empty-directory install + consumer + packaged CLI
 │   ├── build_sdk.sh             builds the SDK bundle into sdk/dist/sdk.js (S4-1)
 │   ├── sdk_smoke.cjs            browser smoke for the SDK example (local only, not CI)

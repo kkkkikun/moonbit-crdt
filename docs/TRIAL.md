@@ -11,9 +11,9 @@
 
 ## 2. 交付材料
 
-- 候选包：`bash tools/make_candidate.sh` 生成的 `dist/moonbit-crdt-0.2.0-candidate.tar.gz` 与 `.sha256`。
+- 候选包：`bash tools/make_candidate.sh --commit <commit-sha|HEAD>` 生成的 `dist/moonbit-crdt-0.2.0-candidate.tar.gz`、`.tar.gz.sha256` 与 `.manifest.txt`（基于明确提交、固定元数据可复现）。
 - 阅读顺序：`docs/QUICKSTART.md` → `docs/CANDIDATE.md` §2–§4 → `docs/DEMO_SCRIPT.md`。
-- 验收脚本：`tools/candidate_install_smoke.sh`（可独立运行）；浏览器部分用 `tools/web_smoke.cjs`（需要本机 Chrome + playwright-core）。
+- 验收脚本：`tools/candidate_install_smoke.sh` 与 `tools/candidate_repro_test.sh`（均可独立运行）；浏览器部分用 `tools/web_smoke.cjs`（需要本机 Chrome + playwright-core）。
 - SDK：`bash tools/build_sdk.sh` 后 `node sdk/examples/minimal.mjs`（Node ≥ 18）。
 - 跨设备 relay：`node tools/relay_manual_smoke.mjs`（自带 relay 进程，26 项断言）。
 - 反馈表：§5 的五个问题，用任意文本回复即可。
