@@ -63,6 +63,14 @@ Install with `moon add kkkkikun/moonbit-crdt@0.1.0`.
 - `moon test --target js cmd/web/entry` 15/15（新增 7 例），`moon test --target js cmd/sdk/core` 13/13（新增 7 例），根套件 `moon test` 101/101 不变。
 - `tools/web_smoke.cjs` 六段 `[ok]`（原五段不变，新增 certify smoke：缺确认/unknown/v1 拒绝、过期与完整认证对照、v2 与未知对端的应答版本、旧备份新设备重连 `fallback=1 regressed=1 dropped=1`、恢复后回增量）；`tools/sdk_smoke.cjs` 两段 `[ok]`；`web_relay_smoke.cjs` 四段、`cross_device_smoke.cjs` 两段、`web_cli_interop_smoke.cjs` 三段均通过。Chrome 159.0.8154.108、Node v22.21.0、WSL 静态服务。
 
+## Unreleased — 多副本联合故障压力测试（G05，2026-12-21）
+
+未发布，基于 G04 之后的工作树。公开 MoonBit API 不变；一处会话恢复缺陷的修复见 Fixed。
+
+### Fixed
+
+- `Session::import_history` 对「已裁剪到空、只剩 `floor` 行」的变更日志不恢复 floor（`newest` 为空时整段跳过，与注释「trimmed to nothing 时 floor 精确」矛盾）。宿主按「记录 + 进度 + 日志」重建会话后，这类副本的 floor 退成 0，对已经追平的对端每次都改回全量快照，直到下一次 `trim` / `compact` 之前不会自愈。现在空日志同样按导入的 floor 恢复；回归测试 `history_floor_test.mbt` “a rebuilt session keeps the floor of a log that was trimmed to nothing”。`tools/consistency_selftest.py` 的声明数与诱饵改为跟随门禁常量 `EXPECTED_TESTS`。
+
 ## 0.2.0 — 离线恢复、跨设备同步与历史压缩 (2026-12-21)
 
 Install with `moon add kkkkikun/moonbit-crdt@0.2.0`.

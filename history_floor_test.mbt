@@ -132,6 +132,42 @@ test "F04: the exported change log carries its floor and a rebuilt session keeps
 }
 
 ///|
+test "F04: a rebuilt session keeps the floor of a log that was trimmed to nothing" {
+  let (a, b) = f04_pair()
+  assert_eq(a.create_card("X", "todo"), "A@1")
+  assert_eq(a.create_card("Y", "todo"), "A@2")
+  assert_eq(a.create_card("Z", "todo"), "A@3")
+  assert_true(@moonbit-crdt.sync_pair(a, b))
+  let barrier : Map[String, Int64] = Map([("A", 3L)])
+  assert_true(a.compact(barrier).is_ok())
+  assert_eq(a.history_length(), 0)
+  let history_text = a.export_history()
+  assert_true(history_text.contains("\nfloor 3\n"))
+  // The host rebuilds the session from the record and the stored log.
+  let record = match @moonbit-crdt.decode_local(a.save_local()).record() {
+    Some(r) => r
+    None => panic()
+  }
+  let rebuilt = @moonbit-crdt.Session::restore(record)
+  rebuilt.import_history(history_text)
+  // The stored log is all there is, so its floor is exact.
+  assert_eq(rebuilt.export_history(), history_text)
+  let request = b.sync_request()
+  assert_eq(rebuilt.sync_decision(request).label(), "incremental")
+  let reply = rebuilt.answer_sync(request)
+  assert_true(reply.contains("fallback 0"))
+  assert_true(!reply.contains("snapshot "))
+  assert_true(b.apply_sync_reply(reply).is_ok())
+  // A peer that has not reached the floor still gets the full snapshot.
+  let lagging = @moonbit-crdt.Session::start(
+    @moonbit-crdt.Board::new("floor"),
+    @moonbit-crdt.ReplicaIdentity::new("C", 0L),
+  )
+  lagging.note_progress("A", 2L)
+  assert_true(rebuilt.sync_decision(lagging.sync_request()).is_fallback())
+}
+
+///|
 test "F04: a wider export that carries a lower floor and reaches the current one lowers it" {
   let (a, b) = f04_pair()
   assert_eq(a.create_card("X", "todo"), "A@1")

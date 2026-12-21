@@ -86,23 +86,44 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.abspath(os.path.join(HERE, ".."))
 README = os.path.join(ROOT, "README.md")
 
-BREAKDOWN_LINE = ("Concrete semantics of every operation, pinned down one by one — "
-                  "**101 tests in\ntotal** (43 unit, 10 property, 48 regression).")
+def load_gate(path: str | None = None):
+    """加载门禁模块（默认是本目录下的 tools/check_consistency.py）。"""
+    target = path or os.path.join(HERE, "check_consistency.py")
+    spec = importlib.util.spec_from_file_location("cc_selftest", target)
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    return mod
 
-# 诱饵：**合法**的白名单三元组，和 = 101（= 项目声明的测试数）。
+
+# 项目声明的测试数只有一个来源：门禁源码里的 `EXPECTED_TESTS`。README 的声明与
+# 本自测里每一个「和 = 声明数」的诱饵都跟随它；改动测试数时只需改那一处常量、
+# README 与下面的 `BREAKDOWN`。
+DECLARED = load_gate().EXPECTED_TESTS
+
+# README 分解锚点句里的三个类别数（必须与 README 那一句逐字一致，见
+# `BREAKDOWN_LINE`）。`main()` 先核对三者之和等于声明数。
+BREAKDOWN = (43, 10, 49)
+
+BREAKDOWN_LINE = ("Concrete semantics of every operation, pinned down one by one — "
+                  f"**{DECLARED} tests in\ntotal** ({BREAKDOWN[0]} unit, "
+                  f"{BREAKDOWN[1]} property, {BREAKDOWN[2]} regression).")
+
+# 诱饵：**合法**的白名单三元组，和 = 声明数。
 # 它必须合法：诱饵一旦自己就不合法，它报的「分解问题」就与被测判据无关，
 # 自检也就失去了鉴别力（第十二轮 M-2 的原样）。
-DECOY = ("For reference, the harness itself counts 56 unit, 10 property, 35 regression "
+DECOY = ("For reference, the harness itself counts 56 unit, 10 property, "
+         f"{DECLARED - 66} regression "
          "fixtures for its own self-checks.\n")
 
 # 第十四轮 m-2 的反例：一句**完全合规**的非白名单分解。
-# 和值 = 101 = 项目声明的测试数，类别名只是把「tests」写成「suites」。
+# 和值 = 声明数，类别名只是把「tests」写成「suites」。
 # 旧判据只看「所在句子有没有声明测试数」，于是把这一句判错（门禁 exit 3）——
 # 那是**误报**，不是缺陷检出。
-COMPLIANT_TRIPLE = ("The 101 tests are organised as 56 unit suites, 10 property suites "
-                    "and 35 regression suites.\n")
+COMPLIANT_TRIPLE = (f"The {DECLARED} tests are organised as 56 unit suites, "
+                    "10 property suites "
+                    f"and {DECLARED - 66} regression suites.\n")
 
-# 第十四轮 m-5 的反例（沿用）：纯散文里的三元组，和值 ≠ 101，且同一句里没有
+# 第十四轮 m-5 的反例（沿用）：纯散文里的三元组，和值 ≠ 声明数，且同一句里没有
 # 「N tests」—— 它们**不是**分解，不阻断。
 PROSE_TRIPLE = ("We ran 5 benchmarks, 3 suites and 2 oracles during development.\n")
 PROSE_TRIPLE2 = ("The deployment uses 3 shards, 5 replicas and 2 zones.\n")
@@ -125,8 +146,8 @@ PROSE_TEST_BATCH = ("We ran 3 test cases, 2 test suites and 1 test batch "
 # 第十六轮 m-5 的**对照**：不是分解的三元组，但同一句里**在三元组之外**声明了
 # 测试数 ⇒ 那一句自相矛盾 ⇒ 必须报（`declared-sum`）。
 # 这一只保证「误报面收窄」不是把判据整体放松。
-DECLARED_SUM_TRIPLE = ("The suite has 101 tests: 28 benchmarks, 10 suites "
-                        "and 12 oracles.\n")
+DECLARED_SUM_TRIPLE = (f"The suite has {DECLARED} tests: 28 benchmarks, "
+                        "10 suites and 12 oracles.\n")
 
 # 第十六轮 m-6 的反例：**分隔符**决定三元组能不能被看见。
 # 旧分隔符集合（`,` `+` `;` `、` `，` `and`）不含 `/`、`&`、破折号（– — ~），
@@ -151,14 +172,6 @@ RULE_CATEGORY_SUM = "category-sum"
 RULE_DECLARED_SUM = "declared-sum"
 
 
-def load_gate(path: str | None = None):
-    """加载门禁模块（默认是本目录下的 tools/check_consistency.py）。"""
-    target = path or os.path.join(HERE, "check_consistency.py")
-    spec = importlib.util.spec_from_file_location("cc_selftest", target)
-    mod = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(mod)
-    return mod
-
 
 def cases(text: str):
     """(名称, 变异后的 README, 期望, 期望的机器码)
@@ -175,11 +188,12 @@ def cases(text: str):
 
     # --- 合规侧：这些改动**不许**产生任何问题 ---
     add("C0 未改动的 README", text, "none")
-    add("C1 未改动 + 合法诱饵（和 = 101）", text + "\n" + DECOY, "none")
-    # 第十四轮 m-2：合规的非白名单分解（和 = 101，同一句声明了测试数）
-    add("C2 合规的非白名单分解（和 = 101）", text + "\n" + COMPLIANT_TRIPLE, "none")
+    add(f"C1 未改动 + 合法诱饵（和 = {DECLARED}）", text + "\n" + DECOY, "none")
+    # 第十四轮 m-2：合规的非白名单分解（和 = 声明数，同一句声明了测试数）
+    add(f"C2 合规的非白名单分解（和 = {DECLARED}）", text + "\n" + COMPLIANT_TRIPLE, "none")
     # 第十四轮 m-5（沿用）：纯散文里的三元组不是分解
-    add("C3 纯散文三元组（和 ≠ 101，同一句未声明测试数）", text + "\n" + PROSE_TRIPLE, "none")
+    add("C3 纯散文三元组（和 ≠ 声明数，同一句未声明测试数）",
+        text + "\n" + PROSE_TRIPLE, "none")
     add("C4 纯散文三元组（分片/副本/可用区）", text + "\n" + PROSE_TRIPLE2, "none")
 
     # --- 缺陷侧：这些改动**必须**被抓住 ---
@@ -187,7 +201,8 @@ def cases(text: str):
         m = text.replace(
             BREAKDOWN_LINE,
             "Concrete semantics of every operation, pinned down one by one — "
-            "**101 tests in\ntotal** (28 unit" + sep + "10 property" + sep + "12 regression).")
+            f"**{DECLARED} tests in\ntotal** (28 unit" + sep + "10 property" + sep
+            + "12 regression).")
         assert m != text, label + " 变异未生效"
         add(f"M{label} 改句式({label}) + 数字错 + 合法诱饵", m + "\n" + DECOY,
             "at_least_one", RULE_ANCHOR_SUM)
@@ -200,7 +215,7 @@ def cases(text: str):
     m5 = text.replace(
         BREAKDOWN_LINE,
         "Concrete semantics of every operation, pinned down one by one — "
-        "**101 tests in\ntotal** (28 unit, 10 property, 12 regression).")
+        f"**{DECLARED} tests in\ntotal** (28 unit, 10 property, 12 regression).")
     assert m5 != text, "M5 变异未生效"
     add("M5 逗号句式 + 数字错", m5, "at_least_one", RULE_ANCHOR_SUM)
 
@@ -228,7 +243,7 @@ def cases(text: str):
     # 对照组：与 X8 相同的三元组，但**同一句里声明了测试数** ——
     # 旧判据能抓住它（证明 X4/X7/X8 逃逸的唯一变量就是「句子里有没有 N tests」）。
     add("X9 对照组：X8 三元组 + 同一句声明了测试数",
-        text + "\nThe 101 tests were once organised as 28 units, 10 properties "
+        text + f"\nThe {DECLARED} tests were once organised as 28 units, 10 properties "
                "and 12 regressions.\n",
         "at_least_one", RULE_CATEGORY_SUM)
 
@@ -245,7 +260,7 @@ def cases(text: str):
         ("G5 散文三元组（test cases / test suites / test batch）",
          PROSE_TEST_BATCH),
     ):
-        add(f"{name}（和值 ≠ 101，同一句未声明测试数）", text + "\n" + tail, "none")
+        add(f"{name}（和值 ≠ 声明数，同一句未声明测试数）", text + "\n" + tail, "none")
 
     # 第十六轮 m-5 的对照：非分解的三元组 + 句子里在三元组之外声明了测试数。
     add("G6 非分解三元组 + 同句在三元组之外声明测试数",
@@ -486,13 +501,18 @@ def main() -> int:
     gate = load_gate()
     text = open(README, encoding="utf-8").read()
     ev_dir = Path(ROOT) / "evidence"
+    if sum(BREAKDOWN) != DECLARED:
+        print(f"BREAKDOWN {BREAKDOWN} 之和为 {sum(BREAKDOWN)}，与门禁声明的 "
+              f"EXPECTED_TESTS={DECLARED} 不一致：改测试数时漏改了自测的分解常量。",
+              file=sys.stderr)
+        return 1
     all_cases = cases(text)
     baseline = baseline_problems(gate, text, ev_dir)
     ok = True
     print("=== C05 一致性门禁 · 分解判据负向回归"
           "（第十一轮 m-8 / 第十二轮 m-2 / 第十四轮 m-1·m-2·m-3 / "
           "第十六轮 m-5·m-6·m-7）===")
-    print(f"诱饵（合法白名单三元组，和 = 101）：{DECOY.strip()}")
+    print(f"诱饵（合法白名单三元组，和 = {DECLARED}）：{DECOY.strip()}")
     print("断言口径：**问题条数 + 机器码**（不核对报错措辞）")
     if baseline:
         print(f"基线（未改动的 README 本身的问题，已从每个用例里减掉）：{len(baseline)} 条")

@@ -421,6 +421,9 @@ pub fn Session::import_history(self : Session, text : String) -> Unit {
         self.history_floor = floor
       }
     }
+    // A log trimmed to nothing carries its floor and no entry at all; when
+    // it is all there is, that floor is exact just the same.
+    (Some(floor), None) => if !had_entries { self.history_floor = floor }
     _ => ()
   }
 }
