@@ -1,0 +1,10 @@
+moonboard-trace-v2
+doc	g01-uncovered
+start	A	0
+start	B	0
+create	A	X	todo
+create	B	Y	todo
+sync	A	B
+delete	A	A@1
+certify	A	A	B
+compact	A

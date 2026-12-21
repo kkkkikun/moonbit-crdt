@@ -182,6 +182,29 @@ jobs:
           python3 tools/trace_diff.py --cases 30 --seed 20261124 \
             --moon-cmd "moon run cmd/trace --"
 
+      # G03: the v2 independent model.  The fixed counterexamples cover F02,
+      # F01 old-backup restore, G01 delete metadata / reclaim and an uncovered
+      # delete; the seeded subset generates multi-replica traces with
+      # checkpoints from the model (never from the engine).
+      - name: v2 independent reference model (fixed + seeded subset)
+        run: |
+          export PATH="$HOME/.moon/bin:$PATH"
+          python3 tools/v2_model_selftest.py
+          python3 tools/v2_diff.py --moon-cmd "moon run cmd/trace --" \
+            --trace samples/trace_recovery_v2.txt \
+            --trace samples/trace_v2_f01_backup.txt \
+            --trace samples/trace_v2_g01_metadata.txt \
+            --trace samples/trace_v2_uncovered_delete.txt
+          python3 tools/v2_diff.py --moon-cmd "moon run cmd/trace --" \
+            --cases 12 --seed 20261221 --max-events 40
+
+      # G03: prove the v2 differential catches premature reclaim, delete
+      # metadata loss and valid-edit loss, and passes again after restoring.
+      - name: v2 fault injection (the v2 model must catch known defects)
+        run: |
+          export PATH="$HOME/.moon/bin:$PATH"
+          python3 tools/v2_fault_injection.py
+
       # How much of the interesting behaviour does that harness reach?
       # A run that reports zero node-decided conflicts means the tie-break
       # was *not* tested — the command fails so that cannot pass silently.

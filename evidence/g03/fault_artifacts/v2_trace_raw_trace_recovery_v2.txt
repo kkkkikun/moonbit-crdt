@@ -1,0 +1,31 @@
+moonboard-trace-v2
+doc	recovery-demo
+start	A	0
+start	B	0
+start	R	0
+create	A	alpha	todo
+sync	B	A
+sync	R	A
+create	B	beta	todo
+sync	A	B
+sync	R	B
+delete	A	A@1
+sync	B	A
+certify	A	A	B
+compact	A
+move	A	B@2	done
+rename	R	A@1	X2
+rename	R	B@2	Y2
+sync	R	A
+expect-card	R	done	B@2	Y2	-
+sync	A	R
+expect-card	A	done	B@2	Y2	-
+sync	R	A
+sync	A	R
+deliver	A	R
+expect-card	A	done	B@2	Y2	-
+sync	B	R
+sync	B	A
+expect-card	B	done	B@2	Y2	-
+expect-dropped	R	1
+expect-dropped	A	0
