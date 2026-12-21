@@ -124,7 +124,7 @@ moon run cmd/trace -- "$(cat samples/trace_recovery_v2.txt)"
 #     (this library vs mizchi/converge@0.3.1); first run needs mooncakes.io
 bash tools/ecosystem_compare.sh
 
-# 3. run the test suite (86 tests: 43 unit + 10 property + 33 regression)
+# 3. run the test suite (95 tests: 43 unit + 10 property + 42 regression)
 moon test
 
 # 3c. the relay suite (S2-2, native target; gated by tools/check_relay_tests.py)
@@ -137,6 +137,7 @@ bash tools/candidate_install_smoke.sh
 # 4. run the benchmarks
 moon bench
 moon run cmd/loads      # C01 full-state baselines (small/large/offline)
+moon run cmd/growth -- --steps 1000 --policy reclaim   # F04 history-growth harness (none / trim / reclaim)
 
 # 5. run the cross-implementation differential harness
 python3 tools/fuzz_diff.py --cases 2500 --seed 20261124
@@ -144,12 +145,18 @@ python3 tools/fuzz_diff.py --cases 2500 --seed 20261124
 # 6. check that the harness would actually catch a defect (fault injection)
 python3 tools/fault_injection.py --project . --work /tmp/c05_fault_injection
 
-# 6b. check that the C02 sync tests catch a broken delete or fallback
+# 6b. check that the sync tests catch a broken delete, a missing fallback
+#     or a trimmed log judged by its first entry
 python3 tools/sync_fault_injection.py
 
 # 6c. check that the S3 compaction tests catch a reclaim-too-early or a
 #     missing regression reset
 python3 tools/compaction_fault_injection.py
+
+# 6d. F04 history-growth matrix: 1k / 10k / 100k steps x none / trim /
+#     reclaim, about 20 minutes (GROWTH_STEPS=1000 for a smoke run), then the
+#     final view of the 1,000-step run against the independent board model
+bash tools/growth_bench.sh
 
 # 7. check that the generated traffic reaches the branches under test
 python3 tools/coverage_report.py --cases 2500 --seed 20261124
@@ -163,6 +170,11 @@ moon add kkkkikun/moonbit-crdt@0.2.0
 
 `0.2.0` is the latest published version on mooncakes.io (see
 [CHANGELOG.md](CHANGELOG.md)); `0.1.0` remains installable.
+
+Tried it from a fresh directory? The ten-minute script is
+[`docs/TRIAL.md`](docs/TRIAL.md); please tell us how long it took and where
+you got stuck, using the
+[trial report template](https://github.com/kkkkikun/moonbit-crdt/issues/new?template=trial-report.md).
 
 ```moonbit
 import { "kkkkikun/moonbit-crdt" }
@@ -302,7 +314,7 @@ Total tests: 33, passed: 33, failed: 0.
 ```
 
 (That run predates the three regression tests added by the fourth review —
-**33 was the count at that time**; the current suite has **86**, and the number
+**33 was the count at that time**; the current suite has **95**, and the number
 in `evidence/moon_test.log` is the one that describes the current tree.)
 
 The last two lines matter more than the first one: the coverage report and the
@@ -322,8 +334,8 @@ drift from this document.
 
 ### 4.1 Unit tests — `crdt_test.mbt`
 
-Concrete semantics of every operation, pinned down one by one — **86 tests in
-total** (43 unit, 10 property, 33 regression).  `crdt_test.mbt` covers the four
+Concrete semantics of every operation, pinned down one by one — **95 tests in
+total** (43 unit, 10 property, 42 regression).  `crdt_test.mbt` covers the four
 primitives; `board_test.mbt` covers the v0.2 session, card merge, tags,
 deletion, snapshot v1, restart and clone paths (A02–A06) plus the B04
 application trace replay; `sync_test.mbt` covers C02 incremental sync
@@ -356,7 +368,19 @@ resets exactly once (one dropped edit, Y keeps both the offline title and the
 (version, barrier, `no-progress`/`regression`/`incremental` reasons, dropped
 count, final fields), an out-of-order stale pull that cannot resurrect the
 reclaimed card, duplicate deliveries, v1 compatibility, and tampered
-checkpoints that must fail the replay;
+checkpoints that must fail the replay; `history_floor_test.mbt` covers the
+F04 history floor: a compacted log whose first entry skips a sequence still
+answers incrementally, an empty compacted log answers a caught-up peer
+incrementally, a peer below the floor still gets the snapshot once, the
+exported change log carries its floor and a rebuilt session keeps it, a wider
+export lowers it while an import without a floor line never does, and
+`forget_history` keeps lagging peers on the snapshot path —
+`tools/sync_fault_injection.py` proves the first of these can fail by judging
+a trimmed log by its first entry again; `growth_test.mbt` covers log-only
+trimming (`Session::trim_history`) and the tombstone metric: trimmed fields
+and tombstones still reach a peer below the floor through one full snapshot
+while a peer at the floor keeps getting incremental replies, and a skipped
+own sequence after a trim is not a gap;
 `upgrade_test.mbt` reads the
 fixed v1 legacy snapshot and local record, catches up after a restart, and
 covers the dropped-history fallback (D01 local matrix); `sync_stress_test.mbt`
@@ -789,8 +813,8 @@ A triple whose category names are **outside** the whitelist
 sentence it happens to sit in:
 
 * **sum == the declared count → it is a compliant statement, not an error.**
-  "The 86 tests are organised as 43 unit suites, 10 property suites and 33
-  regression suites." adds up to 86, so the gate leaves it alone even though
+  "The 95 tests are organised as 43 unit suites, 10 property suites and 42
+  regression suites." adds up to 95, so the gate leaves it alone even though
   the category names are not on the whitelist;
 * **sum ≠ the declared count → it is a contradicting breakdown, and it is
   reported.** The scope of that rule is stated exactly, because it is bounded:
@@ -868,10 +892,10 @@ application, because a merge happens on every sync.
 
 | Benchmark | Time (mean ± σ) |
 |---|---|
-| `gcounter merge` (1000 entries) | **90.66 µs ± 10.10 µs** |
-| `orset merge` (1000 elements) | **236.46 µs ± 21.32 µs** |
-| `orset add` (1000 sequential adds) | **9.07 ms ± 650.84 µs** |
-| `lwwregister merge` (1000 keys) | **105.28 µs ± 6.55 µs** |
+| `gcounter merge` (1000 entries) | **84.04 µs ± 3.95 µs** |
+| `orset merge` (1000 elements) | **207.41 µs ± 21.19 µs** |
+| `orset add` (1000 sequential adds) | **8.07 ms ± 902.13 µs** |
+| `lwwregister merge` (1000 keys) | **94.54 µs ± 8.20 µs** |
 
 The benchmark names above are the ones `moon bench` prints. "1000 entries" means 1000
 distinct replica keys (one increment each) — a counter with a single key would make the
@@ -1005,6 +1029,8 @@ moonbit-crdt/
 ├── compaction_test.mbt          S3 compaction, regressed replicas, invariants I1–I8
 ├── certify_test.mbt             F01 host certification + old-backup recovery on a new device
 ├── recovery_test.mbt            F02 recovery trace replay, checkpoints and tamper failure
+├── history_floor_test.mbt       F04 history floor: trimmed logs are judged by their floor
+├── growth_test.mbt              F04 log-only trimming and the tombstone metric
 ├── upgrade_test.mbt             D01 upgrade matrix incl. the real published 0.1.0 snapshot
 ├── crdt_bench_test.mbt          benchmarks
 ├── cmd/main/                    runnable demonstration of the four primitives
@@ -1022,6 +1048,7 @@ moonbit-crdt/
 ├── cmd/replay/                  replay engine used by the differential harness
 ├── cmd/trace/                   replays a trace artefact; v1 (B04) and v2 recovery (F02)
 ├── cmd/loads/                   C01 full-state baselines + S3-5 compaction benchmarks
+├── cmd/growth/                  F04 history-growth harness: none / trim / reclaim over 1k–100k steps
 ├── ecosystem/                   F03 minimal consumer sources for the same-task comparison
 ├── docs/ECOSYSTEM_TRIAL.md      F03 same-task comparison: environment, output, differences
 ├── docs/QUICKSTART.md           reproducible quick start, browser, relay and trace replay
@@ -1030,6 +1057,7 @@ moonbit-crdt/
 ├── docs/UPGRADE.md              D01 upgrade and long-offline matrix
 ├── docs/BASELINE.md             C01 measured loads: environment, output, interpretation
 ├── docs/PHASE_C.md              C02/C04 economics and the annual optimization options
+├── docs/STAGE_REPORT_F01_F04.md implementer's stage report for F01–F04 (for independent acceptance)
 ├── docs/TASKS.md                task checkboxes, acceptance records and the handoff state
 ├── docs/DEVLOG.md               development log, round by round
 ├── docs/ROADMAP.md              long-term roadmap (seasons, milestones, non-goals)
@@ -1045,6 +1073,7 @@ moonbit-crdt/
 ├── samples/trace_v1.txt         fixed board-trace-v1 sample downloaded by the demo
 ├── samples/trace_recovery_v2.txt  fixed F02 recovery trace with field checkpoints
 ├── samples/releases/0.1.0/      snapshot produced by the real published 0.1.0 (D01)
+├── .github/ISSUE_TEMPLATE/trial-report.md  trial report template for external testers (B06)
 ├── .github/workflows/ci.yml     CI: check / build / test / bench / differential / coverage / fault injection
 ├── CHANGELOG.md                 the update record: what changed in which version
 ├── tools/
@@ -1053,7 +1082,7 @@ moonbit-crdt/
 │   ├── fuzz_diff.py             differential fuzzing harness with shrinking
 │   ├── trace_diff.py            fixed-seed application-trace differential + shrinking
 │   ├── fault_injection.py       injects known defects, checks the harness fails
-│   ├── sync_fault_injection.py  sync tests must catch a dropped delete / bad fallback (C02)
+│   ├── sync_fault_injection.py  sync tests must catch a dropped delete / bad fallback / lost floor (C02, F04)
 │   ├── compaction_fault_injection.py  compaction tests must catch reclaim / reset defects (S3-4)
 │   ├── coverage_report.py       measures whether the traffic reaches the branches
 │   ├── provenance.py            computes the code fingerprint every log carries
@@ -1073,8 +1102,9 @@ moonbit-crdt/
 │   ├── check_site_links.py      doc site gate: every local link, anchor and nav target resolves (S4-2)
 │   ├── b04_browser_check.sh     replays a downloaded v1 trace with the CLI + Python reference
 │   ├── ecosystem_compare.sh     F03: builds/runs the two same-task consumers and asserts fields
+│   ├── growth_bench.sh          F04 growth matrix (wall, peak memory, catch-up) + independent model check
 │   └── regenerate_evidence.sh   regenerates this round's raw logs in evidence/
-└── evidence/                    raw logs of the runs quoted above
+└── evidence/                    raw logs of the runs quoted above (+ growth/, the dated F04 matrix)
     ├── bench.log
     ├── coverage_report.log
     ├── demo.log

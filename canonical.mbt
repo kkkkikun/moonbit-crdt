@@ -66,17 +66,26 @@ pub fn sort_strings(items : Array[String]) -> Array[String] {
 
 ///|
 pub fn join_with(items : Array[String], sep : String) -> String {
-  let mut out = ""
+  let mut total = 0
+  let mut k = 0
+  while k < items.length() {
+    total = total + items[k].length()
+    k = k + 1
+  }
+  if items.length() > 1 {
+    total = total + sep.length() * (items.length() - 1)
+  }
+  let buf = StringBuilder(capacity=total + 1)
   let mut first = true
   for item in items.iter() {
     if first {
       first = false
     } else {
-      out = out + sep
+      buf.write_string(sep)
     }
-    out = out + item
+    buf.write_string(item)
   }
-  out
+  buf.to_string()
 }
 
 ///|
@@ -91,21 +100,21 @@ pub fn join_with(items : Array[String], sep : String) -> String {
 /// The escape is percent-encoding of the three structural characters, so it is
 /// trivially mirrored by the reference implementation.
 pub fn escape_component(s : String) -> String {
-  let mut out = ""
+  let buf = StringBuilder(capacity=s.length() + 8)
   for ch in s.iter() {
     if ch == '%' {
-      out = out + "%25"
+      buf.write_string("%25")
     } else if ch == ';' {
-      out = out + "%3B"
+      buf.write_string("%3B")
     } else if ch == '=' {
-      out = out + "%3D"
+      buf.write_string("%3D")
     } else if ch == '|' {
-      out = out + "%7C"
+      buf.write_string("%7C")
     } else {
-      out = out + ch.to_string()
+      buf.write_char(ch)
     }
   }
-  out
+  buf.to_string()
 }
 
 ///|

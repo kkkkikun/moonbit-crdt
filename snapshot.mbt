@@ -163,11 +163,11 @@ fn escape_char(ch : Char) -> String {
 /// local-record formats.  Unescaped `%` is encoded first, so decoding is
 /// unambiguous.
 pub fn escape_field(s : String) -> String {
-  let mut out = ""
+  let buf = StringBuilder(capacity=s.length() + 8)
   for ch in s.iter() {
-    out = out + escape_char(ch)
+    buf.write_string(escape_char(ch))
   }
-  out
+  buf.to_string()
 }
 
 ///|
@@ -178,7 +178,7 @@ pub fn unescape_field(s : String) -> String? {
   for ch in s.iter() {
     chars.push(ch)
   }
-  let mut out = ""
+  let buf = StringBuilder(capacity=chars.length() + 1)
   let mut i = 0
   while i < chars.length() {
     let ch = chars[i]
@@ -196,33 +196,33 @@ pub fn unescape_field(s : String) -> String? {
       }
       let code = hi * 16 + lo
       if code == 37 {
-        out = out + "%"
+        buf.write_char('%')
       } else if code == 32 {
-        out = out + " "
+        buf.write_char(' ')
       } else if code == 9 {
-        out = out + "\t"
+        buf.write_char('\t')
       } else if code == 10 {
-        out = out + "\n"
+        buf.write_char('\n')
       } else if code == 13 {
-        out = out + "\r"
+        buf.write_char('\r')
       } else if code == 59 {
-        out = out + ";"
+        buf.write_char(';')
       } else if code == 61 {
-        out = out + "="
+        buf.write_char('=')
       } else if code == 124 {
-        out = out + "|"
+        buf.write_char('|')
       } else if code == 44 {
-        out = out + ","
+        buf.write_char(',')
       } else {
         return None
       }
       i = i + 3
     } else {
-      out = out + ch.to_string()
+      buf.write_char(ch)
       i = i + 1
     }
   }
-  Some(out)
+  Some(buf.to_string())
 }
 
 ///|
@@ -267,19 +267,19 @@ fn parse_i64(s : String) -> Int64? {
 
 ///|
 fn join_from(lines : Array[String], start : Int, sep : String) -> String {
-  let mut out = ""
+  let buf = StringBuilder()
   let mut first = true
   let mut i = start
   while i < lines.length() {
     if first {
       first = false
     } else {
-      out = out + sep
+      buf.write_string(sep)
     }
-    out = out + lines[i]
+    buf.write_string(lines[i])
     i = i + 1
   }
-  out
+  buf.to_string()
 }
 
 ///|
