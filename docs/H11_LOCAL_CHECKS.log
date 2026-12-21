@@ -1,0 +1,38 @@
+=== H11 upstream local checks (2026-12-21) ===
+moon 0.1.20261126 (ccd306a 2026-11-26) ~/.moon/bin/moon
+moonc v1.0.0-rc1+3c0520448 (2026-11-26) ~/.moon/bin/moonc
+moonrun 0.1.20261126 (ccd306a 2026-11-26) ~/.moon/bin/moonrun
+
+=== moon check ===
+Finished. moon: no work to do
+
+=== moon test ===
+Total tests: 101, passed: 101, failed: 0.
+
+=== consistency gate ===
+    [assert] moon test: 101 tests, 101 passed, 0 failed (README agrees)
+
+=== consistency negative selftest tail ===
+        └ 对照探针（判据级改动：声明的测试数 +1，矩阵必须变化）：判据级改动被探针看见（矩阵结论确实变了）
+合计：全部符合预期
+鉴别力：本自测要求每只缺陷型变异体由**指定的机器码**报出，且每只合规型变异体**零问题**；在缺少相应判据的旧门禁上，这些用例必然 FAIL（退出码 1）。三只探针的锚点是**结构**（调用位置 / 注释 token / 模块级常量），不是任何一句可编辑的文案 —— 改文案与改注释都不会让自测变红。
+
+=== provenance selftest ===
+[ok] provenance selftest: 63 files, fingerprint d67e3e1c06221d6ae5533fee998bf5691528e55d32ad40360b56f86666ea2074
+     - stable across two computations
+     - nothing from a dependency cache or build directory
+     - every file is inside the allowed set
+
+=== version declarations ===
+moon.mod version: 0.2.0
+3:状态日期：2026-12-21。`0.1.0` 已发布到 MoonBit registry 与 GitHub pre-release；`0.2.0` 候选已包含 G01–G03（v2 删除元数据、解码器优化、v2 独立参考模型）并完成发布前本地校验，**尚未发布**，发布动作待负责人确认。参赛方向为**新项目申报-参与季度评选**（已通过报名初审）；三分钟录像已由负责人降级为可选展示材料。
+9:| 候选源码包 | 已完成：`bash tools/make_candidate.sh --commit <commit-sha|HEAD>` 生成 `dist/moonbit-crdt-0.2.0-candidate.tar.gz` + `.sha256` + `.manifest.txt` | 未上传 | H10 以固定 `7e88e93` 构建（311 文件，SHA-256 `b5ac6d03…`，见 `docs/H10_REPRODUCIBLE_CANDIDATE.log`）；未跟踪/脏工作区不入包，两个干净克隆字节一致；H08 旧基线 `3b148afc…` 保留在 `docs/H08_RELEASE_BASELINE.log` |
+10:| 空目录安装 | 已完成：`bash tools/candidate_install_smoke.sh` | 不适用（本地） | 0.2.0 固定提交候选包（含 G01–G03）：空目录解压、校验、独立消费者与包内 `cmd/trace` 均通过（H10 复核） |
+
+=== docs prepared ===
+-rw-r--r-- 1 kikun kikun  7338 Dec 21 14:01 docs/H10_H11_FINAL_REPORT.md
+-rw-r--r-- 1 kikun kikun  9443 Dec 21 14:00 docs/H11_RELEASE_BASELINE.log
+-rw-r--r-- 1 kikun kikun 16670 Dec 21 14:01 docs/RELEASE_0.2.0_CHECKLIST.md
+-rw-r--r-- 1 kikun kikun  4821 Dec 21 14:01 docs/RELEASE_NOTES_0.2.0.md
+
+=== H11 UPSTREAM CHECKS OK ===

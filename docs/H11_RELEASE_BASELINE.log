@@ -1,0 +1,130 @@
+=== H11 upstream Git relationship audit (read-only) ===
+date: 2026-12-21T06:00:33Z
+
+current branch: feat/f04-growth
+HEAD: a8aadd41d7cff941a7664daf394a27740de27860 docs(candidate): 记录 H10 固定提交可复现打包证据与用法
+
+=== local and remote refs ===
+93da464d6353044c544f7cf2fd6f333de0883024 refs/heads/docs/public-0.2.0
+7765a3676382d09ff3edf904ac6ee3ff355b4f15 refs/heads/docs/s3-1-compaction-rfc
+8d0a78ae3a41039f563157a3676c2c6dba51450e refs/heads/exp/decoder-proto
+7d1e06dcd262dd23eaf8b3648f89841a014b3d30 refs/heads/exp/p1-rerun
+a8aadd41d7cff941a7664daf394a27740de27860 refs/heads/feat/f04-growth
+b4c016bdc4586f6679ae69750b28722894ce9863 refs/heads/feat/s1-1-web-sync-entry
+aca3066f5abe76c7b00a60e1255f010e58aecd9a refs/heads/feat/s1-2-3-web-sync-transport
+85d8eacb85e3cba53c9d5ef7a7bc13fefa15eac1 refs/heads/feat/s2-3-cli-relay
+a0dcbb321dccc451fb6638f0acff398fda6329d8 refs/heads/feat/s2-3-web-relay
+5124eccee135910a176f19d5e8b4a0c45b51e994 refs/heads/feat/s2-4-cross-device
+c514f98462a245fef03dd20de7b1bf38d81c98b9 refs/heads/feat/s3-2-compaction
+4faf56de346dd942c86f9cd22418a1a37bccfe86 refs/heads/feat/s3-3-regression
+8e421313942fc8003633dbbe67411b0d9c32e03a refs/heads/feat/s3-4-fault-injection
+2ebe3bc138e5108e02a40fcb1183d07793ea2b36 refs/heads/feat/s3-4-regression-matrix
+46fc906a833e692cab6a5843495cd5ec20343d5e refs/heads/feat/s3-5-compaction-bench
+db6d30c68f55b3766cc01f4fd914829268a888d5 refs/heads/feat/s4-1-js-sdk
+3476853cbe379fbb29a4de7d8482ea31f45dc7cc refs/heads/feat/s4-2-doc-site
+8540acfa7510d7ee37bf5c1b473b8681da11afbb refs/heads/feat/s4-3-release-prep
+d890ba0cf91364edd84631565417d766be84dfba refs/heads/feat/s4-4-trial
+f342c90e73dd4643dd0b8570e1997d709ed73f72 refs/heads/feat/s4-4-trial-final
+dc486b7520320cd6107c98ff35b7383b1e3b8c63 refs/heads/fix/ci-selftest-77
+5c0da445a357d9d34533b68db3de6238edb9d2d1 refs/heads/main
+8be999bc462e47f0407445805c13ac1b8f1b35d7 refs/heads/release/0.2.0
+
+refs/remotes/origin/HEAD 0051b88e208f2bf47f94e70ee3dce66b20a8f369
+refs/remotes/origin/docs/align-docs-and-add-ci 3b66d8c30d405b32bccece76ec71f45bbf99bf47
+refs/remotes/origin/docs/public-0.2.0 9c50b97309dfbe1fbd5db8829e0b5de7f1b4a488
+refs/remotes/origin/docs/s3-1-compaction-rfc 7765a3676382d09ff3edf904ac6ee3ff355b4f15
+refs/remotes/origin/feat/f04-growth 9457698c5305b38581d3e1a155fac3868ac095ee
+refs/remotes/origin/feat/s2-3-cli-relay 85d8eacb85e3cba53c9d5ef7a7bc13fefa15eac1
+refs/remotes/origin/feat/s2-3-web-relay 1b895942b2288ef6153fd73ed3fa2234fa6e334d
+refs/remotes/origin/feat/s2-4-cross-device 5124eccee135910a176f19d5e8b4a0c45b51e994
+refs/remotes/origin/feat/s3-2-compaction c514f98462a245fef03dd20de7b1bf38d81c98b9
+refs/remotes/origin/feat/s3-3-regression 4faf56de346dd942c86f9cd22418a1a37bccfe86
+refs/remotes/origin/feat/s3-4-fault-injection 8e421313942fc8003633dbbe67411b0d9c32e03a
+refs/remotes/origin/feat/s3-4-regression-matrix 2ebe3bc138e5108e02a40fcb1183d07793ea2b36
+refs/remotes/origin/feat/s3-5-compaction-bench 46fc906a833e692cab6a5843495cd5ec20343d5e
+refs/remotes/origin/feat/s4-1-js-sdk db6d30c68f55b3766cc01f4fd914829268a888d5
+refs/remotes/origin/feat/s4-2-doc-site 3476853cbe379fbb29a4de7d8482ea31f45dc7cc
+refs/remotes/origin/feat/s4-3-release-prep 8540acfa7510d7ee37bf5c1b473b8681da11afbb
+refs/remotes/origin/feat/s4-4-trial f342c90e73dd4643dd0b8570e1997d709ed73f72
+refs/remotes/origin/fix/ci-selftest-77 dc486b7520320cd6107c98ff35b7383b1e3b8c63
+refs/remotes/origin/fix/orset-removal-durability 6aa5fec120d13ccbb9eb71a927a2aa99080d9c96
+refs/remotes/origin/main 0051b88e208f2bf47f94e70ee3dce66b20a8f369
+refs/remotes/origin/release/0.2.0 8be999bc462e47f0407445805c13ac1b8f1b35d7
+
+=== ahead/behind counts ===
+feat/f04-growth vs origin/feat/f04-growth: 16	0
+feat/f04-growth vs origin/main: 30	0
+origin/feat/f04-growth vs origin/main: 14	0
+origin/release/0.2.0 vs origin/main: 6	0
+
+=== ancestry checks ===
+ancestor: origin/main -> origin/release/0.2.0 YES
+ancestor: origin/release/0.2.0 -> origin/feat/f04-growth YES
+ancestor: origin/feat/f04-growth -> feat/f04-growth YES
+
+=== commits in PR #44 head from origin/main ===
+acfbd11 docs(roadmap): 围绕离线恢复与下游独立升级重排年度路线
+704de30 feat(compaction): 宿主认证屏障与旧备份恢复路径
+4a4695a feat(trace): 可解释恢复轨迹与检查点回放
+e4525c9 docs(ecosystem): 与 converge 的同任务对照与两套最小消费者
+d205962 docs(release): 0.2.0 安装命令与变更日志定稿
+8be999b docs(release): 变更日志记录 Board 公开字段的类型变更
+
+=== commits added by PR #45 head from PR #44 head ===
+4a93790 perf(engine): 编码与应答路径改用 StringBuilder，同步应答从日志尾部反向扫描
+a6bc778 fix(sync): 裁剪后的变更日志按裁剪水位判定断档
+71d74a2 feat(growth): 历史增长基准、trim_history 与墓碑计数
+c820ef0 test(growth): 9 格历史增长矩阵的结果与基线解读
+a266693 docs(tasks): F04 进展、待决策记录、接续记录与阶段实施报告
+46ca093 docs(trial): 公开试用征集的帖子草稿与试用报告模板
+090d868 docs(growth): 解码器原型的实测结果与 7.2 的依据
+9457698 docs(growth): P1 原型在当前代码上的重跑结果
+
+=== local-only commits after origin/feat/f04-growth ===
+60e9d86 docs(roadmap): 固化阶段抽查结论与 G01–G03 验收条件
+f47ac52 docs(trial): 记录公开招募与无人报名时的验证方案
+a1e16e5 docs(roadmap): 将巡记独立下游提前到 G03 之后
+bee448b feat(sync): v2 增量应答保留删除写者与序号
+6c7d471 test(growth): 补齐 G01 v1/v2 增长对照证据
+0bf0827 perf(snapshot): 快照解码器就地填表降低恢复耗时
+9434dab test(trace): 增加 v2 独立参考模型与差分故障注入
+733e517 chore(evidence): 重生成顶部证据并同步 README 基准
+2446a96 docs(report): 提交 G01–G03 阶段实施报告
+35c7ddb docs(report): 提交 G01–G06 联合验收报告
+7937945 test(ci): 保存上游干净克隆的完整 CI 复核日志
+d2a9648 docs(release): 完成 0.2.0 候选发布准备与迁移记录
+0fe2f86 docs(release): 统一 0.2.0 候选发布基线与完整候选包清单
+4e97687 ci: 补齐 Node/浏览器/候选包烟雾与干净副本依赖准备
+7e88e93 fix(candidate): 基于固定提交生成可复现候选包
+a8aadd4 docs(candidate): 记录 H10 固定提交可复现打包证据与用法
+
+=== PR metadata (read-only via gh) ===
+--- PR #44 ---
+{"baseRefName":"main","commit_count":6,"commit_oids":["acfbd11fea51ec5eb23ec552e5076f7cc50ce360","704de300dfebe4e56ec69276718bfd37aafb4622","4a4695a0a9d592322fe06b3e7c15016c5dcbd854","e4525c9cb7732ea44805434ff8e6fde575bd67ff","d205962c88cc7a309af4f06412c969767d770282","8be999bc462e47f0407445805c13ac1b8f1b35d7"],"headRefName":"release/0.2.0","headRefOid":"8be999bc462e47f0407445805c13ac1b8f1b35d7","isDraft":false,"mergeable":"MERGEABLE","number":44,"state":"OPEN","title":"F00–F03 与 0.2.0 发布文档：年度重排、宿主认证、恢复轨迹、生态对照","url":"https://github.com/kkkkikun/moonbit-crdt/pull/44"}
+--- PR #45 ---
+{"baseRefName":"main","commit_count":14,"commit_oids":["acfbd11fea51ec5eb23ec552e5076f7cc50ce360","704de300dfebe4e56ec69276718bfd37aafb4622","4a4695a0a9d592322fe06b3e7c15016c5dcbd854","e4525c9cb7732ea44805434ff8e6fde575bd67ff","d205962c88cc7a309af4f06412c969767d770282","8be999bc462e47f0407445805c13ac1b8f1b35d7","4a93790591b253a2009d71b9b907f42c42f78296","a6bc7789de266a7d72ca481fdf52ef86d6860048","71d74a20636810f7bf52df4d7b5c12daaae453b4","c820ef03c2aef8717845731f4e04580328ea65e8","a2666936d4ca8c5ac09f01baaa34047061cce119","46ca0939d3905190ecf76d6d5898ad3fda5c6194","090d8680a6fe4928b45c9a7577dc27afb03795fc","9457698c5305b38581d3e1a155fac3868ac095ee"],"headRefName":"feat/f04-growth","headRefOid":"9457698c5305b38581d3e1a155fac3868ac095ee","isDraft":true,"mergeable":"MERGEABLE","number":45,"state":"OPEN","title":"feat(growth): F04 历史增长基准、裁剪水位修复与等价性能改动","url":"https://github.com/kkkkikun/moonbit-crdt/pull/45"}
+
+=== downstream (moonbit-rounds) ===
+current branch: main
+HEAD: 3a94446987d2f4f295e76ecb0b6e152011138281 test(upgrade): 用 H10 固定提交候选包复验跨版本迁移
+main vs origin/main: 17	0
+local-only commits after origin/main:
+177e2a7 feat(core): 接入公开包并实现巡记领域操作
+5cca215 feat(web): 实现离线巡检界面与浏览器宿主
+10beecb feat(handover): 完成双端文件交班与异常文件校验
+fe28c1e docs(ci): 补齐干净复现、截图与升级缺口记录
+da800f4 docs(evidence): 纳入浏览器与升级检查原始日志
+379b26e test(browser): 复现空白标签页并发新建覆盖本机记录
+b9c870e fix(web): 统一记录锁范围并用版本校验防止过期覆盖
+1baa5ad test(browser): 补充并发写入与重复失败回归
+851dd8c fix(test): 消除测试包限定警告并校正 R04 状态
+2410434 test(ci): 干净副本复核构建、样本与四个浏览器场景
+5813055 test(upgrade): 验证 0.2.0 候选公开 API 迁移
+154a4e8 test(browser): 复现 Service Worker 清除同源其他缓存
+4c7e3c4 fix(sw): 隔离巡记缓存命名空间并只清理自有旧版本
+54e9797 test(upgrade): 固化 0.1.0 固定样本与 0.2.0 候选迁移复现脚本
+64b2206 test(upgrade): 用统一发布基线重建的候选包复验迁移
+4bdf050 ci: 完善干净环境依赖、样本复现与浏览器交班检查
+3a94446 test(upgrade): 用 H10 固定提交候选包复验跨版本迁移
+
+=== worktree status ===
