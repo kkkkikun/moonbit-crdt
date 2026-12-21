@@ -500,6 +500,9 @@ pub fn decode_snapshot(text : String) -> SnapshotResult {
       if fields.length() != 2 && fields.length() != 4 {
         return SnapshotResult::Failed(SnapshotError::Truncated)
       }
+      if fields.length() == 4 && !v2 {
+        return SnapshotResult::Failed(SnapshotError::Truncated)
+      }
       let id = match unescape_field(fields[1]) {
         Some(v) => v
         None => return SnapshotResult::Failed(SnapshotError::Truncated)

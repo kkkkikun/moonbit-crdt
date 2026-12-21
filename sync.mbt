@@ -555,6 +555,45 @@ fn mini_card_snapshot(
 }
 
 ///|
+/// A one-card change payload.  The v2 reply carries tombstone metadata
+/// (`del <id> <writer> <seq>`, A3) so a v2 requester can later reclaim the
+/// tombstone; the v1 reply keeps the exact v1 payload (`del <id>`, unknown
+/// source, never reclaimable).
+fn mini_change_snapshot(
+  doc : String,
+  seq : Int64,
+  id : String,
+  card : Card?,
+  deleted : Bool,
+  tomb : Tombstone?,
+  v2 : Bool,
+) -> String {
+  let mut board = Board::new(doc).with_clock_hint(seq)
+  match card {
+    Some(c) => {
+      board = board.with_card(id, c)
+    }
+    None => ()
+  }
+  if deleted {
+    match tomb {
+      Some(t) =>
+        if t.writer() != "" && t.seq() > 0L {
+          board = board.with_deleted_by(id, t.writer(), t.seq())
+        } else {
+          board = board.with_deleted(id)
+        }
+      None => board = board.with_deleted(id)
+    }
+  }
+  if v2 {
+    board.encode_snapshot_v2()
+  } else {
+    board.encode_snapshot()
+  }
+}
+
+///|
 /// Answers a progress report.  Read-only: the responder's board and history
 /// are not modified.
 pub fn Session::answer_sync(self : Session, request : String) -> String {
@@ -703,7 +742,18 @@ fn Session::answer_sync_impl(self : Session, request : String, v2 : Bool) -> Str
             delete_seq
           }
           lines.push(
-            "change " + escape_field(mini_card_snapshot(self.board.doc_id, seq, id, card, deleted)),
+            "change " +
+            escape_field(
+              mini_change_snapshot(
+                self.board.doc_id,
+                seq,
+                id,
+                Some(card),
+                deleted,
+                self.board.tombstone(id),
+                v2,
+              ),
+            ),
           )
         }
         None => {
@@ -715,10 +765,15 @@ fn Session::answer_sync_impl(self : Session, request : String, v2 : Bool) -> Str
             lines.push(
               "change " +
               escape_field(
-                Board::new(self.board.doc_id)
-                .with_clock_hint(delete_seq)
-                .with_deleted(id)
-                .encode_snapshot(),
+                mini_change_snapshot(
+                  self.board.doc_id,
+                  delete_seq,
+                  id,
+                  None,
+                  true,
+                  self.board.tombstone(id),
+                  v2,
+                ),
               ),
             )
           }
