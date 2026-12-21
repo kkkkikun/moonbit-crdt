@@ -960,6 +960,7 @@ pub fn Session::apply_sync_reply(self : Session, text : String) -> SyncResult {
   if parsed.doc != self.board.doc_id {
     return SyncResult::SyncFailed(SyncError::WrongDocument(parsed.doc))
   }
+  let watch = self.watch_reacquired(parsed.boards)
   if parsed.fallback && !self.is_past_barrier(parsed.compact) {
     self.reset_for_barrier(parsed.compact, parsed.boards[0])
   }
@@ -978,6 +979,7 @@ pub fn Session::apply_sync_reply(self : Session, text : String) -> SyncResult {
       self.advance_seen(parsed.writer, board.clock_hint)
     }
   }
+  self.note_reacquired(watch)
   SyncResult::Synced
 }
 

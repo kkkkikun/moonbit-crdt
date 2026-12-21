@@ -375,9 +375,11 @@ pub fn Session::merge_board(self : Session, remote : Board) -> ReceiveResult {
   if remote.doc_id != self.board.doc_id {
     return ReceiveResult::Rejected(SnapshotError::WrongDocument(remote.doc_id))
   }
+  let watch = self.watch_reacquired([remote])
   let barrier = remote.compact_barrier()
   if !self.is_past_barrier(barrier) {
     self.reset_for_barrier(barrier, remote)
+    self.note_reacquired(watch)
     return ReceiveResult::Merged
   }
   self.board = Board::merge(self.board, remote)
@@ -385,6 +387,7 @@ pub fn Session::merge_board(self : Session, remote : Board) -> ReceiveResult {
   if hint > self.clock {
     self.clock = hint
   }
+  self.note_reacquired(watch)
   ReceiveResult::Merged
 }
 

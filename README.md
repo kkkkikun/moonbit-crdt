@@ -141,7 +141,7 @@ bash tools/ecosystem_compare.sh
 moon test --target js cmd/web/entry
 moon test --target js cmd/sdk/core
 
-# 3. run the test suite (102 tests: 43 unit + 10 property + 49 regression)
+# 3. run the test suite (105 tests: 43 unit + 10 property + 52 regression)
 moon test
 
 # 3c. the relay suite (S2-2, native target; gated by tools/check_relay_tests.py)
@@ -331,7 +331,7 @@ Total tests: 33, passed: 33, failed: 0.
 ```
 
 (That run predates the three regression tests added by the fourth review —
-**33 was the count at that time**; the current suite has **102**, and the number
+**33 was the count at that time**; the current suite has **105**, and the number
 in `evidence/moon_test.log` is the one that describes the current tree.)
 
 The last two lines matter more than the first one: the coverage report and the
@@ -351,8 +351,8 @@ drift from this document.
 
 ### 4.1 Unit tests — `crdt_test.mbt`
 
-Concrete semantics of every operation, pinned down one by one — **102 tests in
-total** (43 unit, 10 property, 49 regression).  `crdt_test.mbt` covers the four
+Concrete semantics of every operation, pinned down one by one — **105 tests in
+total** (43 unit, 10 property, 52 regression).  `crdt_test.mbt` covers the four
 primitives; `board_test.mbt` covers the v0.2 session, card merge, tags,
 deletion, snapshot v1, restart and clone paths (A02–A06) plus the B04
 application trace replay; `sync_test.mbt` covers C02 incremental sync
@@ -830,8 +830,8 @@ A triple whose category names are **outside** the whitelist
 sentence it happens to sit in:
 
 * **sum == the declared count → it is a compliant statement, not an error.**
-  "The 102 tests are organised as 43 unit suites, 10 property suites and 49
-  regression suites." adds up to 102, so the gate leaves it alone even though
+  "The 105 tests are organised as 43 unit suites, 10 property suites and 52
+  regression suites." adds up to 105, so the gate leaves it alone even though
   the category names are not on the whitelist;
 * **sum ≠ the declared count → it is a contradicting breakdown, and it is
   reported.** The scope of that rule is stated exactly, because it is bounded:
@@ -909,10 +909,10 @@ application, because a merge happens on every sync.
 
 | Benchmark | Time (mean ± σ) |
 |---|---|
-| `gcounter merge` (1000 entries) | **84.25 µs ± 4.93 µs** |
-| `orset merge` (1000 elements) | **222.03 µs ± 18.73 µs** |
-| `orset add` (1000 sequential adds) | **9.02 ms ± 955.24 µs** |
-| `lwwregister merge` (1000 keys) | **97.77 µs ± 6.33 µs** |
+| `gcounter merge` (1000 entries) | **80.90 µs ± 5.74 µs** |
+| `orset merge` (1000 elements) | **216.11 µs ± 9.21 µs** |
+| `orset add` (1000 sequential adds) | **9.06 ms ± 1.04 ms** |
+| `lwwregister merge` (1000 keys) | **95.00 µs ± 5.70 µs** |
 
 The benchmark names above are the ones `moon bench` prints. "1000 entries" means 1000
 distinct replica keys (one increment each) — a counter with a single key would make the
