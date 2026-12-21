@@ -18,7 +18,14 @@
 //   * the incremental sync path (S1-4): a reply carries one changed card and no
 //     full snapshot, a re-delivered reply and an out-of-order reply change
 //     nothing, a restarted replica gets one full snapshot and the next change
-//     is incremental again.
+//     is incremental again;
+//   * certified compaction (G04, `?compact=1`): a roster without one device or
+//     with an unknown / v1 adapter is refused and changes nothing, a stale
+//     report keeps the tombstone, a complete one reclaims it, a requester
+//     that announced v2 gets v2 replies while an unknown one gets v1, and an
+//     old backup restored on a new device resets through one full snapshot —
+//     the edit on the deleted card is dropped and counted, edits on live
+//     cards survive, and the next exchange is incremental again.
 
 const { chromium } = require("playwright-core");
 const assert = require("assert");
@@ -475,6 +482,311 @@ function waitForCards(page, count) {
   assert.ok(resumedChanges[0].includes("inc-a@"), "the resumed change is the restarted card");
   assert.strictEqual(await incA.textContent("#view"), await incB.textContent("#view"));
 
+  // G04: certified compaction in the browser host (the panel is opt-in with
+  // `?compact=1`).  Devices A and B share a board; A deletes a card; the
+  // operator certifies with pasted device reports and reclaims the tombstone
+  // only when every device confirmed through a verified v2 adapter.  Device
+  // D restores the old snapshot, edits the deleted card offline and
+  // reconnects: one full snapshot, the edit on the deleted card is dropped
+  // and counted, the edits on live cards survive, and the next exchange is
+  // incremental again.  Posted messages are recorded, so the reply versions a
+  // v2 peer and an unknown ("legacy") requester get are checked on the wire.
+  const ctxK = await browser.newContext();
+  const kA = await ctxK.newPage();
+  const kB = await ctxK.newPage();
+  const kD = await ctxK.newPage();
+  watch(kA);
+  watch(kB);
+  watch(kD);
+  for (const page of [kA, kB, kD]) await page.addInitScript(recordMessages);
+  await kA.goto(`${base}/?writer=k-a&sync=1&compact=1`, { waitUntil: "load" });
+  await kB.goto(`${base}/?writer=k-b&sync=1&compact=1`, { waitUntil: "load" });
+  await kA.waitForFunction(() => document.querySelector("#writer").textContent === "k-a");
+  await kB.waitForFunction(() => document.querySelector("#writer").textContent === "k-b");
+  await kA.waitForFunction(() => !document.getElementById("compact-panel").hidden);
+  // Without the switch the page is exactly the 0.2.0 one.
+  const plain = await ctxK.newPage();
+  watch(plain);
+  await plain.goto(`${base}/?writer=k-plain`, { waitUntil: "load" });
+  await plain.waitForFunction(() => document.querySelector("#writer").textContent === "k-plain");
+  assert.strictEqual(
+    await plain.evaluate(() => document.getElementById("compact-panel").hidden),
+    true,
+    "without ?compact=1 the panel stays hidden"
+  );
+  await plain.close();
+
+  const textOf = (page, selector) => page.textContent(selector);
+  const waitText = (page, selector, needle) =>
+    page.waitForFunction(
+      ([s, n]) => (document.querySelector(s) || { textContent: "" }).textContent.includes(n),
+      [selector, needle]
+    );
+  const waitSaved = (page) =>
+    page.waitForFunction(() =>
+      document.querySelector("#status").textContent.startsWith("saved locally")
+    );
+  const clearText = (page, selector) =>
+    page.evaluate((s) => { document.querySelector(s).textContent = ""; }, selector);
+  const snapshotV2Of = (page) =>
+    page.evaluate(() => {
+      const writer = document.querySelector("#writer").textContent;
+      return new Promise((resolve, reject) => {
+        const request = indexedDB.open("moonbit-crdt-web-" + writer);
+        request.onerror = () => reject(request.error);
+        request.onsuccess = () => {
+          const db = request.result;
+          const get = db.transaction("state", "readonly").objectStore("state").get("record");
+          get.onerror = () => reject(get.error);
+          get.onsuccess = () =>
+            resolve(globalThis.moonSnapshotV2(get.result || "", writer));
+        };
+      });
+    });
+  // A device report as the operator copies it: every line ends with "\n".
+  const reportOf = async (page) => {
+    await clearText(page, "#device-report-out");
+    await page.click("#device-report");
+    await waitText(page, "#device-report-out", "member ");
+    return (await textOf(page, "#device-report-out")).trimEnd() + "\n";
+  };
+  const certifyWith = async (page, roster) => {
+    await page.fill("#roster", roster);
+    await clearText(page, "#certify-result");
+    await page.click("#certify");
+    await waitText(page, "#certify-result", "e");
+    return (await textOf(page, "#certify-result")).trim();
+  };
+  const diagOf = (page) => textOf(page, "#diagnostics");
+
+  // A shared board with one card; its snapshot is the old backup; A deletes.
+  await kA.click("#add"); // k-a@1
+  await waitSaved(kA);
+  await waitForCards(kA, 1);
+  await waitForCards(kB, 1);
+  const backup = await snapshotV2Of(kA);
+  assert.ok(backup.includes("card k-a@1"), "the backup still shows the card");
+  await clearText(kA, "#diagnostics");
+  await kA.click("#delete-first"); // k-a@2, a tombstone
+  await waitSaved(kA);
+  await waitText(kA, "#diagnostics", "tombstones 1");
+  assert.strictEqual(await textOf(kA, "#view"), "", "the deleted card is hidden on A");
+  const reportB0 = await reportOf(kB);
+  assert.ok(reportB0.includes("progress k-a 2"), `B must have applied the delete: ${reportB0}`);
+  assert.strictEqual(await textOf(kB, "#view"), "", "the deleted card is hidden on B");
+  const reportA0 = await reportOf(kA);
+  assert.ok(reportA0.startsWith("member k-a v2\n"), `A's report names its writer: ${reportA0}`);
+  const beforeCertify = await snapshotV2Of(kA);
+  assert.ok(beforeCertify.includes("del k-a@1 k-a 2"), "the tombstone names its writer");
+
+  // 2. A missing confirmation is refused and nothing changes.
+  const missing = await certifyWith(kA, reportA0);
+  assert.strictEqual(
+    missing,
+    "refused no confirmation from writer k-b: the confirmed writer set is not closed",
+    "a roster without B is refused and names B"
+  );
+  assert.ok(await kA.isDisabled("#compact"), "compact stays disabled after a refusal");
+
+  // 3. An unknown or v1 adapter is refused — for that exact reason.
+  const unknown = await certifyWith(
+    kA, reportA0 + reportB0.replace("member k-b v2", "member k-b unknown")
+  );
+  assert.strictEqual(unknown, "refused adapter capability unknown for member k-b");
+  const legacy = await certifyWith(
+    kA, reportA0 + reportB0.replace("member k-b v2", "member k-b v1")
+  );
+  assert.strictEqual(
+    legacy,
+    "refused member k-b runs a v1 adapter that cannot apply compaction barriers"
+  );
+  // A label that is not one of the three is never read as "capable".
+  const typo = await certifyWith(kA, reportA0 + reportB0.replace("member k-b v2", "member k-b maybe"));
+  assert.ok(
+    typo.startsWith("refused invalid roster:"),
+    `a typo is an invalid roster, not a confirmation: ${typo}`
+  );
+  assert.ok(await kA.isDisabled("#compact"), "compact stays disabled after a typo");
+  // Pasting reports without the newline between them still reads correctly.
+  const glued = await certifyWith(kA, (reportA0 + reportB0).replace("\nmember k-b", "member k-b"));
+  assert.ok(
+    glued.startsWith("authorized") && glued.includes("barrier k-a 2"),
+    `reports glued together are still two reports: ${glued}`
+  );
+  await clearText(kA, "#certify-result");
+  await kA.fill("#roster", "");
+  await kA.click("#certify");
+  await waitText(kA, "#certify-result", "refused");
+  assert.ok(await kA.isDisabled("#compact"), "an empty roster is refused");
+  assert.strictEqual(await snapshotV2Of(kA), beforeCertify, "refusals keep every byte");
+  assert.ok((await diagOf(kA)).includes("tombstones 1"), "the tombstone stays");
+
+  // A stale report authorizes a lower barrier; the delete is outside it.
+  const stale = await certifyWith(
+    kA, reportA0 + reportB0.replace("progress k-a 2", "progress k-a 1")
+  );
+  assert.ok(
+    stale.startsWith("authorized") && stale.includes("barrier k-a 1"),
+    `a stale report lowers the barrier: ${stale}`
+  );
+  await clearText(kA, "#compact-report");
+  await kA.click("#compact");
+  await waitText(kA, "#compact-report", "compact:");
+  assert.ok(
+    (await textOf(kA, "#compact-report")).includes("tombstones=0"),
+    "a delete outside the barrier is not reclaimed"
+  );
+  await waitText(kA, "#diagnostics", "barrier k-a 1");
+  assert.ok((await diagOf(kA)).includes("tombstones 1"), "the tombstone is still there");
+  assert.ok(await kA.isDisabled("#compact"), "a used certification cannot be reused");
+
+  // 1. Every device confirmed through a verified v2 adapter: reclaimed.
+  const complete = await certifyWith(kA, (await reportOf(kA)) + (await reportOf(kB)));
+  assert.ok(
+    complete.startsWith("authorized") && complete.includes("barrier k-a 2"),
+    `the complete roster covers the delete: ${complete}`
+  );
+  await clearText(kA, "#compact-report");
+  await kA.click("#compact");
+  await waitText(kA, "#compact-report", "compact:");
+  assert.ok(
+    (await textOf(kA, "#compact-report")).includes("tombstones=1"),
+    "the covered tombstone is reclaimed"
+  );
+  await waitText(kA, "#diagnostics", "tombstones 0");
+  const afterCompact = await snapshotV2Of(kA);
+  assert.ok(
+    !afterCompact.includes("del k-a@1") && afterCompact.includes("compact k-a 2"),
+    "the stored snapshot carries the barrier, not the tombstone"
+  );
+
+  // On the wire: a v2 peer gets v2 replies, a requester that never announced
+  // its capability gets the v1 reply.  The announcement is sent once per
+  // connection, before the first request — never per request (the relay
+  // limits a connection to 20 frames per second).
+  const kBBootLog = await logOf(kB);
+  assert.ok(
+    kBBootLog.length >= 2 &&
+      kBBootLog[0].kind === "hello" && kBBootLog[0].proto === 2 && kBBootLog[0].from === "k-b" &&
+      kBBootLog[1].kind === "sync-request",
+    `B announces its capability once, before its first request: ${JSON.stringify(kBBootLog.slice(0, 3).map((m) => m.kind))}`
+  );
+  assert.strictEqual(
+    kBBootLog.filter((message) => message.kind === "hello").length,
+    1,
+    "the announcement is not repeated with later requests"
+  );
+  await clearLog(kA);
+  await clearLog(kB);
+  await kB.click("#sync");
+  await pause(600);
+  const kALog = await logOf(kA);
+  assert.ok(
+    !kALog.some((message) => message.kind === "hello") &&
+      !(await logOf(kB)).some((message) => message.kind === "hello"),
+    "a plain sync sends no announcement"
+  );
+  const toB = kALog.filter((message) => message.kind === "sync-reply" && message.to === "k-b");
+  assert.ok(toB.length > 0, "A answers B");
+  assert.ok(
+    toB[toB.length - 1].reply.startsWith("moonboard-sync-reply-v2\n"),
+    "a peer that announced v2 gets the v2 reply"
+  );
+  await clearLog(kA);
+  await kB.evaluate(() => {
+    new BroadcastChannel("moonbit-crdt-transport-v1").postMessage({
+      kind: "sync-request",
+      from: "legacy-x",
+      request: "moonboard-sync-request-v1\ndoc web-board\nhave k-a 2\nend\n",
+    });
+  });
+  await pause(600);
+  const toLegacy = (await logOf(kA)).filter(
+    (message) => message.kind === "sync-reply" && message.to === "legacy-x"
+  );
+  assert.ok(toLegacy.length > 0, "A answers the legacy requester");
+  for (const message of toLegacy) {
+    assert.ok(
+      message.reply.startsWith("moonboard-sync-reply-v1\n") && !message.reply.includes("compact "),
+      `an unknown requester gets the v1 reply: ${message.reply.split("\n")[0]}`
+    );
+  }
+
+  // A keeps working on a live card while the backup device is away.
+  await kA.click("#add"); // k-a@3
+  await waitSaved(kA);
+  await kA.click("#move"); // k-a@4, to doing
+  await waitSaved(kA);
+  await waitText(kB, "#view", "doing\tk-a@3\tCard 1\t");
+  assert.strictEqual(
+    await textOf(kA, "#view"),
+    "doing\tk-a@3\tCard 1\t",
+    "A shows the live card in its new column"
+  );
+
+  // 6/7/9. The old backup on a new device (no transport yet), edited offline.
+  await kD.goto(`${base}/?writer=k-d&compact=1`, { waitUntil: "load" });
+  await kD.waitForFunction(() => document.querySelector("#writer").textContent === "k-d");
+  await kD.fill("#backup-text", backup);
+  await kD.click("#import-backup");
+  await waitText(kD, "#compact-report", "import: merged");
+  await waitForCards(kD, 1);
+  assert.strictEqual(await textOf(kD, "#view"), "todo\tk-a@1\tCard 1\t", "the backup shows the deleted card");
+  assert.notStrictEqual(await textOf(kD, "#writer"), await textOf(kA, "#writer"));
+  await kD.click("#rename"); // k-d@2: an edit on the deleted card
+  await waitSaved(kD);
+  await kD.click("#add"); // k-d@3
+  await waitSaved(kD);
+  await waitForCards(kD, 2);
+  assert.ok((await textOf(kD, "#view")).includes("Renamed"), "D edited the deleted card offline");
+  assert.ok((await textOf(kD, "#view")).includes("Card 2"), "D added a live card offline");
+
+  // 4/5/8. D reconnects: one full snapshot, a reset, a counted dropped edit.
+  await kB.close();
+  await clearLog(kA);
+  await kD.goto(`${base}/?writer=k-d&sync=1&compact=1`, { waitUntil: "load" });
+  await waitText(kD, "#sync-report", "fallback=1 regressed=1 dropped=1");
+  assert.strictEqual(await textOf(kD, "#writer"), "k-d", "the restarted device keeps its identity");
+  const recoveredView = "doing\tk-a@3\tCard 1\t\ntodo\tk-d@3\tCard 2\t";
+  await kD.waitForFunction(
+    (expected) => document.querySelector("#view").textContent === expected,
+    recoveredView
+  );
+  await kA.waitForFunction(
+    (expected) => document.querySelector("#view").textContent === expected,
+    recoveredView
+  );
+  assert.ok(!(await textOf(kD, "#view")).includes("k-a@1"), "the deleted card did not come back on D");
+  assert.ok(!(await textOf(kD, "#view")).includes("Renamed"), "the edit on the deleted card is gone");
+  assert.ok((await textOf(kD, "#sync-report")).includes("dropped=1 total=1"), "the diagnostic is readable");
+
+  // Back to incremental: D writes and A receives one per-card change.
+  await clearLog(kA);
+  await kD.click("#add"); // k-d@5
+  await waitSaved(kD);
+  await waitForCards(kA, 3);
+  await waitForCards(kD, 3);
+  const afterRecovery = repliesTo(await logOf(kD), "k-a");
+  const incrementalK = afterRecovery[afterRecovery.length - 1];
+  assert.ok(
+    incrementalK.reply.includes("fallback 0") && !incrementalK.reply.includes("snapshot "),
+    "the exchange after the reset is incremental"
+  );
+  assert.strictEqual(
+    (incrementalK.reply.match(/^change /gm) || []).length,
+    1,
+    "one changed card travels after the reset"
+  );
+  assert.ok(incrementalK.reply.includes("k-d@5"), "the new device writes under its own identity");
+  const finalK = "doing\tk-a@3\tCard 1\t\ntodo\tk-d@3\tCard 2\t\ntodo\tk-d@5\tCard 3\t";
+  assert.strictEqual(await textOf(kA, "#view"), finalK, "A's board after recovery");
+  assert.strictEqual(await textOf(kD, "#view"), finalK, "D's board after recovery");
+  assert.deepStrictEqual(
+    cardIds(finalK).map((id) => id.split("@")[0]),
+    ["k-a", "k-d", "k-d"],
+    "each card carries its writer's identity"
+  );
+
   assert.deepStrictEqual(errors, [], `page errors: ${errors.join(" | ")}`);
   console.log("[ok] web smoke: isolated writers; atomic two-tab times; failed tx rolled back; offline add");
   console.log(
@@ -484,6 +796,9 @@ function waitForCards(page, count) {
   console.log("[ok] recovery smoke: browser download equals the fixed sample; preview records reason, dropped count and fields");
   console.log(
     "[ok] incremental smoke: incremental reply / duplicate / out-of-order / history-gap fallback / incremental again"
+  );
+  console.log(
+    "[ok] certify smoke: refusal without a confirmation / v1 reply for unknown requesters / stale vs complete certification / old backup resets once without resurrecting the deleted card / incremental again"
   );
   console.log(`     ids online : ${JSON.stringify(ids)}`);
   console.log(`     ids offline: ${JSON.stringify(offlineIds)}`);

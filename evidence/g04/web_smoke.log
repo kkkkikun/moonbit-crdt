@@ -1,0 +1,14 @@
+# G04 browser smoke — moonbit-crdt board host
+# date(UTC): 2026-12-21 14:15:06
+# node: v22.21.0  chrome: Google Chrome 159.0.8154.108 
+# server: python3 -m http.server 8765 --bind 127.0.0.1 --directory web (WSL)
+$ NODE_PATH=<playwright-core 1.65.2> node tools/web_smoke.cjs http://localhost:8765 <chrome>
+[ok] web smoke: isolated writers; atomic two-tab times; failed tx rolled back; offline add
+[ok] transport smoke: disconnect / restart / reconnect / duplicate sync / stale re-delivery converged
+[ok] trace smoke: browser download, CLI and Python reference agree
+[ok] recovery smoke: browser download equals the fixed sample; preview records reason, dropped count and fields
+[ok] incremental smoke: incremental reply / duplicate / out-of-order / history-gap fallback / incremental again
+[ok] certify smoke: refusal without a confirmation / v1 reply for unknown requesters / stale vs complete certification / old backup resets once without resurrecting the deleted card / incremental again
+     ids online : ["web-a@1","web-a@2","web-a@3"]
+     ids offline: ["web-a@1","web-a@2","web-a@3","web-a@4"]
+# exit: 0

@@ -31,6 +31,15 @@
 /// decides when to call them.  `moonSyncApply` answers with an envelope whose
 /// first line is `ok` or `error <reason>`, so a rejected reply can never be
 /// mistaken for a successful one.
+///
+/// G04 registers the certified-compaction entry points next to them
+/// (`moonDeviceReport`, `moonSnapshotV2`, `moonDiagnostics`, `moonCandidate`,
+/// `moonCertify`, `moonCompact`, `moonTrimHistory`, `moonImportSnapshot`,
+/// `moonSyncAnswerFor`, `moonSyncApplyReport`).  They are the text contract
+/// of `cmd/web/entry/compact.mbt` over the stored triple; the 0.2.0 names
+/// keep their envelopes.  The host — never the engine — supplies the roster
+/// of device reports a certification needs, and picks the reply version by
+/// the capability it verified for the requester.
 
 const DOC_ID : String = "web-board"
 
@@ -129,6 +138,44 @@ extern "js" fn register_sync_seen(
   #| function(f) { globalThis.moonSyncSeen = f; }
 
 ///|
+/// G04: the certified-compaction entry points.  Registered as separate
+/// globals so the 0.2.0 names above are untouched.
+extern "js" fn register_compaction(
+  device_report : (String, String, String, String) -> String,
+  snapshot_v2 : (String, String) -> String,
+  diagnostics : (String, String, String, String) -> String,
+  candidate : (String, String, String) -> String,
+  certify : (String, String, String, String) -> String,
+  compact : (String, String, String, String, String) -> String,
+  trim_history : (String, String, String, String, String) -> String,
+  import_snapshot : (String, String, String, String, String) -> String,
+  sync_answer_for : (String, String, String, String, String, Bool) -> String,
+  sync_apply_report : (String, String, String, String, String) -> String,
+) -> Unit =
+  #| function(deviceReport, snapshotV2, diagnostics, candidate, certify, compact, trimHistory, importSnapshot, syncAnswerFor, syncApplyReport) {
+  #|   globalThis.moonDeviceReport = deviceReport;
+  #|   globalThis.moonSnapshotV2 = snapshotV2;
+  #|   globalThis.moonDiagnostics = diagnostics;
+  #|   globalThis.moonCandidate = candidate;
+  #|   globalThis.moonCertify = certify;
+  #|   globalThis.moonCompact = compact;
+  #|   globalThis.moonTrimHistory = trimHistory;
+  #|   globalThis.moonImportSnapshot = importSnapshot;
+  #|   globalThis.moonSyncAnswerFor = syncAnswerFor;
+  #|   globalThis.moonSyncApplyReport = syncApplyReport;
+  #| }
+
+///|
+/// The adapter capability a label names; anything else is "unknown", which
+/// makes the host answer with the v1 reply.
+fn capability(label : String) -> @moonbit-crdt.AdapterCapability {
+  match @entry.capability_of(label) {
+    Some(found) => found
+    None => @moonbit-crdt.CompactionCapabilityUnknown
+  }
+}
+
+///|
 fn choose_writer() -> String {
   let injected = query_param("writer")
   if injected != "" {
@@ -182,6 +229,12 @@ fn apply_op(session : @moonbit-crdt.Session, op : Int) -> Unit {
     if cards.length() > 0 {
       let next_column = if cards[0].column() == "doing" { "todo" } else { "doing" }
       let _ = session.move_card(cards[0].id(), next_column)
+    }
+  } else if op == 3 {
+    // G04: delete the first card, so the compaction panel has a tombstone.
+    let cards = session.view().cards()
+    if cards.length() > 0 {
+      let _ = session.delete_card(cards[0].id())
     }
   }
 }
@@ -309,6 +362,205 @@ fn sync_seen_of(
 }
 
 ///|
+/// G04: this device's report for the operator.
+fn device_report_of(
+  record : String,
+  fallback_writer : String,
+  progress : String,
+  adapter : String,
+) -> String {
+  let session = session_from(record, fallback_writer)
+  @entry.seed_progress(session, progress)
+  @entry.device_report(session, capability(adapter))
+}
+
+///|
+/// G04: the v2 exchange snapshot (barrier and tombstone writers included).
+fn snapshot_v2_of(record : String, fallback_writer : String) -> String {
+  session_from(record, fallback_writer).export_snapshot_v2()
+}
+
+///|
+/// G04: writer, clock, tombstone and history counts, progress and barrier.
+fn diagnostics_of(
+  record : String,
+  fallback_writer : String,
+  progress : String,
+  history : String,
+) -> String {
+  let session = session_from(record, fallback_writer)
+  @entry.seed_progress(session, progress)
+  @entry.seed_history(session, history)
+  @entry.diagnostics_text(session)
+}
+
+///|
+/// G04: the barrier this replica may assume, as `barrier` lines.
+fn candidate_of(
+  record : String,
+  fallback_writer : String,
+  progress : String,
+) -> String {
+  let session = session_from(record, fallback_writer)
+  @entry.seed_progress(session, progress)
+  @entry.candidate_text(session)
+}
+
+///|
+/// G04: `authorized` plus barrier lines, or `refused <reason>`.  Read-only.
+fn certify_of(
+  record : String,
+  fallback_writer : String,
+  progress : String,
+  roster : String,
+) -> String {
+  let session = session_from(record, fallback_writer)
+  @entry.seed_progress(session, progress)
+  @entry.certify(session, roster)
+}
+
+///|
+/// The mutation envelope with a `report` line right after `ok` — the 0.2.0
+/// grammar with one addition the host's parser reads explicitly.
+fn report_envelope(
+  tombstones : Int,
+  log_entries : Int,
+  session : @moonbit-crdt.Session,
+) -> String {
+  "ok\nreport tombstones \{tombstones} log_entries \{log_entries}\n" +
+  @entry.progress_text(session) +
+  "history " + @entry.history_payload(session) + "\n" +
+  "record\n" + session.save_local()
+}
+
+///|
+/// G04: compact under a certified barrier.  A refusal is `error <reason>`
+/// and the stored triple must stay as it was.
+fn compact_of(
+  record : String,
+  fallback_writer : String,
+  progress : String,
+  history : String,
+  barrier_text : String,
+) -> String {
+  let session = session_from(record, fallback_writer)
+  @entry.seed_progress(session, progress)
+  @entry.seed_history(session, history)
+  match @entry.compact(session, barrier_text) {
+    @entry.HostCompact::HostCompacted(tombstones, log_entries) =>
+      report_envelope(tombstones, log_entries, session)
+    @entry.HostCompact::HostRefused(reason) => "error " + reason + "\n"
+  }
+}
+
+///|
+/// G04: trim the retained change log to a floor the peers confirmed.
+fn trim_history_of(
+  record : String,
+  fallback_writer : String,
+  progress : String,
+  history : String,
+  floor_text : String,
+) -> String {
+  let session = session_from(record, fallback_writer)
+  @entry.seed_progress(session, progress)
+  @entry.seed_history(session, history)
+  match @entry.trim(session, floor_text) {
+    @entry.HostTrim::HostTrimmed(dropped) =>
+      report_envelope(0, dropped, session)
+    @entry.HostTrim::HostTrimRefused(reason) => "error " + reason + "\n"
+  }
+}
+
+///|
+/// G04: merge an exchangeable snapshot — how a new device starts from a
+/// backup while keeping its own identity.  The envelope adds `dropped <n>`
+/// after `ok`.
+fn import_snapshot_of(
+  record : String,
+  fallback_writer : String,
+  progress : String,
+  history : String,
+  remote : String,
+) -> String {
+  let session = session_from(record, fallback_writer)
+  @entry.seed_progress(session, progress)
+  @entry.seed_history(session, history)
+  match session.receive_snapshot(remote) {
+    @moonbit-crdt.ReceiveResult::Merged =>
+      "ok\ndropped \{session.reset_dropped_edits()}\n" +
+      @entry.progress_text(session) +
+      "history " + @entry.history_payload(session) + "\n" +
+      "record\n" + session.save_local()
+    @moonbit-crdt.ReceiveResult::Rejected(e) => "error " + e.message() + "\n"
+  }
+}
+
+///|
+/// G04: answer with the version the requester's adapter can apply.
+fn sync_answer_for_of(
+  record : String,
+  fallback_writer : String,
+  request : String,
+  progress : String,
+  history : String,
+  peer_v2 : Bool,
+) -> String {
+  let session = session_from(record, fallback_writer)
+  @entry.seed_progress(session, progress)
+  @entry.seed_history(session, history)
+  @entry.sync_answer_for(
+    session,
+    request,
+    if peer_v2 {
+      @moonbit-crdt.CompactionCapable
+    } else {
+      @moonbit-crdt.CompactionCapabilityUnknown
+    },
+  )
+}
+
+///|
+/// G04: apply a reply and report what it did:
+///
+/// ```
+/// ok
+/// fallback <0|1>
+/// regressed <0|1>
+/// dropped <n>
+/// progress <writer> <seq>
+/// record
+/// <local record>
+/// ```
+///
+/// or `error <reason>`.  The retained change log is passed in because the
+/// dropped count is read from it; the host keeps its own copy, as with
+/// `moonSyncApply`.
+fn sync_apply_report_of(
+  record : String,
+  fallback_writer : String,
+  reply : String,
+  progress : String,
+  history : String,
+) -> String {
+  let session = session_from(record, fallback_writer)
+  @entry.seed_progress(session, progress)
+  @entry.seed_history(session, history)
+  match @entry.sync_apply_report(session, reply) {
+    @entry.SyncApplyReport::ReportApplied(report) =>
+      "ok\nfallback " +
+      (if report.fallback { "1" } else { "0" }) +
+      "\nregressed " +
+      (if report.regressed { "1" } else { "0" }) +
+      "\ndropped \{report.dropped_edits}\n" +
+      @entry.progress_text(session) +
+      "record\n" +
+      report.record
+    @entry.SyncApplyReport::ReportRejected(message) => "error " + message + "\n"
+  }
+}
+
+///|
 fn main {
   register_mutate(fn(
     record : String,
@@ -373,4 +625,84 @@ fn main {
   ) -> String {
     sync_seen_of(record, fallback_writer, writer, progress)
   })
+  register_compaction(
+    fn(
+      record : String,
+      fallback_writer : String,
+      progress : String,
+      adapter : String,
+    ) -> String {
+      device_report_of(record, fallback_writer, progress, adapter)
+    },
+    fn(record : String, fallback_writer : String) -> String {
+      snapshot_v2_of(record, fallback_writer)
+    },
+    fn(
+      record : String,
+      fallback_writer : String,
+      progress : String,
+      history : String,
+    ) -> String {
+      diagnostics_of(record, fallback_writer, progress, history)
+    },
+    fn(record : String, fallback_writer : String, progress : String) -> String {
+      candidate_of(record, fallback_writer, progress)
+    },
+    fn(
+      record : String,
+      fallback_writer : String,
+      progress : String,
+      roster : String,
+    ) -> String {
+      certify_of(record, fallback_writer, progress, roster)
+    },
+    fn(
+      record : String,
+      fallback_writer : String,
+      progress : String,
+      history : String,
+      barrier_text : String,
+    ) -> String {
+      compact_of(record, fallback_writer, progress, history, barrier_text)
+    },
+    fn(
+      record : String,
+      fallback_writer : String,
+      progress : String,
+      history : String,
+      floor_text : String,
+    ) -> String {
+      trim_history_of(record, fallback_writer, progress, history, floor_text)
+    },
+    fn(
+      record : String,
+      fallback_writer : String,
+      progress : String,
+      history : String,
+      remote : String,
+    ) -> String {
+      import_snapshot_of(record, fallback_writer, progress, history, remote)
+    },
+    fn(
+      record : String,
+      fallback_writer : String,
+      request : String,
+      progress : String,
+      history : String,
+      peer_v2 : Bool,
+    ) -> String {
+      sync_answer_for_of(
+        record, fallback_writer, request, progress, history, peer_v2,
+      )
+    },
+    fn(
+      record : String,
+      fallback_writer : String,
+      reply : String,
+      progress : String,
+      history : String,
+    ) -> String {
+      sync_apply_report_of(record, fallback_writer, reply, progress, history)
+    },
+  )
 }

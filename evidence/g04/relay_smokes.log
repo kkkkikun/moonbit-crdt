@@ -1,0 +1,20 @@
+# G04 relay-path smokes (host.js relay branch: hello frame, v2 reply acceptance)
+# date(UTC): 2026-12-21 14:16:38
+$ node tools/web_relay_smoke.cjs http://localhost:8765 <chrome>
+[ok] relay smoke: two writers converged through the relay
+[ok] relay smoke: offline edit invisible, reconnect converged
+[ok] relay smoke: SIGKILL restart, backoff reconnect, converged again
+[ok] relay smoke: passive reader converged, exchange settled
+     ids: ["relay-a@1","relay-a@3","relay-a@4","relay-b@2","relay-b@3"]
+# exit: 0
+$ node tools/web_cli_interop_smoke.cjs http://localhost:8765 <chrome>
+[ok] interop smoke: page card reached the CLI
+[ok] interop smoke: CLI add/rename/move reached the page
+[ok] interop smoke: browser and CLI converged to the same rows
+     rows: [{"column":"doing","id":"cli-x@2","title":"Renamed"},{"column":"todo","id":"web-x@1","title":"Card 1"}]
+# exit: 0
+$ node tools/cross_device_smoke.cjs http://localhost:8765 <chrome>
+[ok] cross-device smoke: relay outage, both sides edited, converged
+[ok] cross-device smoke: duplicate syncs and restart re-broadcast changed nothing
+     rows: [{"column":"todo","id":"cli-dev@2","title":"Card 2"},{"column":"todo","id":"cli-dev@3","title":"Card 3"},{"column":"todo","id":"web-dev@1","title":"Card 1"},{"column":"todo","id":"web-dev@3","title":"Card 3"}]
+# exit: 0

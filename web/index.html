@@ -38,6 +38,42 @@
     <span>recorded barrier, reason, dropped count and final fields:</span>
   </p>
   <pre id="recovery-preview"></pre>
+  <!-- G04: shown only with ?compact=1.  The operator supplies every device
+       report by hand; the engine refuses when one is missing. -->
+  <section id="compact-panel" hidden>
+    <h2>History compaction (G04)</h2>
+    <p>
+      A deleted card is reclaimed only after <strong>every</strong> device confirmed it saw the delete
+      and runs a v2 adapter.  Nothing here uses the online device list: collect one report per device,
+      paste them below, certify, then compact.
+    </p>
+    <pre id="diagnostics"></pre>
+    <p>
+      <button id="delete-first">Delete first card</button>
+      <button id="device-report">Show this device's report</button>
+      <button id="refresh-diag">Refresh diagnostics</button>
+    </p>
+    <pre id="device-report-out"></pre>
+    <p>
+      <label for="roster">Device reports (one <code>member</code> block per device):</label><br>
+      <textarea id="roster" rows="7" cols="82"
+        placeholder="member &lt;writer&gt; v2&#10;progress &lt;writer&gt; &lt;seq&gt;&#10;&#10;one block per device"></textarea>
+    </p>
+    <p>
+      <button id="certify">Certify</button>
+      <button id="compact" disabled>Compact</button>
+      <button id="trim">Trim change log to the certified floor</button>
+    </p>
+    <pre id="certify-result"></pre>
+    <pre id="compact-report"></pre>
+    <p>
+      <label for="backup-text">Import a snapshot on this device (how a new device starts from a backup;
+      it keeps its own writer identity):</label><br>
+      <textarea id="backup-text" rows="4" cols="82"></textarea>
+    </p>
+    <p><button id="import-backup">Import snapshot</button></p>
+    <p id="sync-report"></p>
+  </section>
   <script src="./app.js"></script>
   <script src="./host.js"></script>
   <script>

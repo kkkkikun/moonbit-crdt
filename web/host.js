@@ -36,6 +36,18 @@
 // request is answered with a reply plus, when the requester has seen changes
 // of some writer we have not, one targeted pull.  Reconnect follows RFC §5
 // (backoff + jitter, 1 s start, 30 s cap; `error replaced` stops the client).
+//
+// G04: certified compaction and capability-aware answers.
+//
+//   { kind: "hello", from, proto: 2 }     (sent before every request / pull)
+//
+// A peer is v2-capable once it announced `hello` with proto 2 or answered
+// with a v2 reply; such a requester gets the v2 reply (barrier lines, v2
+// payloads), any other requester gets the v1 reply a legacy adapter can
+// apply.  Old hosts ignore the unknown `hello` kind and the unknown relay
+// body, so they keep working unchanged.  The compaction panel (`?compact=1`)
+// never derives a roster from who is online: the operator pastes one device
+// report per device and the engine refuses when one is missing.
 
 (function () {
   const DB_PREFIX = "moonbit-crdt-web-";
@@ -44,7 +56,11 @@
   const PROGRESS_KEY = "progress";
   const HISTORY_KEY = "history";
   const WRITER_KEY = "moonbit-crdt.web.writer";
+  const DROPPED_KEY = "moonbit-crdt.web.dropped.";
   const CHANNEL = "moonbit-crdt-transport-v1";
+  // G04: the relay body of a capability announcement.  0.2.0 relay clients
+  // match request / pull / reply prefixes only, so they drop it silently.
+  const HELLO_BODY = "moonboard-hello-v2";
 
   const params = new URLSearchParams(location.search);
   const injected = params.get("writer") || "";
@@ -57,6 +73,8 @@
   const relayUrl = params.get("relay") || "";
   const relayToken = params.get("relaytoken") || "";
   const RELAY_ROOM = "web-board";
+  // G04: `?compact=1` shows the certified-compaction panel.
+  const compactEnabled = params.get("compact") === "1";
   // A targeted frame whose body starts with this carries a piggybacked sync
   // request (the BroadcastChannel third message, RELAY_RFC §6): the receiver
   // answers with a plain reply and nothing else, which terminates the pair.
@@ -67,6 +85,12 @@
   let dbPromise = null;
   let channel = null;
   let relay = null;
+  // G04: writers this host verified as v2-capable, the barrier the operator
+  // last certified on this device, and edits on deleted cards dropped by
+  // regression resets (kept across reloads; diagnostics only).
+  const peerV2 = new Set();
+  let pendingBarrier = "";
+  let droppedTotal = 0;
 
   function storeWriter(id) {
     try { localStorage.setItem(WRITER_KEY, id); } catch (e) {}
@@ -250,8 +274,9 @@
           transportStatus();
           status("relay joined " + relayUrl);
           // RFC §5: a (re)join broadcasts the own request, so the room's
-          // members answer and any missed changes arrive incrementally.
-          sendRequest();
+          // members answer and any missed changes arrive incrementally.  A
+          // new connection may reach peers that never saw our announcement.
+          announceAndRequest();
         } else if (frame.kind === "error") {
           console.log("[relay] error " + frame.reason);
           if (frame.reason === "replaced") {
@@ -303,10 +328,24 @@
         relay.send(relaySend(message.to, message.reply));
       } else if (message.kind === "pull") {
         relay.send(relaySend(message.to, PULL_HEADER + message.request));
+      } else if (message.kind === "hello") {
+        relay.send(relaySend(null, HELLO_BODY + " " + message.proto));
       }
       return;
     }
     if (channel) channel.postMessage(message);
+  }
+
+  // G04: tell the room which reply versions this adapter can apply.  Sent
+  // once per connection — on boot, on a relay (re)join and when the user
+  // switches the transport back on — not with every request: the relay
+  // allows 20 frames per second per connection, and a burst of extra frames
+  // would trip its rate limit and force a reconnect.  A peer that missed the
+  // announcement learns the capability from the v2 header of any reply, and
+  // a peer that joined later announces itself.
+  function announce() {
+    if (!online) return;
+    transportSend({ kind: "hello", from: myWriter, proto: 2 });
   }
 
   async function readState() {
@@ -357,15 +396,35 @@
       return { ok: false, error: envelope.trim() };
     }
     const progressLines = [];
-    let i = 1;
-    while (i < lines.length && lines[i].startsWith("progress ")) {
-      progressLines.push(lines[i]);
-      i = i + 1;
-    }
+    // G04: the report lines `moonSyncApplyReport`, `moonCompact`,
+    // `moonTrimHistory` and `moonImportSnapshot` add after `ok`.  A 0.2.0
+    // envelope has none of them and reports zeros.
+    const report = { fallback: 0, regressed: 0, dropped: 0, tombstones: 0, logEntries: 0 };
     let history = "";
-    if (i < lines.length && lines[i].startsWith("history ")) {
-      history = lines[i].slice("history ".length);
-      i = i + 1;
+    let card = "";
+    let i = 1;
+    for (; i < lines.length && lines[i] !== "record"; i = i + 1) {
+      const line = lines[i];
+      if (line.startsWith("progress ")) {
+        progressLines.push(line);
+      } else if (line.startsWith("history ")) {
+        history = line.slice("history ".length);
+      } else if (line.startsWith("card ")) {
+        card = line.slice("card ".length);
+      } else if (
+        line.startsWith("fallback ") ||
+        line.startsWith("regressed ") ||
+        line.startsWith("dropped ")
+      ) {
+        const parts = line.split(" ");
+        report[parts[0]] = Number(parts[1]);
+      } else if (line.startsWith("report ")) {
+        const parts = line.split(" ");
+        report.tombstones = Number(parts[2]);
+        report.logEntries = Number(parts[4]);
+      } else {
+        return { ok: false, error: "malformed apply envelope: " + line };
+      }
     }
     if (lines[i] !== "record") {
       return { ok: false, error: "malformed apply envelope" };
@@ -375,6 +434,8 @@
       record: lines.slice(i + 1).join("\n"),
       progress: progressLines.length ? progressLines.join("\n") + "\n" : "",
       history: history,
+      card: card,
+      report: report,
     };
   }
 
@@ -392,16 +453,43 @@
     }
   }
 
+  // G04: announce, then ask — the order matters, so the room knows our
+  // capability before it has to answer us.
+  function announceAndRequest() {
+    announce();
+    sendRequest();
+  }
+
+  // G04: a verified v2 requester gets the v2 reply; anyone else the v1 reply.
   async function answerRequest(message, withOwnRequest) {
     const state = await readState();
-    const reply = globalThis.moonSyncAnswer(
-      state.record, fallback, message.request, state.progress, state.history
+    const reply = globalThis.moonSyncAnswerFor(
+      state.record, fallback, message.request, state.progress, state.history,
+      peerV2.has(message.from)
     );
     const payload = { kind: "sync-reply", from: myWriter, to: message.from, reply: reply };
     if (withOwnRequest) {
       payload.request = globalThis.moonSyncRequest(state.record, fallback, state.progress);
     }
     transportSend(payload);
+  }
+
+  // G04: what the last applied reply did, for the diagnostics line.
+  function noteApply(report) {
+    if (report.dropped > 0) {
+      droppedTotal += report.dropped;
+      try { localStorage.setItem(DROPPED_KEY + myWriter, String(droppedTotal)); } catch (e) {}
+      status(
+        "sync: " + report.dropped + " edit(s) on deleted cards were dropped" +
+        " (total " + droppedTotal + ")"
+      );
+    }
+    const el = document.getElementById("sync-report");
+    if (el) {
+      el.textContent =
+        "last sync: fallback=" + report.fallback + " regressed=" + report.regressed +
+        " dropped=" + report.dropped + " total=" + droppedTotal;
+    }
   }
 
   // Parses the `have <writer> <seq>` lines of a sync request.
@@ -441,8 +529,8 @@
   // answered with a plain reply, closing the pair (see the header comment).
   async function answerRelayRequest(from, request) {
     const state = await readState();
-    const reply = globalThis.moonSyncAnswer(
-      state.record, fallback, request, state.progress, state.history
+    const reply = globalThis.moonSyncAnswerFor(
+      state.record, fallback, request, state.progress, state.history, peerV2.has(from)
     );
     transportSend({ kind: "sync-reply", from: myWriter, to: from, reply: reply });
     if (needsPull(request, state, myWriter)) {
@@ -451,10 +539,16 @@
     }
   }
 
-  async function applyReply(reply) {
+  // G04: applies a reply, learns the responder's capability from a v2 header
+  // and records what the reply did.  The retained change log stays the
+  // host's, as before: the engine reads it only to count dropped edits.
+  async function applyReply(from, reply) {
+    if (reply.startsWith("moonboard-sync-reply-v2")) peerV2.add(from);
     let outcome = null;
     const result = await updateState(function (previous) {
-      const envelope = globalThis.moonSyncApply(previous.record, fallback, reply, previous.progress);
+      const envelope = globalThis.moonSyncApplyReport(
+        previous.record, fallback, reply, previous.progress, previous.history
+      );
       outcome = parseApplyEnvelope(envelope);
       if (!outcome.ok) return null;
       return { record: outcome.record, progress: outcome.progress, history: previous.history };
@@ -463,9 +557,166 @@
       status("sync rejected: " + (outcome ? outcome.error : "unknown"));
       return;
     }
+    noteApply(outcome.report);
     if (result.next) {
       globalThis.moonRender(result.next.record, fallback, true);
     }
+    refreshDiagnosticsIfEnabled();
+  }
+
+  // --- G04: the certified-compaction panel (`?compact=1`) -------------------
+  // The operator drives every step: show this device's report, collect one
+  // report per device, certify, compact.  Nothing here looks at `peerV2` or
+  // at who is connected to build the roster.
+
+  function compactElement(id) {
+    return document.getElementById(id);
+  }
+
+  async function refreshDiagnostics() {
+    const state = await readState();
+    const text = globalThis.moonDiagnostics(
+      state.record, fallback, state.progress, state.history
+    );
+    const el = compactElement("diagnostics");
+    if (el) el.textContent = text;
+    return text;
+  }
+
+  // Keeps the panel's numbers honest after every stored change.
+  function refreshDiagnosticsIfEnabled() {
+    if (compactEnabled) refreshDiagnostics().catch(function () {});
+  }
+
+  async function showDeviceReport() {
+    const state = await readState();
+    // "v2": this adapter answers and applies v2 replies (verified by its
+    // own registration); the operator still decides whom to trust it for.
+    const report = globalThis.moonDeviceReport(state.record, fallback, state.progress, "v2");
+    const el = compactElement("device-report-out");
+    if (el) el.textContent = report;
+    try { await navigator.clipboard.writeText(report); } catch (e) {}
+  }
+
+  async function certify() {
+    const state = await readState();
+    // Pasting one report after another can lose the newline between them.
+    // Writer ids contain no spaces, so a `member` that does not start its
+    // line can only be that: put the newline back.  Labels and numbers are
+    // never touched, and the engine parser stays strict.
+    const roster = compactElement("roster").value.replace(/([^\n])(member )/g, "$1\n$2");
+    const reply = globalThis.moonCertify(state.record, fallback, state.progress, roster);
+    const result = compactElement("certify-result");
+    const compactButton = compactElement("compact");
+    if (reply.startsWith("authorized\n")) {
+      pendingBarrier = reply.slice("authorized\n".length);
+      result.textContent =
+        "authorized — barrier:\n" + (pendingBarrier || "(empty: nothing is covered yet)");
+      compactButton.disabled = pendingBarrier === "";
+    } else {
+      pendingBarrier = "";
+      result.textContent = reply.trim();
+      compactButton.disabled = true;
+    }
+  }
+
+  async function runReportOperation(label, transform) {
+    let outcome = null;
+    const result = await updateState(function (previous) {
+      const envelope = transform(previous);
+      outcome = parseApplyEnvelope(envelope);
+      if (!outcome.ok) return null;
+      return { record: outcome.record, progress: outcome.progress, history: outcome.history };
+    });
+    const target = compactElement("compact-report");
+    if (!outcome || !outcome.ok) {
+      target.textContent = label + " refused: " + (outcome ? outcome.error : "unknown") +
+        " (stored state unchanged)";
+      return null;
+    }
+    globalThis.moonRender(result.next.record, fallback, true);
+    return outcome.report;
+  }
+
+  async function compact() {
+    if (!pendingBarrier) return;
+    const barrier = pendingBarrier;
+    const report = await runReportOperation("compact", function (previous) {
+      return globalThis.moonCompact(
+        previous.record, fallback, previous.progress, previous.history, barrier
+      );
+    });
+    if (!report) return;
+    compactElement("compact-report").textContent =
+      "compact: tombstones=" + report.tombstones + " log_entries=" + report.logEntries;
+    pendingBarrier = "";
+    compactElement("compact").disabled = true;
+    await refreshDiagnostics();
+  }
+
+  async function trimLog() {
+    // Only what the last certification covered for this own writer.
+    const own = new RegExp("^barrier " + myWriter.replace(/[.*+?^${}()|[\]\\]/g, "\\$&") +
+      " (\\d+)$", "m").exec(pendingBarrier);
+    if (!own) {
+      compactElement("compact-report").textContent =
+        "trim: certify first; the barrier needs an entry for " + myWriter;
+      return;
+    }
+    const floor = own[1];
+    const report = await runReportOperation("trim", function (previous) {
+      return globalThis.moonTrimHistory(
+        previous.record, fallback, previous.progress, previous.history, floor
+      );
+    });
+    if (!report) return;
+    compactElement("compact-report").textContent =
+      "trim to " + myWriter + "@" + floor + ": log_entries=" + report.logEntries +
+      " tombstones=" + report.tombstones;
+    await refreshDiagnostics();
+  }
+
+  async function importBackup() {
+    const snapshot = compactElement("backup-text").value;
+    const report = await runReportOperation("import", function (previous) {
+      return globalThis.moonImportSnapshot(
+        previous.record, fallback, previous.progress, previous.history, snapshot
+      );
+    });
+    if (!report) return;
+    compactElement("compact-report").textContent =
+      "import: merged (dropped edits on deleted cards: " + report.dropped + ")";
+    if (report.dropped > 0) {
+      droppedTotal += report.dropped;
+      try { localStorage.setItem(DROPPED_KEY + myWriter, String(droppedTotal)); } catch (e) {}
+    }
+    await refreshDiagnostics();
+  }
+
+  function setupCompaction() {
+    const panel = compactElement("compact-panel");
+    if (!panel) return;
+    panel.hidden = false;
+    compactElement("delete-first").addEventListener("click", function () { mutate(3); });
+    compactElement("device-report").addEventListener("click", function () {
+      showDeviceReport().catch(function (error) { status("report error: " + error); });
+    });
+    compactElement("refresh-diag").addEventListener("click", function () {
+      refreshDiagnostics().catch(function (error) { status("diagnostics error: " + error); });
+    });
+    compactElement("certify").addEventListener("click", function () {
+      certify().catch(function (error) { status("certify error: " + error); });
+    });
+    compactElement("compact").addEventListener("click", function () {
+      compact().catch(function (error) { status("compact error: " + error); });
+    });
+    compactElement("trim").addEventListener("click", function () {
+      trimLog().catch(function (error) { status("trim error: " + error); });
+    });
+    compactElement("import-backup").addEventListener("click", function () {
+      importBackup().catch(function (error) { status("import error: " + error); });
+    });
+    refreshDiagnostics().catch(function () {});
   }
 
   async function boot() {
@@ -485,6 +736,14 @@
     document.getElementById("add").addEventListener("click", function () { mutate(0); });
     document.getElementById("rename").addEventListener("click", function () { mutate(1); });
     document.getElementById("move").addEventListener("click", function () { mutate(2); });
+
+    // G04: the dropped-edit diagnostic survives reloads; the panel is opt-in.
+    try {
+      droppedTotal = Number(localStorage.getItem(DROPPED_KEY + myWriter) || "0") || 0;
+    } catch (e) {
+      droppedTotal = 0;
+    }
+    if (compactEnabled) setupCompaction();
 
     const download = document.getElementById("download-trace");
     if (download) {
@@ -539,7 +798,9 @@
           if (relay) {
             relay.setOnline(online);
           } else if (online) {
-            sendRequest();
+            // Back after a pause: peers that reloaded meanwhile do not know
+            // this adapter yet.
+            announceAndRequest();
           }
         });
       }
@@ -556,8 +817,14 @@
           } else if (payload.startsWith(PULL_HEADER)) {
             answerRequest({ from: from, request: payload.slice(PULL_HEADER.length) }, false)
               .catch(function (error) { status("sync error: " + error); });
-          } else if (payload.startsWith("moonboard-sync-reply-v1")) {
-            applyReply(payload).catch(function (error) { status("sync error: " + error); });
+          } else if (payload.startsWith(HELLO_BODY)) {
+            // G04: the peer announced it applies v2 replies.
+            peerV2.add(from);
+          } else if (
+            payload.startsWith("moonboard-sync-reply-v1") ||
+            payload.startsWith("moonboard-sync-reply-v2")
+          ) {
+            applyReply(from, payload).catch(function (error) { status("sync error: " + error); });
           }
         });
         if (online) relay.setOnline(true);
@@ -567,12 +834,15 @@
           channel.onmessage = function (event) {
             const message = event.data;
             if (!online || !message || message.from === myWriter) return;
-            if (message.kind === "sync-request") {
+            if (message.kind === "hello") {
+              // G04: capability announcement; older kinds are unaffected.
+              if (message.proto >= 2) peerV2.add(message.from);
+            } else if (message.kind === "sync-request") {
               answerRequest(message, true).catch(function (error) {
                 status("sync error: " + error);
               });
             } else if (message.kind === "sync-reply" && message.to === myWriter) {
-              applyReply(message.reply)
+              applyReply(message.from, message.reply)
                 .then(function () {
                   if (message.request) return answerRequest(message, false);
                   return null;
@@ -580,7 +850,7 @@
                 .catch(function (error) { status("sync error: " + error); });
             }
           };
-          if (online) sendRequest();
+          if (online) announceAndRequest();
         } catch (error) {
           status("transport unavailable: " + error);
         }
@@ -601,6 +871,7 @@
       });
       globalThis.moonRender(result.next.record, fallback, true);
       await sendRequest();
+      refreshDiagnosticsIfEnabled();
     } catch (error) {
       const state = await readState().catch(function () { return { record: "" }; });
       globalThis.moonRender(state.record, fallback, false);
