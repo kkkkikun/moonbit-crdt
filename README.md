@@ -166,14 +166,10 @@ python3 tools/coverage_report.py --cases 2500 --seed 20261124
 Using it from another MoonBit project:
 
 ```sh
-moon add kkkkikun/moonbit-crdt@0.1.0
+moon add kkkkikun/moonbit-crdt@0.2.0
 ```
 
-`0.1.0` is the latest published version on mooncakes.io (see
-[CHANGELOG.md](CHANGELOG.md)); `0.2.0` is the release candidate under local
-verification and is **not yet published** (see `docs/CANDIDATE.md` and
-`docs/UPGRADE.md`). Once `0.2.0` is published, the command becomes
-`moon add kkkkikun/moonbit-crdt@0.2.0`.
+[0.2.0](https://github.com/kkkkikun/moonbit-crdt/releases/tag/v0.2.0) is available on Mooncakes. See [migration notes](CHANGELOG.md) for the change to `Board.deleted`.
 
 Tried it from a fresh directory? The ten-minute script is
 [`docs/TRIAL.md`](docs/TRIAL.md); please tell us how long it took and where
@@ -896,10 +892,10 @@ application, because a merge happens on every sync.
 
 | Benchmark | Time (mean ± σ) |
 |---|---|
-| `gcounter merge` (1000 entries) | **75.59 µs ± 4.05 µs** |
-| `orset merge` (1000 elements) | **194.13 µs ± 12.39 µs** |
-| `orset add` (1000 sequential adds) | **8.17 ms ± 954.85 µs** |
-| `lwwregister merge` (1000 keys) | **87.24 µs ± 2.66 µs** |
+| `gcounter merge` (1000 entries) | **81.78 µs ± 4.95 µs** |
+| `orset merge` (1000 elements) | **212.15 µs ± 15.25 µs** |
+| `orset add` (1000 sequential adds) | **8.81 ms ± 680.20 µs** |
+| `lwwregister merge` (1000 keys) | **98.88 µs ± 5.05 µs** |
 
 The benchmark names above are the ones `moon bench` prints. "1000 entries" means 1000
 distinct replica keys (one increment each) — a counter with a single key would make the

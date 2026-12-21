@@ -42,11 +42,9 @@ Install with `moon add kkkkikun/moonbit-crdt@0.1.0`.
 - Columns are ordered by `(column, card id)`; no drag-and-drop ordering.
 - External user trials have not happened yet.
 
-## 0.2.0 — 离线恢复、跨设备同步与历史压缩 (2026-12-16)
+## 0.2.0 — 离线恢复、跨设备同步与历史压缩 (2026-12-21)
 
-Install with `moon add kkkkikun/moonbit-crdt@0.2.0` once 0.2.0 is published
-(`0.1.0` is the current registry release; see `docs/CANDIDATE.md` and
-`docs/UPGRADE.md`).
+Install with `moon add kkkkikun/moonbit-crdt@0.2.0`.
 
 > 逐里程碑的详细记录见下方各 "Unreleased —" 开发记录。
 

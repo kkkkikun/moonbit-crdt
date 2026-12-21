@@ -1,6 +1,6 @@
 # 参赛候选（B05）
 
-状态日期：2026-12-21。`0.1.0` 已发布到 MoonBit registry 与 GitHub pre-release；`0.2.0` 候选已包含 G01–G03（v2 删除元数据、解码器优化、v2 独立参考模型）并完成发布前本地校验，**尚未发布**，发布动作待负责人确认。参赛方向为**新项目申报-参与季度评选**（已通过报名初审）；三分钟录像已由负责人降级为可选展示材料。
+0.2.0 已于 2026-12-21 发布。见[发布说明](RELEASE_NOTES_0.2.0.md)。下文为发布前准备记录。
 
 ## 1. 本地完成与实际公开状态
 
@@ -13,8 +13,8 @@
 | 三分钟录像 | 脚本与旁白已完成（[DEMO_SCRIPT.md](DEMO_SCRIPT.md)） | **已降级为可选展示材料**（负责人决定，非验收要求） | 需要时按脚本录制 |
 | 限制说明 | 已完成：§4 | 随仓库公开 | — |
 | 外部试用 | 材料已完成（[TRIAL.md](TRIAL.md)，含 §6.1 公开征集草稿与试用报告 issue 模板） | **未开始**：负责人直接邀请，或按 TRIAL §6.1 公开征集（B06） | 反馈到达后在此记录 |
-| registry 发布 | 0.2.0 候选就绪（`moon.mod` = 0.2.0） | **0.1.0 已发布**（2026-12-09）；0.2.0 待发布 | https://mooncakes.io/docs/kkkkikun/moonbit-crdt；0.1.0 消费者 `moon add` 实测运行输出 `3` |
-| GitHub Release | 0.2.0 候选包已打包 | **v0.1.0 pre-release 已公开**；v0.2.0 待发布 | 0.1.0 附件 SHA-256 `f11ba1c4…`；https://github.com/kkkkikun/moonbit-crdt/releases/tag/v0.1.0 |
+| registry 发布 | 已完成 | 0.2.0 | `moon add kkkkikun/moonbit-crdt@0.2.0` |
+| GitHub Release | 已完成 | v0.2.0 | [附件](https://github.com/kkkkikun/moonbit-crdt/releases/tag/v0.2.0) |
 | 赛事报名 | 已提交申报书 | **已通过报名初审**（新项目申报-参与季度评选） | [PROPOSAL.md](PROPOSAL.md)；组委会初审通过邮件 |
 
 ## 2. 候选包安装（空目录）
@@ -36,7 +36,7 @@ bash tools/candidate_install_smoke.sh <commit-sha|HEAD>
 候选包是源码归档，用于离线或固定源码验证；常规外部项目现在可以直接从 registry 安装（当前已发布版本 0.1.0）：
 
 ```sh
-moon add kkkkikun/moonbit-crdt@0.1.0
+moon add kkkkikun/moonbit-crdt@0.2.0
 ```
 
 registry 不可达时，再在 `moon.work` 中把解压目录和消费者模块并列为成员；workspace 会从本地目录解析。0.1.0 的 registry 空目录安装已实测（消费者运行输出 `3`）；0.2.0 发布后同一条命令改用 `@0.2.0`。
@@ -64,7 +64,7 @@ python3 -m http.server 8765 --directory web
 
 ## 4. 限制
 
-- 0.1.0 已发布到 registry，0.2.0 候选就绪待发布；registry 不可达时仍可用 workspace。
+- 0.2.0 已发布到 registry。
 - 浏览器传输在同一浏览器进程内通过 BroadcastChannel 交换增量同步消息（已接入库的增量同步并把变更日志与记录同事务持久化，见 QUICKSTART §8）；跨设备传输经 relay 已实现并验收（浏览器 `?relay=ws://…` 或 CLI + 浏览器两个副本断线期间各编辑一卡、重连后收敛，见 QUICKSTART §9–§10 与 `tools/cross_device_smoke.cjs`），尚未经真人试用。
 - 列内顺序固定按 `(列名, 卡片 ID)`；没有拖拽精确排序。
 - 历史压缩是宿主职责（S3）：只有认证屏障覆盖的墓碑与自有历史会被回收，屏障未满足时 `Session::compact` 整体拒绝；旧式 v1 墓碑永不回收（`docs/HISTORY_COMPACTION_RFC.md`）。
