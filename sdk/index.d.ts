@@ -1,8 +1,11 @@
-// Type definitions for the moonbit-crdt JS/TS SDK (S4-1).
+// Type definitions for the moonbit-crdt JS/TS SDK (S4-1, G04).
 //
 // The SDK is a thin wrapper over the MoonBit core library: the same merge
 // and sync semantics as the CLI and the browser host, driven by three
 // persisted strings (record, progress, history) the caller owns.
+//
+// G04 adds certified compaction.  The 0.2.0 surface is unchanged: the new
+// members are additive, and `toJSON()` keeps its three keys.
 
 export interface StoredSession {
   /** The local recovery record (writer identity, clock, board state). */
@@ -14,12 +17,92 @@ export interface StoredSession {
 }
 
 /**
+ * How far one replica has applied each writer's operations, as
+ * `progress <writer> <seq>` lines (the `progress` string of a stored
+ * session).
+ */
+export type ProgressText = string;
+
+/** `writer` -> highest applied sequence number. */
+export type Progress = Record<string, number>;
+
+/** The adapter capability the caller verified for one device. */
+export type AdapterCapability = "v2" | "v1" | "unknown";
+
+/**
+ * One device's confirmation for a certification (RFC §4.2).  `progress` is
+ * what that device reported — its own `progress` block or the same data as
+ * an object.  The operator supplies one report per device; nothing in the
+ * SDK infers a roster from who is online.
+ */
+export interface DeviceReport {
+  writer: string;
+  /** Verified adapter capability of the device; defaults to `"unknown"`. */
+  capability?: AdapterCapability;
+  progress: ProgressText | Progress;
+}
+
+/** `writer` -> certified sequence number. */
+export type Barrier = Record<string, number>;
+
+export interface CompactionReport {
+  /** Tombstones the certified barrier covered and the compaction removed. */
+  tombstones: number;
+  /** Own change-log entries removed up to the barrier or floor. */
+  logEntries: number;
+}
+
+export interface Certification {
+  /** True only when every known writer confirmed through a verified v2 adapter. */
+  authorized: boolean;
+  /** Empty when authorized; otherwise the reason reclamation must wait. */
+  reason: string;
+  /** The certified barrier; empty when refused. */
+  barrier: Barrier;
+  /** The barrier as `barrier <writer> <seq>` lines; empty when refused. */
+  barrierText: string;
+}
+
+/** What applying a reply did to this replica. */
+export interface ApplyReport {
+  /** The reply was one full snapshot rather than per-card changes. */
+  fallback: boolean;
+  /** This replica was below the reply's barrier and was reset (RFC §5.1). */
+  regressed: boolean;
+  /** Own post-barrier edits on deleted cards the reset discarded (RFC §5.3). */
+  droppedEdits: number;
+}
+
+export interface Diagnostics {
+  writer: string;
+  clock: number;
+  /** Tombstones the board currently carries. */
+  tombstones: number;
+  /** Entries in the retained change log. */
+  history: number;
+  /** Own watermarks; the writers that must confirm a compaction. */
+  progress: Progress;
+  /** The barrier this replica already compacted under. */
+  barrier: Barrier;
+}
+
+/**
  * A stateful handle on one board document.  Every mutation and sync call
  * updates the stored triple in place; persist it with `toJSON` whenever
  * you need to survive a restart.
  */
 export declare class Session {
   constructor(doc: string, writer: string);
+
+  /** This device's writer id. */
+  get writer(): string;
+  /**
+   * Own edits on deleted cards that regression resets discarded, added up
+   * over this session's lifetime (not persisted by `toJSON`).
+   */
+  droppedEdits: number;
+  /** The report of the last `applySync`/`applySyncReport`, or null. */
+  lastApply: ApplyReport | null;
 
   /** Creates a card and returns its stable id (`writer@time`). */
   createCard(title: string, column?: string): string;
@@ -34,19 +117,64 @@ export declare class Session {
   cardCount(): number;
   /** The exchangeable snapshot (v1) another replica can merge. */
   snapshot(): string;
+  /** The v2 exchangeable snapshot: carries the barrier and tombstone writers. */
+  snapshotV2(): string;
 
   /** The incremental sync request carrying this session's watermarks. */
   syncRequest(): string;
-  /** Answers another replica's request (v2 protocol). */
-  answerSync(request: string): string;
+  /**
+   * Answers another replica's request.  `peerCapability` is the capability
+   * the caller verified for that requester's adapter: `"v2"` (the 0.2.0
+   * behaviour and the default) gets the v2 reply, `"v1"` or `"unknown"` gets
+   * the v1 reply a legacy adapter can apply.  Omit it only when every peer
+   * is known to run 0.2.0 or later.
+   */
+  answerSync(request: string, peerCapability?: AdapterCapability): string;
   /** Applies a reply; throws on a rejected reply, leaving state untouched. */
   applySync(reply: string): void;
+  /**
+   * Applies a reply and reports what it did.  Throws on a rejected reply,
+   * leaving state untouched.
+   */
+  applySyncReport(reply: string): ApplyReport;
+
+  /** Writer, clock, tombstone and history counts, own progress and barrier. */
+  diagnostics(): Diagnostics;
+  /** This device's report for the operator (`capability` defaults to `"v2"`). */
+  deviceReport(capability?: AdapterCapability): string;
+  /** The barrier this replica may already assume (RFC §4.3); certify it first. */
+  compactionCandidate(): Barrier;
+  /**
+   * Turns device reports into a certified barrier, or refuses with the
+   * reason.  Never authorizes on a doubt and never changes the state.
+   */
+  certifyCompaction(members: DeviceReport[]): Certification;
+  /**
+   * Compacts under a certified barrier: reclaims the tombstones it covers
+   * and trims the own change log to it.  Throws on a refusal and leaves the
+   * state untouched.
+   */
+  compact(barrier: Barrier | string): CompactionReport;
+  /**
+   * Drops retained change-log entries up to `floor`.  No barrier is needed;
+   * pass only what the peers confirmed.
+   */
+  trimHistory(floor: number): CompactionReport;
+  /**
+   * Merges an exchangeable snapshot (v1 or v2) — the way a new device starts
+   * from a backup; it keeps its own writer identity.  Throws when the
+   * snapshot is rejected and leaves the state untouched.
+   */
+  importSnapshot(snapshot: string): { droppedEdits: number };
 
   /** The stored triple, for persistence across restarts. */
   toJSON(): StoredSession;
   /** Restores a session from a previously stored triple. */
   static fromJSON(stored: StoredSession): Session;
 }
+
+/** Adapter capability labels a device report may name. */
+export declare const CAPABILITIES: readonly AdapterCapability[];
 
 /**
  * The raw functional API registered by the MoonBit bundle.  Every function
@@ -99,4 +227,70 @@ export declare const raw: {
   syncRequest(record: string, progress: string): string;
   syncAnswer(record: string, progress: string, history: string, request: string): string;
   syncApply(record: string, progress: string, reply: string): string;
+
+  // --- G04: certified compaction -------------------------------------------
+  /** v2 exchange snapshot, or "" for an undecodable record. */
+  snapshotV2(record: string): string;
+  /**
+   * `writer`, `clock`, `tombstones`, `history` lines, then the progress
+   * block and `barrier <writer> <seq>` lines; `error undecodable record`.
+   */
+  diagnostics(record: string, progress: string, history: string): string;
+  /** `barrier <writer> <seq>` lines of the candidate barrier, or "". */
+  compactionCandidate(record: string, progress: string): string;
+  /** `member <writer> <capability>` plus the own progress block, or "". */
+  deviceReport(record: string, progress: string, capability: string): string;
+  /**
+   * `authorized\nbarrier <writer> <seq>…` or one `refused <reason>` line.
+   * The record is not modified.
+   */
+  certify(record: string, progress: string, roster: string): string;
+  /**
+   * Mutation envelope with `report tombstones <n> log_entries <m>` after
+   * `ok`, or `error <reason>` with the triple untouched.
+   */
+  compact(
+    record: string,
+    progress: string,
+    history: string,
+    barrierText: string,
+  ): string;
+  /** Same envelope as `compact` for a change-log trim to `floorText`. */
+  trimHistory(
+    record: string,
+    progress: string,
+    history: string,
+    floorText: string,
+  ): string;
+  /**
+   * Mutation envelope with `dropped <n>` after `ok`, or `error <reason>`
+   * with the triple untouched.
+   */
+  importSnapshot(
+    record: string,
+    progress: string,
+    history: string,
+    snapshot: string,
+  ): string;
+  /**
+   * v2 reply for a verified `"v2"` peer; v1 reply for `"v1"`, `"unknown"`
+   * or any other label.
+   */
+  syncAnswerFor(
+    record: string,
+    progress: string,
+    history: string,
+    request: string,
+    peer: string,
+  ): string;
+  /**
+   * `ok\nfallback <0|1>\nregressed <0|1>\ndropped <n>\n<progress>record\n<record>`
+   * or `error <reason>`.
+   */
+  syncApplyReport(
+    record: string,
+    progress: string,
+    history: string,
+    reply: string,
+  ): string;
 };

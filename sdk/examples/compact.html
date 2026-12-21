@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>moonbit-crdt SDK — certified compaction (browser)</title>
+</head>
+<body>
+  <h1>moonbit-crdt SDK · certified compaction in a browser page (G04)</h1>
+  <pre id="out">running…</pre>
+  <script type="module">
+    import { Session } from "../index.js";
+    import { runCompactionExample } from "./compact_flow.js";
+
+    const out = document.getElementById("out");
+    const check = (condition, message) => {
+      if (!condition) throw new Error(`check failed: ${message}`);
+    };
+    const equal = (actual, expected, message) => {
+      const same = JSON.stringify(actual) === JSON.stringify(expected);
+      if (!same) throw new Error(`${message}: got ${JSON.stringify(actual)}, expected ${JSON.stringify(expected)}`);
+    };
+    try {
+      out.textContent = runCompactionExample(Session, check, equal).join("\n");
+    } catch (error) {
+      out.textContent = `error: ${error && error.message ? error.message : error}`;
+      throw error;
+    }
+  </script>
+</body>
+</html>

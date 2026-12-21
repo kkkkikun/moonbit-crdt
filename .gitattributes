@@ -1,1 +1,3 @@
 docs/*.log whitespace=-trailing-space
+# Board render lines end with a tab (empty tags column); keep evidence logs verbatim.
+evidence/g04/*.log whitespace=-trailing-space

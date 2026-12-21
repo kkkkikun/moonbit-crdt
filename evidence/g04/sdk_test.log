@@ -1,0 +1,6 @@
+# G04 host contract tests — SDK core package
+# date(UTC): 2026-12-21 14:20:03  moon: moon 0.1.20261126  python: Python 3.10.12
+$ moon test --target js cmd/sdk/core   (forced recompile so warnings are printed)
+Total tests: 13, passed: 13, failed: 0.
+# warnings: 65 (65 are test_unqualified_package in the pre-existing core_test.mbt, same as main@23c3c29; compact_test.mbt adds none)
+# exit: 0
