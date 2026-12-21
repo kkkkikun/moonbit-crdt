@@ -38,11 +38,11 @@ moon test
 moon run cmd/board
 moon run cmd/trace
 
-# 4) 独立消费者（registry 当前公开版 0.1.0）
+# 4) 公开包独立消费者
 #    空目录直接 moon add 会报 not in a Moon project；先 moon new consumer
 #    （或照 docs/QUICKSTART.md §2 手写 moon.mod），再：
-#    cd consumer && moon add kkkkikun/moonbit-crdt@0.1.0
-#    （0.2.0 尚未发布；发布后把版本改为 @0.2.0）
+#    cd consumer && moon add kkkkikun/moonbit-crdt@0.2.0
+
 #    然后按 QUICKSTART §2 写 moon.pkg 与 main.mbt，moon run .
 #    预期视图：todo	C@1	Consumer card v2
 #    registry 不可达时，改用 QUICKSTART §2 的 workspace 方式。
@@ -85,7 +85,7 @@ python3 -m http.server 8765 --directory web
 ## 5.1 常见卡点与已实测处理
 
 - `moon: command not found`：按 QUICKSTART §1 安装，并把 `$HOME/.moon/bin` 加入 `PATH`；记录 `moon version --all`（本轮基线为 `0.1.20261126`）。
-- `moon add kkkkikun/moonbit-crdt@0.2.0` 失败：0.2.0 尚未正式发布时这是预期现象（registry 当前公开 `0.1.0`，先用 `@0.1.0` 或按 QUICKSTART §2 用候选包/workspace 验证 0.2.0）；发布后先确认 registry 可达与包名拼写，仍失败时按 QUICKSTART §2 用 `moon.work` 把解压目录与消费者模块并列，`@version` 在 workspace 内会被忽略。
+- 安装失败时核对包名与网络，执行 `moon update` 后重试。请分别记录 registry 与本地 workspace 结果。
 - 端口 8765 被占用：换端口，例如 `python3 -m http.server 8766 --directory web`，并同步修改浏览器地址；浏览器自动化是可选项，手工双端操作即可。
 - 在 WSL 内启动 Windows Chrome 做 Playwright 自动化会报远程调试管道错误：改为在 Windows 侧运行 Node/Chrome，访问 WSL 的静态服务；试用本身不需要这一步。
 - 重复解压后出现旧 `_build` 或临时目录混用：删掉旧目录，从空的解压目录重新开始。
@@ -108,7 +108,7 @@ python3 -m http.server 8765 --directory web
 
 ## 6.1 没有现成人选时：公开征集与定向接触（草稿，供负责人发送）
 
-> 注意：以下征集草稿以 `0.2.0` 已正式发布为前提；当前 `0.2.0` 仍是本地候选、未发布，未经负责人授权不得发送或联系外部人员。发布前如要进行试用，只能使用候选包或 registry 当前公开的 `0.1.0`。
+> 公开包已发布。草稿供负责人按需使用。
 
 负责人不认识 MoonBit 开发者时，把“邀请两位”换成公开征集加定向接触，目标不变：一位不向实施者提问就能跑通 §3 的人。下面的渠道来自 2026-12-16 的检索，发送前请在 MoonBit 官网页脚核对入口。只有真人交回的试用报告才计入 §7；作者自己或 AI 代理跑脚本只算自测，不算外部反馈。
 
@@ -125,7 +125,7 @@ python3 -m http.server 8765 --directory web
 >
 > 做离线或多设备同步的 MoonBit 项目可以试试：看板引擎支持增量同步、跨设备 relay、历史压缩，以及“旧备份在新版本恢复后哪条编辑被丢弃、为什么”的可解释轨迹。这是 2026 MoonBit 黑客松的参赛项目。
 >
-> - 安装：`moon add kkkkikun/moonbit-crdt@0.2.0`（0.2.0 发布后；当前 registry 为 0.1.0；目录需已是一个 MoonBit 模块）
+> - 安装：在独立模块执行 `moon add kkkkikun/moonbit-crdt@0.2.0`。
 > - 步骤：[试用脚本](https://github.com/kkkkikun/moonbit-crdt/blob/main/docs/TRIAL.md)第 3 节，不需要问作者
 > - 想知道：你的系统和 `moon version --all`、跑通用了多久、第一个卡在哪；可以直接用[试用报告模板](https://github.com/kkkkikun/moonbit-crdt/issues/new?template=trial-report.md)
 >
@@ -137,7 +137,7 @@ python3 -m http.server 8765 --directory web
 >
 > If your MoonBit project needs offline or multi-device sync, please try it: incremental sync, a forwarding relay, history compaction, and a replayable trace that explains which edit a restored old backup loses and why. This is a 2026 MoonBit Hackathon entry.
 >
-> - Install: `moon add kkkkikun/moonbit-crdt@0.2.0` after 0.2.0 is published (0.1.0 is the current registry version; inside an existing MoonBit module)
+> - Install with `moon add kkkkikun/moonbit-crdt@0.2.0` inside a MoonBit module.
 > - Steps: section 3 of the [trial script](https://github.com/kkkkikun/moonbit-crdt/blob/main/docs/TRIAL.md); no need to ask the author anything
 > - We want to know: your OS and `moon version --all`, how long it took, and where you got stuck. There is a [trial report template](https://github.com/kkkkikun/moonbit-crdt/issues/new?template=trial-report.md).
 >

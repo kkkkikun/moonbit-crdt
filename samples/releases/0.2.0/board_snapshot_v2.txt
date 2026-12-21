@@ -1,0 +1,10 @@
+moonbit-crdt-board-snapshot
+version 2
+doc registry-demo
+clock 2
+card A@1
+title 2 0 A Registry%20v2
+column 1 0 A todo
+taglive formal B#0
+tagcount B 1
+end

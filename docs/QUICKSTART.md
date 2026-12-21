@@ -41,10 +41,10 @@ todo	A@4	Second
 优先从 MoonBit registry 安装（目录需已是一个 MoonBit 模块：先 `moon new consumer` 或手写 `moon.mod`，否则 `moon add` 报 `not in a Moon project`；2026-12-11 实测）：
 
 ```sh
-moon add kkkkikun/moonbit-crdt@0.1.0
+moon add kkkkikun/moonbit-crdt@0.2.0
 ```
 
-registry 当前公开版本是 `0.1.0`；仓库的 `0.2.0` 是本地候选、尚未发布（见 `docs/CANDIDATE.md`；`moon add kkkkikun/moonbit-crdt@0.2.0` 目前返回 no version）。0.2.0 正式发布后再把命令改为 `@0.2.0`；发布前可用下方候选包与 workspace 验证 0.2.0 功能。
+公开版 0.2.0 可从 Mooncakes 安装。请在 workspace 外运行 `moon tree` 核对实际解析版本。
 
 如果所在环境无法访问 registry（离线或只配置了镜像），把本仓库和一个空消费模块放进同一个 workspace；workspace 会用本地源码代替 registry。
 
@@ -137,7 +137,7 @@ todo	C@1	Consumer card v2
 
 （同样省略了空标签列末尾的制表符。）
 
-注意：`@version` 在 workspace 内被忽略，依赖从本地源码解析；这是 registry 不可达或验证 0.2.0 候选时的本地替代方式。registry 可达时，外部项目当前用 `moon add kkkkikun/moonbit-crdt@0.1.0`；0.2.0 正式发布后再改用 `@0.2.0`。
+workspace 内的本地源码优先于 registry。正式安装请在独立模块执行 `moon add kkkkikun/moonbit-crdt@0.2.0`。
 
 ## 3. 浏览器宿主（B01–B03）
 
@@ -245,7 +245,7 @@ python3 tools/trace_diff.py --cases 200 --seed 20261124 \
 - 列内顺序按 `(列名, 卡片 ID)` 稳定排序，尚未提供拖拽精确排序。
 - 浏览器宿主已接入库的增量同步（见 §8）；跨设备传输经 relay 已实现并验收（浏览器 + CLI 两个副本，断线期间各编辑一卡，重连后收敛；`tools/cross_device_smoke.cjs` 输出 `[ok] cross-device smoke`，2026-12-11 实测），尚未经真人试用。
 - 变更日志在调用 `Session::forget_history` 前会持续增长；历史压缩由宿主认证屏障触发（§8 与 `docs/HISTORY_COMPACTION_RFC.md`）：只回收屏障覆盖的墓碑与自有历史，屏障外永不回收，旧式 v1 墓碑不回收。
-- 外部接入当前使用 registry 公开版 `0.1.0`；`0.2.0` 仍是待发布候选（发布后切换 `@0.2.0`），registry 不可达或验证候选时用 workspace/候选包。真人试用尚未发生。
+- 外部接入使用 Mooncakes 0.2.0。真人试用仍待反馈。
 
 ## 7. 全量基线（C01）
 

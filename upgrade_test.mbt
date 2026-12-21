@@ -58,6 +58,26 @@ test "D01: a v1 legacy snapshot is read by a new writer and survives a restart" 
     None => panic()
   }
   assert_eq(again.encode_snapshot(), encoded)
+  // Public 0.2.0 registry export, samples/releases/0.2.0/board_snapshot_v2.txt.
+  let published = "moonbit-crdt-board-snapshot\nversion 2\ndoc registry-demo\nclock 2\ncard A@1\ntitle 2 0 A Registry%20v2\ncolumn 1 0 A todo\ntaglive formal B#0\ntagcount B 1\nend\n"
+  let board_v2 = match @moonbit-crdt.decode_snapshot(published).board() {
+    Some(b) => b
+    None => panic()
+  }
+  let imported = @moonbit-crdt.Session::start(
+    board_v2,
+    @moonbit-crdt.ReplicaIdentity::new("C", 0L),
+  )
+  assert_eq(imported.view().render(), "todo\tA@1\tRegistry v2\tformal")
+  assert_true(imported.move_card("A@1", "done"))
+  let saved = match @moonbit-crdt.decode_local(imported.save_local()).record() {
+    Some(r) => r
+    None => panic()
+  }
+  let restored = @moonbit-crdt.Session::restore(saved)
+  assert_true(restored.receive_snapshot(published).is_ok())
+  assert_eq(restored.view().render(), "done\tA@1\tRegistry v2\tformal")
+  assert_eq(restored.create_card("Next", "todo"), "C@4")
   // The real 0.1.0 registry snapshot decodes to the same user-visible state.
   let release = match @moonbit-crdt.decode_snapshot(RELEASE_0_1_0_SNAPSHOT).board() {
     Some(b) => b
