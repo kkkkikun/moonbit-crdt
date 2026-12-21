@@ -300,13 +300,16 @@ function waitForCards(page, count) {
     "browser preview must show the expected concrete field"
   );
 
+  const script = path.join(__dirname, 'b04_browser_check.sh');
+  const windows = process.platform === 'win32';
   const check = spawnSync(
-    "wsl.exe",
-    ["-d", "Ubuntu-22.04", "--", "bash",
-      toWslPath(path.join(__dirname, "b04_browser_check.sh")),
-      toWslPath(downloaded)],
-    { encoding: "utf8", timeout: 120000 }
+    windows ? 'wsl.exe' : 'bash',
+    windows
+      ? ['-d', 'Ubuntu-22.04', '--', 'bash', toWslPath(script), toWslPath(downloaded)]
+      : [script, downloaded],
+    { encoding: 'utf8', timeout: 120000 }
   );
+  if (check.error) throw check.error;
   assert.strictEqual(check.status, 0, check.stderr || check.stdout);
   assert.strictEqual(check.stdout.trim(), preview,
     "browser preview, CLI replay and Python reference must agree");
