@@ -181,19 +181,21 @@ F 组原计划如下，当前批次以 G 组为准。等待外部操作时直接
 
 ### 下轮候选（独立评审后再排期）
 
-- [ ] **G04** 浏览器和 SDK 接入认证与回收，覆盖缺确认、未知能力及旧备份。
+- [x] **G04** 浏览器和 SDK 接入认证与回收，覆盖缺确认、未知能力及旧备份。
   - 启动记录（2026-12-21，分支 `feat/g04-g05-certify-stress`，基线 `main@23c3c29`：`moon check` 通过、`moon test` 101/101、`build_sdk.sh`/`build_web.sh` 通过且工作区干净）。输入：`certify.mbt`、`certify_test.mbt`、`compaction_test.mbt`、`sync.mbt` 的现有核心能力，以及 `cmd/sdk/core`、`cmd/web`、`web/host.js`、`sdk/index.js`、`sdk/index.d.ts`。预期可观察结果：经 SDK 与浏览器宿主可以走完「成员确认 → 认证 → 压缩回收 → 落后副本全量恢复并重置 → 回到增量同步」，缺任一必要确认或对端能力未知/v1 时拒绝回收且状态字节不变。
-  - [ ] G04-1 完整确认回收：进度表与继承屏障中的每个写者都有成员报告、全部为 v2 能力且进度覆盖删除序号时，认证给出屏障，压缩回收被覆盖的墓碑并裁剪日志，报告回收数；视图仍显示存活卡。
-  - [ ] G04-2 缺确认拒绝：缺任一已知写者的报告即拒绝并点名该写者；成员进度落后时屏障低于删除序号，墓碑保留、卡片仍不可见；拒绝或未回收时导出快照与拒绝前逐字节相同。
-  - [ ] G04-3 未知能力与 v1 降级：对端能力未知或为 v1 时宿主用 v1 应答（不含 `compact` 行与 v2 负载），认证拒绝（原因含 `unknown` 或 `v1`），不回收墓碑；双方仍经 v1 增量同步收敛。
-  - [ ] G04-4 裁剪后全量恢复：历史裁剪或压缩后，落后副本的请求得到一次 `fallback 1` 与全量快照并应用成功。
-  - [ ] G04-5 恢复后回到增量：重置后的下一次交换为 `fallback 0` 且不含 `snapshot`。
-  - [ ] G04-6 旧备份不复活：旧备份在新设备导入、离线改名已删卡后合并，已删卡在双方均不可见。
-  - [ ] G04-7 存活卡编辑保留：同一轨迹里存活卡的离线新标题与另一端移动的新列同时保留。
-  - [ ] G04-8 冲突编辑诊断：被删卡上被丢弃的编辑数可从 SDK 与宿主读出。
-  - [ ] G04-9 身份语义：保存→重启保持原身份、编号不复用；新设备导入快照得到独立身份，合并后双方字段正确且可继续写入。
-  - [ ] G04-10 兼容与示例：0.2.0 已有 SDK 函数、信封与传输消息字节不变，只新增函数/字段；MoonBit（`cmd/sdk/core` 测试与 `cmd/certify`）、Node（`sdk/examples/`）、浏览器（`web/` + `tools/web_smoke.cjs`）各有一份实际调用示例并通过。
-  - 约束：不得凭在线连接列表推断完整写者集合（成员报告须由使用者显式提供）；不得未经宿主可信认证自动回收墓碑。
+  - [x] G04-1 完整确认回收：进度表与继承屏障中的每个写者都有成员报告、全部为 v2 能力且进度覆盖删除序号时，认证给出屏障，压缩回收被覆盖的墓碑并裁剪日志，报告回收数；视图仍显示存活卡。验收：`cmd/web/entry/compact_test.mbt` “a complete v2 roster authorizes…” 得到 `barrier A 4 / B 2 / C 3`、回收 1 个墓碑与 2 条日志，视图仍是 Y、W；`cmd/sdk/core/compact_test.mbt` 与 `node sdk/examples/compact.mjs`（`tombstones=1`）、`evidence/g04/web_smoke.log` certify smoke（`tombstones=1`，存储的快照带 `compact` 行、不再带 `del`）。
+  - [x] G04-2 缺确认拒绝：缺任一已知写者的报告即拒绝并点名该写者；成员进度落后时屏障低于删除序号，墓碑保留、卡片仍不可见；拒绝或未回收时导出快照与拒绝前逐字节相同。验收：entry “a missing report, a legacy or unknown adapter and a typo all refuse without changing a byte” 与 “a stale report authorizes a lower barrier that keeps the tombstone”（屏障降到 `A 1`，回收 0，`del A@1 A 4` 仍在）；SDK 同名用例；浏览器精确断言 `refused no confirmation from writer k-b…`，名册为空、拼写错误均拒绝且快照字节不变。
+  - [x] G04-3 未知能力与 v1 降级：对端能力未知或为 v1 时宿主用 v1 应答（不含 `compact` 行与 v2 负载），认证拒绝（原因含 `unknown` 或 `v1`），不回收墓碑；双方仍经 v1 增量同步收敛。验收：entry “an unknown or v1 requester gets the v1 reply…”、SDK “syncAnswerFor degrades to the v1 reply…”（逐字相同的 v1 应答、未识别标签按未知处理、`answerSync` 仍回 v2）；浏览器断言未公告能力的 `legacy-x` 只收到 `moonboard-sync-reply-v1`，公告过的对端收到 v2；`web_cli_interop_smoke.cjs`（CLI 对端）通过。
+  - [x] G04-4 裁剪后全量恢复：历史裁剪或压缩后，落后副本的请求得到一次 `fallback 1` 与全量快照并应用成功。验收：entry “after compaction a lagging replica gets one full snapshot…”；entry 与 SDK 的 “trimming the change log sends a lagging peer one full snapshot…”。
+  - [x] G04-5 恢复后回到增量：重置后的下一次交换为 `fallback 0` 且不含 `snapshot`。验收：同上用例的第二次交换；浏览器 `the exchange after the reset is incremental`（恰一条 `change`）。
+  - [x] G04-6 旧备份不复活：旧备份在新设备导入、离线改名已删卡后合并，已删卡在双方均不可见。验收：entry “an old backup restored on a new device does not resurrect the deleted card…”；SDK 同名用例；浏览器设备 D 重连后 `k-a@1` 与 `Renamed` 均不出现。
+  - [x] G04-7 存活卡编辑保留：同一轨迹里存活卡的离线新标题与另一端移动的新列同时保留。验收：上述用例断言视图为 `done\tB@2\tY2`（离线标题 + 另一端的列），浏览器为 `doing\tk-a@3\tCard 1`。
+  - [x] G04-8 冲突编辑诊断：被删卡上被丢弃的编辑数可从 SDK 与宿主读出。验收：`dropped 1` 经 `sync_apply_report`、`Session.applySyncReport` 与宿主 `#sync-report`（`fallback=1 regressed=1 dropped=1`）读出；SDK 测试发现并修复了未装载保留日志时计数为 0 的缺口（`syncApplyReport` 增加 `history` 参数）。
+  - [x] G04-9 身份语义：保存→重启保持原身份、编号不复用；新设备导入快照得到独立身份，合并后双方字段正确且可继续写入。验收：entry “a restarted device keeps its identity…”（`A@5`、`E@4`）与 SDK 同名用例；浏览器 D 重开后仍是 `k-d`，新卡 `k-d@5` 到达 A。
+  - [x] G04-10 兼容与示例：0.2.0 已有 SDK 函数、信封与传输消息字节不变，只新增函数/字段；MoonBit（`cmd/sdk/core` 测试与 `cmd/certify`）、Node（`sdk/examples/`）、浏览器（`web/` + `tools/web_smoke.cjs`）各有一份实际调用示例并通过。验收：`sdk/examples/minimal.mjs` 未改动且通过；`web_smoke.cjs` 原五段原样通过；`web_relay_smoke`、`cross_device_smoke`、`web_cli_interop_smoke` 通过；新增 entry 7 例、SDK 7 例、`sdk/examples/compact.mjs`、`sdk/examples/compact.html`、certify smoke。
+  - 约束：不得凭在线连接列表推断完整写者集合（成员报告须由使用者显式提供）；不得未经宿主可信认证自动回收墓碑。落实：压缩面板的名册只来自使用者粘贴的设备报告，代码不读取 `peerV2` 或连接列表；引擎在任一已知写者缺报告时拒绝。
+  - 验收记录（2026-12-21，WSL `moon 0.1.20261126`、Windows Node v22.21.0 + Chrome 159.0.8154.108、WSL 静态服务）：`moon check`、`moon check --target js cmd/web`、`moon check --target js cmd/sdk`、`moon check --target native` 通过（`evidence/g04/checks.log`）；`moon test --target js cmd/web/entry` 15/15、`moon test --target js cmd/sdk/core` 13/13（`evidence/g04/entry_test.log`、`sdk_test.log`）；`node sdk/examples/{minimal,compact}.mjs` RC=0（`sdk_node_examples.log`）；`tools/web_smoke.cjs` 六段、`tools/sdk_smoke.cjs` 两段、relay 路径三份冒烟 9 段 `[ok]`（`web_smoke.log`、`sdk_smoke.log`、`relay_smokes.log`）；根套件 101/101 与一致性门禁不变（代码指纹 `274740da…` 未变，G04 不触及测量输入）。
+  - 顺带发现并修复：① 0.2.0 SDK 包把删除注册为 `deleteCard`，JS 侧 `Session.deleteCard()` 一直抛 `TypeError`（HEAD 构建实测复现），现按文档名注册 `delete` 并保留别名；② 0.2.0 宿主的 relay 分支丢弃 `moonboard-sync-reply-v2` 应答，现同时接受；③ 能力公告最初随每个请求发送，使 relay 连接超出 20 帧/秒限速并触发重连（`web_cli_interop_smoke` 4 次中 1 次失败，HEAD 对照 3/3 通过），改为每次连接只公告一次后 4/4 通过。契约说明见 `docs/SYNC_DELETE_METADATA.md` §7。
 - [ ] **G05** 多副本断网、重复乱序、压缩、崩溃重启与备份回滚联合压力测试。
   - 启动记录（2026-12-21，同上分支与基线）。输入：`tools/reference_v2.py`、`tools/v2_diff.py`、`tools/v2_fault_injection.py`、`cmd/trace`、`sync_stress_test.mbt`、`cmd/growth`。预期可观察结果：固定种子的多副本联合故障轨迹可以重复运行并与独立模型逐检查点一致，失败保留种子、原始与缩减轨迹，三层矩阵各有固定命令。
   - [ ] G05-1 联合故障轨迹：可重复运行的多副本轨迹生成器，覆盖 3、5、10 个副本，不同离线持续时间，重复、乱序、延迟与丢失消息，保存后退出与进程重启，旧备份恢复与独立设备导入，历史裁剪与认证墓碑回收，增量同步与快照回退交替，恢复后再次写入与合并。

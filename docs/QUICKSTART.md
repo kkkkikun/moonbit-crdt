@@ -339,3 +339,51 @@ NODE_PATH=<playwright-core-node_modules> node tools/web_smoke.cjs http://localho
 ```
 
 `web_relay_smoke.cjs` 需要本机先起 relay（127.0.0.1:18090）与静态服务；CLI 真 relay 烟测步骤见 `docs/TASKS.md` E02 下 #12 的进展记录。
+
+## 11. 宿主认证接入 SDK 与浏览器（G04）
+
+公开 MoonBit API 仍是 0.2.0 的那一套；本节全部是 SDK 与浏览器宿主的新增入口，契约见 `docs/SYNC_DELETE_METADATA.md` §7。名册只来自使用者显式提供的设备报告，不看在线列表。
+
+```bash
+# 1. SDK：构建并运行 Node 示例（拒绝 / 回收 / 旧备份恢复，逐步断言具体值）
+bash tools/build_sdk.sh
+node sdk/examples/minimal.mjs
+node sdk/examples/compact.mjs          # sdk/examples/compact.html 在浏览器里跑同一流程
+
+# 2. 契约本身：浏览器入口包与 SDK 核心包（js 目标，数量由 CI 断言）
+moon test --target js cmd/web/entry    # 15
+moon test --target js cmd/sdk/core     # 13
+
+# 3. 浏览器：压缩面板与认证冒烟（原五段 + certify smoke）、SDK 两页冒烟
+bash tools/build_web.sh
+python3 -m http.server 8765 --bind 127.0.0.1 --directory web &
+python3 -m http.server 8766 --bind 127.0.0.1 --directory sdk &
+NODE_PATH=<playwright-core-node_modules> node tools/web_smoke.cjs http://127.0.0.1:8765 "<chrome>"
+NODE_PATH=<playwright-core-node_modules> node tools/sdk_smoke.cjs http://127.0.0.1:8766 "<chrome>"
+```
+
+手动走一遍（标签 A：`http://localhost:8765/?writer=a&sync=1&compact=1`，标签 B 换成 `writer=b`）：
+
+1. A 点 **Add card**，B 同步后出现同一张卡。A 点 **Delete first card**，B 同步后卡消失，A 的诊断显示 `tombstones 1`。
+2. 两边各点 **Show this device's report**，把两份报告粘进 A 的名册框。只粘 A 自己 → **Certify** 显示 `refused no confirmation from writer b: …`，**Compact** 保持禁用；把 B 的 `v2` 改成 `unknown` 或 `v1` → 同样拒绝，状态字节不变。
+3. 两份都是 `v2` → `authorized`，**Compact** 可用。点下去：`tombstones=1`，诊断变为 `tombstones 0` 并出现 `barrier` 行。把 B 报告里的 `progress a 2` 改成 `progress a 1`（过期确认）再认证，压缩会得到 `tombstones=0`。
+4. 新标签 D：`?writer=d&compact=1`（先不带 `sync=1`），把第 1 步后导出的旧快照粘进导入框 → **Import snapshot**。D 改名首张卡（对已删卡的编辑）并再加一张卡，然后带 `&sync=1` 重开：同步报告显示 `fallback=1 regressed=1 dropped=1`，已删卡不回来、新卡保留；D 再加一张卡，A 收到的是一条 `change`（回到增量）。
+
+JavaScript 调用：
+
+```js
+import { Session } from "@moonbit-crdt/sdk";
+
+const certified = alice.certifyCompaction([
+  { writer: "alice", capability: "v2", progress: alice.toJSON().progress },
+  { writer: "bob", capability: "v2", progress: bob.toJSON().progress },
+]);
+if (certified.authorized) {
+  console.log(alice.compact(certified.barrier)); // { tombstones: 1, logEntries: 2 }
+}
+// 能力未经核实的对端拿 v1 应答；省略第二个参数保持 0.2.0 的 v2 行为
+const legacyReply = alice.answerSync(bob.syncRequest(), "unknown");
+// applySyncReport 与 applySync 做同样的事，并报告这次应答做了什么
+const applied = dana.applySyncReport(alice.answerSync(dana.syncRequest()));
+// → { fallback: true, regressed: true, droppedEdits: 1 }
+```

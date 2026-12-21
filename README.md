@@ -56,6 +56,16 @@ The 0.2.0 cycle layers three more pieces on top of the board:
   reason — a missing writer, a stale report, or an unknown/v1 adapter never
   reclaims a tombstone.  `moon run cmd/certify` walks the certified room, the
   stale-report contrast and an old-backup restore on a new device.
+* **Certification in the SDK and the browser host** (G04): the same contract
+  reaches JavaScript.  `Session.certifyCompaction` takes an explicit roster of
+  device reports and is refused when a known writer is missing or an adapter
+  is unknown or v1; `compact`, `trimHistory`, `importSnapshot`,
+  `diagnostics` and `applySyncReport` (fallback / regressed / dropped-edit
+  count) complete the path.  The browser host answers a peer that announced
+  v2 with the v2 reply and anyone else with the v1 reply, and never builds a
+  roster from who is online.  `node sdk/examples/compact.mjs` and
+  `?compact=1` on the board page walk the whole story; the contract itself is
+  in [docs/SYNC_DELETE_METADATA.md §7](docs/SYNC_DELETE_METADATA.md).
 * **Recovery trace replay** (F02): `moonboard-trace-v2` adds `certify`,
   `compact`, `sync` and field/count checkpoints; the replay records the trace
   version, the certified barrier, why a peer fell back (`no-progress`,
@@ -104,6 +114,8 @@ moon run cmd/sync      # C02/C04: incremental, full fallback, then incremental a
 # 2b. build and run the JS/TS SDK examples (needs node ≥ 18 where they run)
 bash tools/build_sdk.sh
 node sdk/examples/minimal.mjs   # Node example; sdk/examples/minimal.html runs in a browser
+node sdk/examples/compact.mjs   # G04: refused without a confirmation, reclaimed with one, old-backup recovery
+                                # sdk/examples/compact.html runs the same flow in a browser
 
 # 2c. the three proposal scenarios as one executable (S4-2, quoted on the doc site)
 moon run cmd/examples
@@ -123,6 +135,11 @@ moon run cmd/trace -- "$(cat samples/trace_recovery_v2.txt)"
 # 2g. same-task ecosystem comparison (F03): two minimal consumers
 #     (this library vs mizchi/converge@0.3.1); first run needs mooncakes.io
 bash tools/ecosystem_compare.sh
+
+# 2h. the G04 host contract over the stored triple: browser-entry and SDK
+#     cores (js target; the CI asserts the SDK core count)
+moon test --target js cmd/web/entry
+moon test --target js cmd/sdk/core
 
 # 3. run the test suite (101 tests: 43 unit + 10 property + 48 regression)
 moon test
@@ -1092,9 +1109,9 @@ moonbit-crdt/
 │   ├── candidate_repro_test.sh  negative regression: untracked/dirty excluded, clean clones identical
 │   ├── candidate_install_smoke.sh  empty-directory install + consumer + packaged CLI
 │   ├── build_sdk.sh             builds the SDK bundle into sdk/dist/sdk.js (S4-1)
-│   ├── sdk_smoke.cjs            browser smoke for the SDK example (local only, not CI)
+│   ├── sdk_smoke.cjs            browser smoke for the SDK example pages (minimal + G04 compaction; CI, headless Chrome)
 │   ├── build_web.sh             builds cmd/web into web/app.js (B01)
-│   ├── web_smoke.cjs            browser smoke for the board host (B01–B03)
+│   ├── web_smoke.cjs            browser smoke for the board host (B01–B03, S1-4, G04 certify panel)
 │   ├── check_relay_tests.py     gates the relay suite test count (S2-2)
 │   ├── relay_manual_smoke.mjs   real-process relay smoke: auth/broadcast/replace/restart (S2-2)
 │   ├── web_relay_smoke.cjs      browser ↔ relay convergence smoke (S2-3)

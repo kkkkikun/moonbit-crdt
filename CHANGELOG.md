@@ -42,6 +42,27 @@ Install with `moon add kkkkikun/moonbit-crdt@0.1.0`.
 - Columns are ordered by `(column, card id)`; no drag-and-drop ordering.
 - External user trials have not happened yet.
 
+## Unreleased — 宿主认证接入 SDK 与浏览器（G04，2026-12-21）
+
+未发布，基于 0.2.0（`main@23c3c29`）。0.2.0 的公开 MoonBit API、SDK 函数、信封与 `toJSON()` 形状不变，以下均为新增；一处 SDK 包注册缺陷的修复见 Fixed。契约说明在 [`docs/SYNC_DELETE_METADATA.md` §7](docs/SYNC_DELETE_METADATA.md)。
+
+### Added
+
+- 浏览器宿主与 SDK 共用的认证契约 `cmd/web/entry/compact.mbt`：设备报告与名册文本、`barrier <writer> <seq>` 文本、`certify`（`authorized` 加屏障，或单行 `refused <原因>`）、`compact`、`trim`、诊断文本、带 `fallback` / `regressed` / `dropped` 的应答报告，以及按对端能力选择应答版本的 `sync_answer_for`。名册只来自使用者显式提供的设备报告，任一已知写者缺报告、能力为 `v1` 或未知、标签拼写错误时一律拒绝且状态不变。
+- JS/TS SDK（`cmd/sdk/core/compact.mbt`、`sdk/index.js`、`sdk/index.d.ts`）：`diagnostics()`、`deviceReport()`、`compactionCandidate()`、`certifyCompaction(members)`、`compact(barrier)`、`trimHistory(floor)`、`importSnapshot(snapshot)`、`snapshotV2()`、`answerSync(request, peerCapability)`、`applySyncReport(reply)`、`writer`、`droppedEdits`、`lastApply`，以及对应的 `raw` 函数 `snapshotV2`、`diagnostics`、`compactionCandidate`、`deviceReport`、`certify`、`compact`、`trimHistory`、`importSnapshot`、`syncAnswerFor`、`syncApplyReport`。`answerSync(request)` 省略能力时保持 0.2.0 的 v2 应答。
+- 浏览器宿主 `web/host.js`：连接建立时广播一次能力公告（BroadcastChannel `{ kind: "hello", proto: 2 }`，relay 帧 `moonboard-hello-v2 <proto>`），对已宣布 v2 的对端回 v2 应答、其余回 v1；relay 分支同时接受 `moonboard-sync-reply-v2`。`?compact=1` 打开认证与压缩面板（诊断、设备报告、名册、认证、压缩、裁剪日志、导入备份快照、同步报告）。变更操作新增删除首张卡（op 3）。
+- 示例：`node sdk/examples/compact.mjs` 与 `sdk/examples/compact.html`（共用 `sdk/examples/compact_flow.js`）。
+- CI：`cmd/web/entry` 与 `cmd/sdk/core` 测试计数断言（15、13）、SDK Node 示例、SDK 浏览器冒烟（最小示例与认证示例两页）。
+
+### Fixed
+
+- SDK 包把删除函数注册为 `deleteCard`，而 `sdk/index.js` 与 `sdk/index.d.ts` 使用 `delete`，因此 JS 侧 `Session.deleteCard()` 自 S4-1 起抛出 `TypeError: sdk.delete is not a function`（既有测试从未经 JS 调用删除）。现在同时注册 `delete`（文档名）与 `deleteCard`（别名）；`tools/sdk_smoke.cjs` 与 `sdk/examples/compact.mjs` 覆盖。
+
+### Verification
+
+- `moon test --target js cmd/web/entry` 15/15（新增 7 例），`moon test --target js cmd/sdk/core` 13/13（新增 7 例），根套件 `moon test` 101/101 不变。
+- `tools/web_smoke.cjs` 六段 `[ok]`（原五段不变，新增 certify smoke：缺确认/unknown/v1 拒绝、过期与完整认证对照、v2 与未知对端的应答版本、旧备份新设备重连 `fallback=1 regressed=1 dropped=1`、恢复后回增量）；`tools/sdk_smoke.cjs` 两段 `[ok]`；`web_relay_smoke.cjs` 四段、`cross_device_smoke.cjs` 两段、`web_cli_interop_smoke.cjs` 三段均通过。Chrome 159.0.8154.108、Node v22.21.0、WSL 静态服务。
+
 ## 0.2.0 — 离线恢复、跨设备同步与历史压缩 (2026-12-21)
 
 Install with `moon add kkkkikun/moonbit-crdt@0.2.0`.

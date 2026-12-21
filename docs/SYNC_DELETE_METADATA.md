@@ -49,3 +49,58 @@ moon run cmd/growth -- --steps 1000 --policy reclaim --exchange v2
 ```
 
 G01–G03 阶段报告记录完整的 1 千 / 1 万 / 10 万步 × 三种策略 × v1/v2 对照数字。
+
+## 7. 宿主接入（G04，2026-12-21）
+
+状态：已实现。浏览器宿主与 JS/TS SDK 共用一份文本契约（`cmd/web/entry/compact.mbt`），SDK 经 `cmd/sdk/core/compact.mbt` 暴露在 record / progress / history 三元组上。0.2.0 已有的函数、信封与 `toJSON()` 形状不变，以下全部为新增。
+
+### 7.1 文本契约
+
+| 名称 | 形状 | 说明 |
+|---|---|---|
+| 设备报告 | `member <writer> <v2\|v1\|unknown>` + 该设备自己的 `progress <writer> <seq>` 行 | 一台设备交给认证者的确认；能力标签由宿主核实，其他标签无效 |
+| 名册 | 多份设备报告依次排列 | 由使用者显式提供；引擎在任一已知写者缺报告时拒绝 |
+| 屏障 | `barrier <writer> <seq>` 行 | `certify` 的 `authorized` 之后的内容，或 `compactionCandidate` |
+| 认证结果 | `authorized` + 屏障行，或单行 `refused <原因>` | 不改变任何状态 |
+| 压缩 / 裁剪信封 | 0.2.0 变更信封，在 `ok` 后多一行 `report tombstones <n> log_entries <m>` | 拒绝时为 `error <原因>`，三元组不变 |
+| 导入快照信封 | 0.2.0 变更信封，在 `ok` 后多一行 `dropped <n>` | 新设备从备份启动并保留自己的身份 |
+| 应答报告信封 | `ok`、`fallback <0\|1>`、`regressed <0\|1>`、`dropped <n>`，其后同 `syncApply` | `regressed` 与 `dropped` 只针对本次应用 |
+
+`dropped` 是回归重置丢弃的“本副本对已删卡的屏障外编辑”数（RFC §5.3，删除胜）。它从保留的变更日志读出，因此 `syncApplyReport` 需要传入存储的 `history`；SDK 包装把它累加到 `session.droppedEdits`（会话生命周期内，不随 `toJSON()` 持久化），浏览器宿主把它累加并显示在同步报告行。
+
+### 7.2 SDK（`sdk/index.js`、`sdk/index.d.ts`）
+
+| 成员 | 作用 |
+|---|---|
+| `session.diagnostics()` | `writer`、`clock`、`tombstones`、`history`、自身 `progress` 与已压缩的 `barrier` |
+| `session.deviceReport(capability = "v2")` | 本设备报告文本 |
+| `session.compactionCandidate()` | 可假设的最保守屏障（仍需认证） |
+| `session.certifyCompaction(members)` | `{ authorized, reason, barrier, barrierText }` |
+| `session.compact(barrier)` | `{ tombstones, logEntries }`；被拒绝时抛出且状态不变 |
+| `session.trimHistory(floor)` | 只裁日志，不需要屏障 |
+| `session.importSnapshot(snapshot)` | 合并可交换快照，返回 `{ droppedEdits }` |
+| `session.answerSync(request, peerCapability = "v2")` | 对端能力为 `v1` 或 `unknown` 时回 v1 应答；省略时保持 0.2.0 的 v2 行为 |
+| `session.applySyncReport(reply)` | 返回 `{ fallback, regressed, droppedEdits }`；`applySync` 等价并忽略返回值 |
+| `session.snapshotV2()`、`session.writer`、`session.droppedEdits`、`session.lastApply` | 读取与诊断 |
+
+`raw` 同步新增 `snapshotV2`、`diagnostics`、`compactionCandidate`、`deviceReport`、`certify`、`compact`、`trimHistory`、`importSnapshot`、`syncAnswerFor`、`syncApplyReport`。调用示例：`node sdk/examples/compact.mjs`（Node）与 `sdk/examples/compact.html`（浏览器），两者共用 `sdk/examples/compact_flow.js`。
+
+### 7.3 浏览器宿主（`web/host.js`，`?compact=1`）
+
+- **能力协商**：宿主在连接建立时广播一次 `{ kind: "hello", from, proto: 2 }`（relay 上是 `moonboard-hello-v2 <proto>` 帧）；之后任何带 v2 头的应答也让对端被记为 v2。0.2.0 宿主忽略未知的消息种类与帧体。只发一次而不是逐请求发送：relay 对每条连接限速 20 帧/秒，突发额外帧会触发限速并导致重连。
+- **按能力应答**：对已宣布 v2 的对端用 `moonSyncAnswerFor(..., true)`（v2 应答，带 `compact` 行与 v2 负载），其余对端用 v1 应答。relay 分支同时接受 `moonboard-sync-reply-v1` 与 `moonboard-sync-reply-v2`（0.2.0 只接受 v1）。
+- **压缩面板**：显示诊断、生成设备报告、粘贴名册、认证、压缩、裁剪日志、导入备份快照。面板不读取在线列表，名册只来自使用者粘贴的内容；粘贴时丢失的报告间换行会被补回，标签与数字从不改写，引擎解析器保持严格。
+- **诊断行**：每次应用应答后显示 `fallback` / `regressed` / `dropped` 与累计丢弃数。
+
+### 7.4 顺带修复
+
+0.2.0 的 SDK 包把删除函数注册为 `deleteCard`，而包装与类型声明使用 `delete`，因此 JS 侧 `Session.deleteCard()` 一直抛出 `TypeError`（既有测试未经 JS 调用删除）。现在按文档名注册 `delete` 并保留 `deleteCard` 别名，`tools/sdk_smoke.cjs` 与 `sdk/examples/compact.mjs` 覆盖。
+
+### 7.5 验证命令
+
+```sh
+moon test --target js cmd/web/entry      # 15：契约本身（拒绝、回收、重置、身份）
+moon test --target js cmd/sdk/core       # 13：经 SDK 信封的同一组场景
+bash tools/build_sdk.sh && node sdk/examples/compact.mjs
+bash tools/build_web.sh && node tools/web_smoke.cjs http://localhost:8765 <chrome>   # 第六段 certify smoke
+```
