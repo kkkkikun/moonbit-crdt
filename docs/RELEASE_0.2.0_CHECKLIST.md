@@ -118,7 +118,7 @@ git status --porcelain
 bash tools/candidate_repro_test.sh "$RELEASE_SHA"
 bash tools/make_candidate.sh --commit "$RELEASE_SHA" --output-dir dist
 CANDIDATE_COMMIT="$RELEASE_SHA" bash tools/candidate_install_smoke.sh
-sha256sum -c dist/moonbit-crdt-0.2.0-candidate.tar.gz.sha256
+(cd dist && sha256sum -c moonbit-crdt-0.2.0-candidate.tar.gz.sha256)
 
 # 在全新目录按 CI 等价流程复核
 CLEAN="$(mktemp -d /tmp/moonbit-crdt-release.XXXXXX)"
@@ -161,11 +161,9 @@ name = "kkkkikun/registry-consumer"
 version = "0.1.0"
 
 license = "Apache-2.0"
-
-import {
-  "kkkkikun/moonbit-crdt@0.2.0",
-}
 EOF
+moon add kkkkikun/moonbit-crdt@0.2.0   # 仅从 Mooncakes registry 解析并更新 moon.mod
+grep -n 'kkkkikun/moonbit-crdt@0.2.0' moon.mod
 cat > moon.pkg <<'EOF'
 import {
   "kkkkikun/moonbit-crdt",
