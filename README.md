@@ -141,7 +141,7 @@ bash tools/ecosystem_compare.sh
 moon test --target js cmd/web/entry
 moon test --target js cmd/sdk/core
 
-# 3. run the test suite (105 tests: 43 unit + 10 property + 52 regression)
+# 3. run the test suite (110 tests: 43 unit + 10 property + 57 regression)
 moon test
 
 # 3c. the relay suite (S2-2, native target; gated by tools/check_relay_tests.py)
@@ -163,8 +163,8 @@ python3 tools/fuzz_diff.py --cases 2500 --seed 20261124
 # 6. check that the harness would actually catch a defect (fault injection)
 python3 tools/fault_injection.py --project . --work /tmp/c05_fault_injection
 
-# 6b. check that the sync tests catch a broken delete, a missing fallback
-#     or a trimmed log judged by its first entry
+# 6b. check that the sync tests catch a broken delete, a missing fallback,
+#     a trimmed log judged by its first entry or a lost log taken for complete
 python3 tools/sync_fault_injection.py
 
 # 6c. check that the S3 compaction tests catch a reclaim-too-early or a
@@ -331,7 +331,7 @@ Total tests: 33, passed: 33, failed: 0.
 ```
 
 (That run predates the three regression tests added by the fourth review —
-**33 was the count at that time**; the current suite has **105**, and the number
+**33 was the count at that time**; the current suite has **110**, and the number
 in `evidence/moon_test.log` is the one that describes the current tree.)
 
 The last two lines matter more than the first one: the coverage report and the
@@ -351,8 +351,8 @@ drift from this document.
 
 ### 4.1 Unit tests — `crdt_test.mbt`
 
-Concrete semantics of every operation, pinned down one by one — **105 tests in
-total** (43 unit, 10 property, 52 regression).  `crdt_test.mbt` covers the four
+Concrete semantics of every operation, pinned down one by one — **110 tests in
+total** (43 unit, 10 property, 57 regression).  `crdt_test.mbt` covers the four
 primitives; `board_test.mbt` covers the v0.2 session, card merge, tags,
 deletion, snapshot v1, restart and clone paths (A02–A06) plus the B04
 application trace replay; `sync_test.mbt` covers C02 incremental sync
@@ -391,9 +391,16 @@ answers incrementally, an empty compacted log answers a caught-up peer
 incrementally, a peer below the floor still gets the snapshot once, the
 exported change log carries its floor and a rebuilt session keeps it, a wider
 export lowers it while an import without a floor line never does, and
-`forget_history` keeps lagging peers on the snapshot path —
+`forget_history` keeps lagging peers on the snapshot path; its five G05 cases
+keep a log lost by a record-only restore (a crash) a gap through a regression
+reset, a compaction, a trim and a host restart that stores the empty log —
 `tools/sync_fault_injection.py` proves the first of these can fail by judging
-a trimmed log by its first entry again; `growth_test.mbt` covers log-only
+a trimmed log by its first entry again, and that the G05 cases can fail by
+dropping the lost range from the gap test; `reacquire_test.mbt` covers the G05
+re-acquire rule: own operations recovered from a peer after a rollback close
+the hole they leave in the log (a lagging peer gets the full snapshot, a
+caught-up peer keeps the incremental path) while a larger clock hint alone
+leaves the path alone; `growth_test.mbt` covers log-only
 trimming (`Session::trim_history`) and the tombstone metric: trimmed fields
 and tombstones still reach a peer below the floor through one full snapshot
 while a peer at the floor keeps getting incremental replies, and a skipped
@@ -830,8 +837,8 @@ A triple whose category names are **outside** the whitelist
 sentence it happens to sit in:
 
 * **sum == the declared count → it is a compliant statement, not an error.**
-  "The 105 tests are organised as 43 unit suites, 10 property suites and 52
-  regression suites." adds up to 105, so the gate leaves it alone even though
+  "The 110 tests are organised as 43 unit suites, 10 property suites and 57
+  regression suites." adds up to 110, so the gate leaves it alone even though
   the category names are not on the whitelist;
 * **sum ≠ the declared count → it is a contradicting breakdown, and it is
   reported.** The scope of that rule is stated exactly, because it is bounded:
@@ -909,10 +916,10 @@ application, because a merge happens on every sync.
 
 | Benchmark | Time (mean ± σ) |
 |---|---|
-| `gcounter merge` (1000 entries) | **80.90 µs ± 5.74 µs** |
-| `orset merge` (1000 elements) | **216.11 µs ± 9.21 µs** |
-| `orset add` (1000 sequential adds) | **9.06 ms ± 1.04 ms** |
-| `lwwregister merge` (1000 keys) | **95.00 µs ± 5.70 µs** |
+| `gcounter merge` (1000 entries) | **84.44 µs ± 3.93 µs** |
+| `orset merge` (1000 elements) | **213.06 µs ± 14.80 µs** |
+| `orset add` (1000 sequential adds) | **8.80 ms ± 720.92 µs** |
+| `lwwregister merge` (1000 keys) | **93.52 µs ± 4.28 µs** |
 
 The benchmark names above are the ones `moon bench` prints. "1000 entries" means 1000
 distinct replica keys (one increment each) — a counter with a single key would make the
@@ -1039,6 +1046,7 @@ moonbit-crdt/
 ├── session.mbt                  writer identity, write clock, restart/restore
 ├── snapshot.mbt                 snapshot v1/v2 + local recovery record (encode/decode)
 ├── certify.mbt                  host certification: member reports → barrier or refusal (F01)
+├── reacquire.mbt                own operations recovered from a peer close the hole in the log (G05)
 ├── trace.mbt                    board-trace v1/v2 replay; v2 records recovery decisions (F02)
 ├── crdt_test.mbt                unit + property + regression tests
 ├── board_test.mbt               board/session/snapshot/trace integration tests (A02–A06, B04)
@@ -1046,7 +1054,8 @@ moonbit-crdt/
 ├── compaction_test.mbt          S3 compaction, regressed replicas, invariants I1–I8
 ├── certify_test.mbt             F01 host certification + old-backup recovery on a new device
 ├── recovery_test.mbt            F02 recovery trace replay, checkpoints and tamper failure
-├── history_floor_test.mbt       F04 history floor: trimmed logs are judged by their floor
+├── history_floor_test.mbt       F04 history floor: trimmed logs are judged by their floor; G05 lost log
+├── reacquire_test.mbt           G05 re-acquired own operations raise the watermark and the floor
 ├── growth_test.mbt              F04 log-only trimming and the tombstone metric
 ├── upgrade_test.mbt             D01 upgrade matrix incl. the real published 0.1.0 snapshot
 ├── crdt_bench_test.mbt          benchmarks
@@ -1099,7 +1108,7 @@ moonbit-crdt/
 │   ├── fuzz_diff.py             differential fuzzing harness with shrinking
 │   ├── trace_diff.py            fixed-seed application-trace differential + shrinking
 │   ├── fault_injection.py       injects known defects, checks the harness fails
-│   ├── sync_fault_injection.py  sync tests must catch a dropped delete / bad fallback / lost floor (C02, F04)
+│   ├── sync_fault_injection.py  sync tests must catch a dropped delete / bad fallback / lost floor / lost log (C02, F04, G05)
 │   ├── compaction_fault_injection.py  compaction tests must catch reclaim / reset defects (S3-4)
 │   ├── coverage_report.py       measures whether the traffic reaches the branches
 │   ├── provenance.py            computes the code fingerprint every log carries

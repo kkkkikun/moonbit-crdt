@@ -3,7 +3,7 @@
 
 The repo already injects defects into the CRDT primitives and requires the
 differential harness to catch them.  This is the same idea for the sync layer:
-two real defects are applied to a scratch copy of the tree and `moon test`
+real defects are applied to a scratch copy of the tree and `moon test`
 must go red *and name the test that covers the broken path*.
 
 Mutants:
@@ -15,12 +15,16 @@ Mutants:
     of its floor.  Own sequence numbers skip values once a sync raises the
     session clock, so that test reports a gap where there is none and sends
     a full snapshot to a peer that only lacks one change (F04).
+  * lost log — the range a record-only restore (a crash) leaves without a
+    log no longer counts as a gap.  A reset, a compaction or a trim then
+    raises the floor into it and a peer inside the range is answered as if
+    it were up to date (G05).
 
 Usage:
     python3 tools/sync_fault_injection.py
     python3 tools/sync_fault_injection.py --keep   # keep the scratch tree
 
-Exit 0 only if both mutants are caught by the expected test.
+Exit 0 only if every mutant is caught by the expected test.
 """
 
 import argparse
@@ -57,6 +61,13 @@ MUTANTS = [
         "old": "    return n < self.history_floor",
         "new": "    return self.history.length() == 0 || self.history[0].seq > n + 1L",
         "test": "F04: a compacted log whose first entry skips a sequence still answers incrementally",
+    },
+    {
+        "name": "lost log",
+        "file": "sync.mbt",
+        "old": "    if n < self.lost_through {",
+        "new": "    if n < 0L {",
+        "test": "G05: a regression reset after a crash does not hide the lost log",
     },
 ]
 

@@ -243,7 +243,20 @@ pub fn Session::forget_history(self : Session) -> Unit {
 /// to the peer's clock hint, so the next write skips numbers — so once
 /// anything was trimmed the first retained entry says nothing about what is
 /// gone: only the floor does.
+///
+/// A session restored from its record alone has no log for its own sequence
+/// numbers up to `lost_through` (G05): a requester below that line may be
+/// missing any of them, whatever a later reset, compaction or trim did to the
+/// floor.
 fn Session::history_has_gap(self : Session, n : Int64) -> Bool {
+  if self.lost_through > 0L {
+    if n < self.lost_through {
+      return true
+    }
+    if self.history_floor == 0L {
+      return false
+    }
+  }
   if self.history_floor > 0L {
     return n < self.history_floor
   }
@@ -275,10 +288,19 @@ const CHANGE_LOG_HEADER : String = "moonbit-crdt-change-log-v1"
 /// stored text (a browser tab, a daemon) can restore it before answering a
 /// sync request.  Without this a restarted replica always falls back to full
 /// snapshots.
+///
+/// Besides the optional `floor` line, a session restored from its record
+/// alone writes `lost <seq>`: its own operations up to that sequence are in
+/// the board but not in this log, and a later host restart must not mistake
+/// the log for a complete one (G05).  Readers that do not know the line skip
+/// it.
 pub fn Session::export_history(self : Session) -> String {
   let lines = [CHANGE_LOG_HEADER, "writer " + escape_field(self.writer)]
   if self.history_floor > 0L {
     lines.push("floor " + "\{self.history_floor}")
+  }
+  if self.lost_through > 0L {
+    lines.push("lost " + "\{self.lost_through}")
   }
   for change in self.history.iter() {
     match change.card {
@@ -364,6 +386,7 @@ pub fn Session::import_history(self : Session, text : String) -> Unit {
   }
   let had_entries = self.history.length() > 0
   let mut imported_floor : Int64? = None
+  let mut imported_lost : Int64? = None
   let mut i = 2
   if i < lines.length() {
     let fields = split_fields(lines[i])
@@ -371,6 +394,18 @@ pub fn Session::import_history(self : Session, text : String) -> Unit {
       match parse_i64(fields[1]) {
         Some(v) => if v >= 0L && v <= self.clock {
           imported_floor = Some(v)
+        }
+        None => ()
+      }
+      i = i + 1
+    }
+  }
+  if i < lines.length() {
+    let fields = split_fields(lines[i])
+    if fields.length() == 2 && fields[0] == "lost" {
+      match parse_i64(fields[1]) {
+        Some(v) => if v >= 0L && v <= self.clock {
+          imported_lost = Some(v)
         }
         None => ()
       }
@@ -425,6 +460,22 @@ pub fn Session::import_history(self : Session, text : String) -> Unit {
     // it is all there is, that floor is exact just the same.
     (Some(floor), None) => if !had_entries { self.history_floor = floor }
     _ => ()
+  }
+  // The imported log is all there is — the host restored it next to the
+  // record — so above its floor the log is trusted again, minus the range
+  // the log itself says it lost.  An empty log cannot be complete while own
+  // operations exist above the floor, whatever it says: those are lost.
+  if !had_entries {
+    self.lost_through = match imported_lost {
+      Some(v) => v
+      None => 0L
+    }
+    let own = self.synced_through_value(self.writer)
+    if merged.length() == 0 &&
+      own > self.history_floor &&
+      own > self.lost_through {
+      self.lost_through = own
+    }
   }
 }
 

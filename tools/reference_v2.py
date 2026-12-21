@@ -22,7 +22,13 @@ Modeled rules, implemented from the spec rather than transliterated:
   wins and dropped-edit counting;
 * legacy `deliver` via a v1 snapshot (no barrier, unknown tombstone source);
 * `restart` through the local recovery record (identity and board survive,
-  history and foreign progress do not).
+  history and foreign progress do not), the lost range such a restart
+  leaves behind (own operations up to the record clock are in the board
+  but not in the log; the change log carries an optional `lost` line, and
+  the gap test consults the range before the floor — G05);
+* the re-acquire rule (G05): own operations recovered from a peer after a
+  same-identity rollback, once they sit above the own watermark, raise the
+  watermark and the floor so that peers below the hole take the snapshot.
 """
 
 from __future__ import annotations
@@ -281,6 +287,7 @@ class Session:
         self.seen: dict[str, int] = {}
         self.reset_dropped = 0
         self.history_floor = 0
+        self.lost_through = 0
 
     # --- views / progress ------------------------------------------------
     def synced_through(self, writer: str) -> int:
@@ -396,6 +403,98 @@ class Session:
         self.seen = {self.writer: clock}
         self.reset_dropped = 0
         self.history_floor = 0
+        # Restored from the record alone: the board has every own operation
+        # up to the saved clock, the log has none of them (G05).
+        self.lost_through = clock
+
+    # --- stored state (G05) ------------------------------------------------
+    def stored(self) -> dict:
+        """What a device keeps: board, clock, log (with its floor and its
+        lost range), progress."""
+        return {"board": copy.deepcopy(self.board), "clock": self.clock,
+                "history": list(self.history), "seen": dict(self.seen),
+                "history_floor": self.history_floor,
+                "lost_through": self.lost_through}
+
+    def crash_state(self) -> dict:
+        """Only the local recovery record survived: no stored log."""
+        return {"board": copy.deepcopy(self.board), "clock": self.clock,
+                "history": None, "seen": {}, "history_floor": 0,
+                "lost_through": 0}
+
+    def rebuild(self, stored: dict) -> None:
+        """The host rebuilds a session: record first, then the stored
+        progress, then the stored change log with its floor (if any)."""
+        self.board = copy.deepcopy(stored["board"])
+        self.clock = stored["clock"]
+        self.restart()
+        for writer, seq in stored["seen"].items():
+            self.advance_seen(writer, seq)
+        if stored["history"] is not None:
+            self.import_own_log(stored["history"], stored["history_floor"],
+                                stored["lost_through"])
+
+    def import_own_log(self, entries: list, floor: int, lost: int) -> None:
+        # `export_history` writes the floor only once something was trimmed
+        # and `lost` only for a session restored from its record alone, and
+        # only entries within the clock are accepted.  A log that was empty
+        # before the import makes the imported floor exact — with or without
+        # entries; otherwise only a wider export that reaches the current
+        # floor may lower it.
+        had_entries = len(self.history) > 0
+        merged = sorted(
+            self.history + [c for c in entries if 0 < c.seq <= self.clock],
+            key=lambda change: change.seq)
+        self.history = merged
+        newest = merged[-1].seq if merged else None
+        if floor > 0 and floor <= self.clock:
+            if not had_entries:
+                self.history_floor = floor
+            elif (newest is not None and floor < self.history_floor
+                  and newest >= self.history_floor):
+                self.history_floor = floor
+        # The imported log is all there is: above its floor it is trusted,
+        # minus the range it says it lost.  An empty log cannot be complete
+        # while own operations exist above the floor: those are lost.
+        if not had_entries:
+            self.lost_through = lost
+            own = self.synced_through(self.writer)
+            if not merged and own > self.history_floor and own > self.lost_through:
+                self.lost_through = own
+
+    def trim_history(self, floor: int) -> int:
+        kept = [change for change in self.history if change.seq > floor]
+        dropped = len(self.history) - len(kept)
+        self.history = kept
+        self.raise_history_floor(floor)
+        return dropped
+
+    def forget_history(self) -> None:
+        self.history = []
+        self.raise_history_floor(self.synced_through(self.writer))
+
+    def certify_faults(self, members: list):
+        """`(ok, cause, writers)`: the refusal cause from the written rules in
+        the engine's order of precedence, naming every writer that blocked
+        certification, or the barrier when nothing did."""
+        if not members:
+            return False, "no-members", []
+        blocking = next((cap for _w, cap, _a in members if cap != "v2"), None)
+        if blocking is not None:
+            return (False, "v1" if blocking == "v1" else "unknown",
+                    sorted({w for w, cap, _a in members if cap == blocking},
+                           key=sort_key))
+        reported = {member[0] for member in members}
+        known = self.progress_writers()
+        for writer in self.board.compact:
+            if writer not in known:
+                known.append(writer)
+        missing = sorted({writer for writer in known
+                          if writer != self.writer and writer not in reported},
+                         key=sort_key)
+        if missing:
+            return False, "no-confirmation", missing
+        return True, self.certify(members), []
 
     # --- compaction -------------------------------------------------------
     def certify(self, members: list):
@@ -444,6 +543,15 @@ class Session:
         return False
 
     def history_has_gap(self, n: int) -> bool:
+        # A session restored from its record alone has no log for its own
+        # sequence numbers up to `lost_through`; a requester below that line
+        # may be missing any of them, whatever a later reset, compaction or
+        # trim did to the floor (G05).
+        if self.lost_through > 0:
+            if n < self.lost_through:
+                return True
+            if self.history_floor == 0:
+                return False
         if self.history_floor > 0:
             return n < self.history_floor
         if not self.history:
@@ -479,6 +587,25 @@ class Session:
         compact = {}
         if self.writer in self.board.compact:
             compact[self.writer] = self.board.compact[self.writer]
+        return Reply(self.writer, clock_header, False, compact,
+                     self._incremental(n, True))
+
+    def answer_sync_v1(self, haves: dict) -> Reply:
+        """The legacy reply: no barrier lines and no tombstone writers, and a
+        regressed requester is not forced onto the snapshot path (G05)."""
+        n = haves.get(self.writer, 0)
+        fallback = n == 0 or self.history_has_gap(n)
+        clock_header = self.board.hint
+        if fallback:
+            return Reply(self.writer, clock_header, True, {},
+                         [self.board.v1_snapshot_view()])
+        return Reply(self.writer, clock_header, False, {},
+                     self._incremental(n, False))
+
+    def _incremental(self, n: int, v2: bool) -> list:
+        """One mini board per card the requester is missing: the newest
+        retained change of the answerer above `n`, carrying the card's merged
+        state and (v2 only) the deleting writer and sequence."""
         latest: dict[str, Change] = {}
         deleted_at: dict[str, int] = {}
         for change in reversed(self.history):
@@ -505,23 +632,26 @@ class Session:
                 seq = max(card_seq, delete_seq)
                 mini_deleted = {}
                 if deleted:
-                    tomb = self.board.tombstone(card_id) or Tombstone()
-                    mini_deleted[card_id] = tomb if tomb.known() else Tombstone()
+                    mini_deleted[card_id] = self._tombstone(card_id, v2)
                 boards.append(Board(self.board.doc, seq, {card_id: card},
                                     mini_deleted, {}))
             elif deleted:
                 delete_seq = deleted_at.get(card_id, 0)
-                tomb = self.board.tombstone(card_id) or Tombstone()
-                mini_deleted = {
-                    card_id: tomb if tomb.known() else Tombstone()
-                }
+                mini_deleted = {card_id: self._tombstone(card_id, v2)}
                 boards.append(Board(self.board.doc, delete_seq, {},
                                     mini_deleted, {}))
-        return Reply(self.writer, clock_header, False, compact, boards)
+        return boards
+
+    def _tombstone(self, card_id: str, v2: bool) -> Tombstone:
+        tomb = self.board.tombstone(card_id) or Tombstone()
+        if v2 and tomb.known():
+            return tomb
+        return Tombstone()
 
     def apply_sync_reply(self, reply: Reply, requester_progress=None) -> None:
         # `requester_progress` is unused by the engine contract; kept out so
         # the model only uses the reply payload and local state.
+        watch = self.watch_reacquired(reply.boards)
         if reply.fallback and not self.is_past_barrier(reply.compact):
             self.reset_for_barrier(reply.compact, reply.boards[0])
         for board in reply.boards:
@@ -533,6 +663,73 @@ class Session:
         else:
             for board in reply.boards:
                 self.advance_seen(reply.writer, board.hint)
+        self.note_reacquired(watch)
+
+    # --- operations of this writer handed back by a peer (G05) -------------
+    def watch_reacquired(self, incoming: list):
+        """What a merge may hand back: effects of this writer dated above its
+        own watermark.  `None` unless an incoming board is dated above it;
+        otherwise `(own watermark, candidate card ids, this writer's tag-dot
+        count on each before the merge, ids with an incoming tombstone of
+        this writer above the watermark)`."""
+        own = self.synced_through(self.writer)
+        if not any(board.hint > own for board in incoming):
+            return None
+        cards: list = []
+        counts: dict = {}
+        tombstones: list = []
+        for board in incoming:
+            for card_id, tomb in board.deleted.items():
+                if tomb.writer == self.writer and tomb.seq > own:
+                    tombstones.append(card_id)
+            for card_id, card in board.cards.items():
+                local = self.board.card(card_id)
+                candidate = local is None
+                for register, key in ((card.title, "title"),
+                                      (card.column, "column")):
+                    stamp = register.entries.get(key)
+                    if (stamp is not None and stamp[2] == self.writer
+                            and stamp[0] > own):
+                        candidate = True
+                before = 0
+                if local is not None:
+                    before = local.tags.counters.get(self.writer, 0)
+                if card.tags.counters.get(self.writer, 0) > before:
+                    candidate = True
+                if candidate:
+                    cards.append(card_id)
+                    counts[card_id] = before
+        return own, cards, counts, tombstones
+
+    def note_reacquired(self, watch) -> None:
+        """After the merge: an effect of this writer above the watermark that
+        survived means the numbers up to it are gone for this replica."""
+        if watch is None:
+            return
+        own, cards, counts, tombstones = watch
+        newest = 0
+        for card_id in tombstones:
+            tomb = self.board.tombstone(card_id)
+            if tomb is not None and tomb.writer == self.writer and tomb.seq > own:
+                newest = max(newest, tomb.seq)
+        for card_id in cards:
+            card = self.board.card(card_id)
+            if card is None:
+                continue
+            created = card_created(card_id)
+            if created is not None and created[0] == self.writer and created[1] > own:
+                newest = max(newest, created[1])
+            for register, key in ((card.title, "title"), (card.column, "column")):
+                stamp = register.entries.get(key)
+                if stamp is not None and stamp[2] == self.writer and stamp[0] > own:
+                    newest = max(newest, stamp[0])
+            # Tag adds carry no sequence: the session clock, already raised
+            # past the lost add, dates them.
+            if card.tags.counters.get(self.writer, 0) > counts.get(card_id, 0):
+                newest = max(newest, self.clock)
+        if newest > own:
+            self.advance_seen(self.writer, newest)
+            self.raise_history_floor(newest)
 
     # --- regression reset -------------------------------------------------
     def reset_for_barrier(self, barrier: dict, snapshot: Board) -> None:
@@ -556,14 +753,17 @@ class Session:
         remote = text_board
         if remote.doc != self.board.doc:
             return False
+        watch = self.watch_reacquired([remote])
         barrier = remote.compact
         if not self.is_past_barrier(barrier):
             self.reset_for_barrier(barrier, remote)
+            self.note_reacquired(watch)
             return True
         self.board = self.board.merge(remote)
         hint = self.board.hint
         if hint > self.clock:
             self.clock = hint
+        self.note_reacquired(watch)
         return True
 
 

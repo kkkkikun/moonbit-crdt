@@ -65,12 +65,17 @@ Install with `moon add kkkkikun/moonbit-crdt@0.1.0`.
 
 ## Unreleased — 多副本联合故障压力测试（G05，2026-12-21）
 
-未发布，基于 G04 之后的工作树。公开 MoonBit API 不变；两处会话恢复路径的缺陷修复见 Fixed。
+未发布，基于 G04 之后的工作树。公开 MoonBit API 不变；三处会话恢复路径的缺陷修复见 Fixed，一处应答选择的变化见 Changed。
 
 ### Fixed
 
 - `Session::import_history` 对「已裁剪到空、只剩 `floor` 行」的变更日志不恢复 floor（`newest` 为空时整段跳过，与注释「trimmed to nothing 时 floor 精确」矛盾）。宿主按「记录 + 进度 + 日志」重建会话后，这类副本的 floor 退成 0，对已经追平的对端每次都改回全量快照，直到下一次 `trim` / `compact` 之前不会自愈。现在空日志同样按导入的 floor 恢复；回归测试 `history_floor_test.mbt` “a rebuilt session keeps the floor of a log that was trimmed to nothing”。`tools/consistency_selftest.py` 的声明数与诱饵改为跟随门禁常量 `EXPECTED_TESTS`。
 - 设备以同一身份恢复到旧存档后，经对端的全量快照或回退应答找回自己丢失的操作（建卡、改名移列、加标签、删除）。这些操作不在保留日志里，日志出现 floor 与首条记录都发现不了的内部空洞：水位低于空洞的对端来拉取时得到不含空洞变更的 `fallback 0` 应答，并把该写者记为已追平，变更此后不再传送。现在合并后若看板出现自身水位之上的本写者效果，就把自身水位与日志 floor 抬到该序号（`reacquire.mbt`）；正常同步不会出现这种效果，常规路径只多一次对合并涉及 id 的扫描。经 v1 快照找回的删除不带写者，仍无法识别。回归测试 `reacquire_test.mbt`；固定轨迹 `samples/joint_v3_rollback_reacquire.txt`；同身份回滚的另两条边界（回滚后先写入会复用序号、只靠增量拉取找不回自己的编辑）记录在 `docs/HISTORY_COMPACTION_RFC.md` §5.5 与 §9，交规划者决定。
+- 会话只从记录恢复（崩溃：进度与日志没有落盘）后日志为空，按「空日志即断档」，水位低于记录时钟的对端本来都能得到全量快照。但随后一次回归重置、一次 `compact` 或一次 `trim_history` 会把 floor 抬进这段已丢失的区间，水位落在区间内的对端从此得到不含丢失变更的 `fallback 0` 应答并被记为已追平。崩溃后一次正常重启更隐蔽：宿主把这份空日志与记录一起存下，再按「记录 + 进度 + 日志」重建时，`import_history` 见到一条格式完好的日志就当作完整。现在会话记下丢失区间的上界（恢复时为记录时钟）：水位低于它一律判为断档，floor 只对区间之上的部分生效；上界随变更日志的可选 `lost <seq>` 行导出与导入，没有该行时，带自身写入的记录旁边一条空日志同样按丢失处理。回归测试 `history_floor_test.mbt` 五例（`G05:` 前缀：单独崩溃、崩溃后回归重置、压缩、裁剪、宿主重启存下空日志）；语义补记在 `docs/HISTORY_COMPACTION_RFC.md` §4.1。
+
+### Changed
+
+- 只从记录恢复、尚未导入日志的会话，对已经应用到记录时钟的对端改回空的增量应答（`fallback 0`，此前因日志为空回退全量快照）；水位低于记录时钟的对端照旧得到全量快照。变更日志因此多一行可选的 `lost <seq>`，0.2.0 的读取方跳过它。入口层用例 `S1-4: without a seeded history a peer behind the saved clock falls back to a snapshot` 按新语义改写（entry 仍为 15 例）。
 
 ## 0.2.0 — 离线恢复、跨设备同步与历史压缩 (2026-12-21)
 

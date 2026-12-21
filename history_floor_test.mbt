@@ -249,3 +249,150 @@ test "F04: after forget_history a lagging peer gets the snapshot and a caught-up
   assert_true(b.apply_sync_reply(empty).is_ok())
   assert_eq(a.export_snapshot(), b.export_snapshot())
 }
+
+///|
+// G05: A has written A@1..A@3; A is then restored from its record alone, so
+// its log is gone while its board keeps every write.
+fn g05_crashed_writer() -> (
+  @moonbit-crdt.Session,
+  @moonbit-crdt.Session,
+) raise Error {
+  let a = @moonbit-crdt.Session::start(
+    @moonbit-crdt.Board::new("floor"),
+    @moonbit-crdt.ReplicaIdentity::new("A", 0L),
+  )
+  let b = @moonbit-crdt.Session::start(
+    @moonbit-crdt.Board::new("floor"),
+    @moonbit-crdt.ReplicaIdentity::new("B", 0L),
+  )
+  assert_eq(a.create_card("X", "todo"), "A@1")
+  assert_eq(a.create_card("Y", "todo"), "A@2")
+  assert_eq(a.create_card("Z", "todo"), "A@3")
+  assert_true(@moonbit-crdt.sync_pair(a, b))
+  let record = match @moonbit-crdt.decode_local(a.save_local()).record() {
+    Some(r) => r
+    None => panic()
+  }
+  let a = @moonbit-crdt.Session::restore(record)
+  assert_eq(a.history_length(), 0)
+  (a, b)
+}
+
+///|
+// A peer that has A@1 only and so lacks A@2 and A@3 must get the full
+// snapshot, under whichever label the decision comes; a peer that already has
+// every change of A keeps the incremental path.
+fn g05_assert_lagging_peer_gets_snapshot(
+  a : @moonbit-crdt.Session,
+  label : String,
+) -> Unit raise Error {
+  let d = @moonbit-crdt.Session::start(
+    @moonbit-crdt.Board::new("floor"),
+    @moonbit-crdt.ReplicaIdentity::new("D", 0L),
+  )
+  d.note_progress("A", 1L)
+  let behind = d.sync_request()
+  assert_eq(a.sync_decision(behind).label(), label)
+  let reply = a.answer_sync(behind)
+  assert_true(reply.contains("fallback 1"))
+  assert_true(d.apply_sync_reply(reply).is_ok())
+  assert_true(d.view().find("A@3") is Some(_))
+  assert_eq(d.view().render(), a.view().render())
+  let caught_up = @moonbit-crdt.Session::start(
+    @moonbit-crdt.Board::new("floor"),
+    @moonbit-crdt.ReplicaIdentity::new("E", 0L),
+  )
+  caught_up.note_progress("A", 3L)
+  caught_up.note_progress("C", 1L)
+  assert_eq(a.sync_decision(caught_up.sync_request()).label(), "incremental")
+}
+
+///|
+test "G05: a crash alone keeps the full-snapshot fallback for a lagging peer" {
+  let (a, _b) = g05_crashed_writer()
+  g05_assert_lagging_peer_gets_snapshot(a, "history-gap")
+}
+
+///|
+test "G05: a regression reset after a crash does not hide the lost log" {
+  let (a, b) = g05_crashed_writer()
+  // B's host certifies a barrier at what a lagging peer has applied and
+  // compacts; A, which has no progress for C, is behind it.
+  let c = @moonbit-crdt.Session::start(
+    @moonbit-crdt.Board::new("floor"),
+    @moonbit-crdt.ReplicaIdentity::new("C", 0L),
+  )
+  assert_eq(c.create_card("W", "todo"), "C@1")
+  assert_true(@moonbit-crdt.sync_pair(b, c))
+  let reports : Array[@moonbit-crdt.MemberConfirmation] = [
+    @moonbit-crdt.MemberConfirmation::new(
+      "A",
+      @moonbit-crdt.CompactionCapable,
+      Map([("A", 1L), ("C", 1L)]),
+    ),
+    @moonbit-crdt.MemberConfirmation::new(
+      "C",
+      @moonbit-crdt.CompactionCapable,
+      Map([("A", 1L), ("C", 1L)]),
+    ),
+  ]
+  let cert = b.certify_compaction(reports)
+  assert_true(cert.is_authorized())
+  assert_eq(cert.barrier().get("A"), Some(1L))
+  assert_eq(cert.barrier().get("C"), Some(1L))
+  assert_true(b.compact(cert.barrier()).is_ok())
+  let reply = b.answer_sync_v2(a.sync_request())
+  assert_true(reply.contains("fallback 1"))
+  assert_true(reply.contains("compact "))
+  assert_true(a.apply_sync_reply(reply).is_ok())
+  assert_true(a.view().find("A@3") is Some(_))
+  // The barrier names the lagging peer as regressed; either way it is the
+  // snapshot it gets, not an incremental reply without A@2 and A@3.
+  g05_assert_lagging_peer_gets_snapshot(a, "regression")
+}
+
+///|
+test "G05: compaction after a crash does not hide the lost log" {
+  let (a, _b) = g05_crashed_writer()
+  let reports : Array[@moonbit-crdt.MemberConfirmation] = [
+    @moonbit-crdt.MemberConfirmation::new(
+      "B",
+      @moonbit-crdt.CompactionCapable,
+      Map([("A", 1L)]),
+    ),
+  ]
+  let cert = a.certify_compaction(reports)
+  assert_true(cert.is_authorized())
+  assert_true(a.compact(cert.barrier()).is_ok())
+  g05_assert_lagging_peer_gets_snapshot(a, "history-gap")
+}
+
+///|
+test "G05: trimming after a crash does not hide the lost log" {
+  let (a, _b) = g05_crashed_writer()
+  assert_eq(a.trim_history(1L), 0)
+  g05_assert_lagging_peer_gets_snapshot(a, "history-gap")
+}
+
+///|
+test "G05: a host restart after a crash keeps the lost range in the stored log" {
+  let (a, _b) = g05_crashed_writer()
+  // A graceful restart stores the (already lost) log next to the record.
+  let history = a.export_history()
+  assert_true(history.contains("\nlost 3\n"))
+  let record = match @moonbit-crdt.decode_local(a.save_local()).record() {
+    Some(r) => r
+    None => panic()
+  }
+  let a = @moonbit-crdt.Session::restore(record)
+  a.import_history(history)
+  assert_eq(a.history_length(), 0)
+  assert_eq(a.trim_history(1L), 0)
+  g05_assert_lagging_peer_gets_snapshot(a, "history-gap")
+  // Without the line, an empty log next to a record with own writes cannot
+  // be complete: it is read as lost as well.
+  let a = @moonbit-crdt.Session::restore(record)
+  a.import_history("moonbit-crdt-change-log-v1\nwriter A\nend\n")
+  assert_eq(a.trim_history(1L), 0)
+  g05_assert_lagging_peer_gets_snapshot(a, "history-gap")
+}

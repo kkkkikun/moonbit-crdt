@@ -82,6 +82,12 @@ pub struct Session {
   // The highest own sequence number known to have left `history`: the log is
   // complete above it.  See `Session::raise_history_floor` in sync.mbt.
   priv mut history_floor : Int64
+  // Own sequence numbers up to this one may be missing from `history`: a
+  // session restored from its record alone has its board but not its log
+  // (G05).  The empty log already forces the full-snapshot fallback; this
+  // keeps forcing it when a reset, a compaction or a trim later raises the
+  // floor into the lost range.  Importing the stored log clears it.
+  priv mut lost_through : Int64
 }
 
 ///|
@@ -100,6 +106,7 @@ pub fn Session::start(board : Board, identity : ReplicaIdentity) -> Session {
     seen: Map([]),
     reset_dropped: 0,
     history_floor: 0L,
+    lost_through: 0L,
   }
 }
 
@@ -115,6 +122,7 @@ pub fn Session::restore(record : LocalRecord) -> Session {
   // clock, so this is a safe progress watermark even though the change log
   // itself is not persisted.
   session.seen.set(record.writer, record.clock)
+  session.lost_through = record.clock
   session
 }
 

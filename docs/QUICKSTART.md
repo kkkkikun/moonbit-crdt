@@ -13,7 +13,7 @@ moon run cmd/board   # 离线看板：编辑 -> 保存 -> 重启 -> 交换 -> �
 moon run cmd/sync    # 增量 -> 全量回退 -> 恢复增量（C02/C04）
 ```
 
-`moon test` 应输出 `Total tests: 105, passed: 105, failed: 0.`（43 unit + 10 property + 52 regression）。四个验收故事对应以下测试，测试名可以在 `board_test.mbt` 中直接搜索：
+`moon test` 应输出 `Total tests: 110, passed: 110, failed: 0.`（43 unit + 10 property + 57 regression）。四个验收故事对应以下测试，测试名可以在 `board_test.mbt` 中直接搜索：
 
 | 故事 | 测试名 | 要看到的具体数据 |
 |---|---|---|
@@ -274,7 +274,7 @@ let reply = b.answer_sync(a.sync_request())
 let _ = a.apply_sync_reply(reply)  // 或直接用 sync_pair(a, b)
 ```
 
-协议是 `moonboard-sync-request-v1` / `moonboard-sync-reply-v1` 文本：请求列出每个 writer 已应用的序号；回答按卡只发最新状态（删除发墓碑）。首次同步、历史为空或请求方水位低于日志的裁剪水位时，回答回退为一次全量快照并把进度推进到该时钟。裁剪水位由 `compact`、回归重置或 `forget_history` 记录，并随 `export_history` 的可选 `floor` 行保存；自身序号不连续（同步后时钟被对端抬高）不会被误判为断档，已追平的对端在压缩后仍得到增量应答。变更序号取本地写入时钟，重启后严格递增，不复用。`Session::history_length` / `forget_history` 用于观察和模拟历史裁剪。同步是成对的：每个副本只回答自己的 writer，只导入过快照的副本不能替第三方转发另一个 writer 的历史。一条回复只对产生它的请求有效：请求携带请求者已应用的序号，回答按这些序号裁剪；把回复转交另一个副本会让它跳过未确认的变更，旧回复重投只应回到原请求者。实测边界：2,000 卡的单卡变更回复 338 B、应用 66 µs；长离线大面积变更时增量可能大于全量快照，见 BASELINE。`moon run cmd/sync` 用 20 卡演示“增量 → 丢历史回退 → 恢复增量”，任一步视图不符即退出 1；收益、代价和待规划者确认的年度优化选项见 [PHASE_C.md](PHASE_C.md)。`python3 tools/sync_fault_injection.py` 在临时副本注入“删除不再记录墓碑”“去掉历史断档回退”和“裁剪后的日志按首条判定断档”三个缺陷，要求对应测试失败并点名，实测输出 `[verdict] 3/3 sync faults detected`；`python3 tools/compaction_fault_injection.py` 同样注入“回收无视屏障”和“移除回归重置”两个缺陷，要求 S3-2 未覆盖墓碑与 S3-3 I2/I3 测试失败并点名，实测输出 `[verdict] 2/2 compaction faults detected`。
+协议是 `moonboard-sync-request-v1` / `moonboard-sync-reply-v1` 文本：请求列出每个 writer 已应用的序号；回答按卡只发最新状态（删除发墓碑）。首次同步、历史为空或请求方水位低于日志的裁剪水位时，回答回退为一次全量快照并把进度推进到该时钟。裁剪水位由 `compact`、回归重置或 `forget_history` 记录，并随 `export_history` 的可选 `floor` 行保存；只从记录恢复（崩溃后）的会话把自身序号在记录时钟以下的部分记为丢失，直到重新导入完整日志，期间水位低于记录时钟的对端仍得到全量快照，已追平的对端得到增量应答；自身序号不连续（同步后时钟被对端抬高）不会被误判为断档，已追平的对端在压缩后仍得到增量应答。变更序号取本地写入时钟，重启后严格递增，不复用。`Session::history_length` / `forget_history` 用于观察和模拟历史裁剪。同步是成对的：每个副本只回答自己的 writer，只导入过快照的副本不能替第三方转发另一个 writer 的历史。一条回复只对产生它的请求有效：请求携带请求者已应用的序号，回答按这些序号裁剪；把回复转交另一个副本会让它跳过未确认的变更，旧回复重投只应回到原请求者。实测边界：2,000 卡的单卡变更回复 338 B、应用 66 µs；长离线大面积变更时增量可能大于全量快照，见 BASELINE。`moon run cmd/sync` 用 20 卡演示“增量 → 丢历史回退 → 恢复增量”，任一步视图不符即退出 1；收益、代价和待规划者确认的年度优化选项见 [PHASE_C.md](PHASE_C.md)。`python3 tools/sync_fault_injection.py` 在临时副本注入“删除不再记录墓碑”“去掉历史断档回退”“裁剪后的日志按首条判定断档”和“崩溃后丢失的日志区间不再参与断档判定”四个缺陷，要求对应测试失败并点名，实测输出 `[verdict] 4/4 sync faults detected`；`python3 tools/compaction_fault_injection.py` 同样注入“回收无视屏障”和“移除回归重置”两个缺陷，要求 S3-2 未覆盖墓碑与 S3-3 I2/I3 测试失败并点名，实测输出 `[verdict] 2/2 compaction faults detected`。
 
 浏览器入口（`cmd/web`）注册同一套同步接口，`web/host.js` 已接入：
 
@@ -285,7 +285,7 @@ let _ = a.apply_sync_reply(reply)  // 或直接用 sync_pair(a, b)
 | `moonSyncApply(record, writer, reply, progress)` | 应用回复；成功时返回 `ok`、`progress <writer> <seq>` 行、`record` 行与本机记录；失败时只返回 `error <原因>`，宿主保持原记录与进度 |
 | `moonSyncSeen(record, writer, peer, progress)` | 读取对某个 writer 已应用的序号 |
 
-`progress` 与 `history` 是宿主与记录同事务保存的进度块与保留变更日志（`progress` 每行 `progress <writer> <seq>`，`history` 单行转义载荷；日志被裁剪后载荷多一行可选的 `floor <seq>`，旧版读取方忽略它）。`moonMutateState` 返回与 `moonSyncApply` 相同的信封，并在进度行与 `record` 之间多一行 `history <payload>`，两个信封由同一个宿主解析器处理。入口逻辑在 `cmd/web/entry`，测试用 `moon test --target js cmd/web/entry` 运行。
+`progress` 与 `history` 是宿主与记录同事务保存的进度块与保留变更日志（`progress` 每行 `progress <writer> <seq>`，`history` 单行转义载荷；日志被裁剪后载荷多一行可选的 `floor <seq>`，崩溃后只从记录恢复的会话再写一行可选的 `lost <seq>`（自身序号到此为止不在日志里，G05），旧版读取方忽略它们）。`moonMutateState` 返回与 `moonSyncApply` 相同的信封，并在进度行与 `record` 之间多一行 `history <payload>`，两个信封由同一个宿主解析器处理。入口逻辑在 `cmd/web/entry`，测试用 `moon test --target js cmd/web/entry` 运行。
 
 ## 9. WebSocket relay（S2-2）
 
