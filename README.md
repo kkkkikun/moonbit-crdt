@@ -914,6 +914,78 @@ contains. So rewriting a message or a comment cannot turn CI red, and the
 control probe proves that the first two are not tautological: a criterion
 change is still seen.
 
+### 4.9 Joint-fault stress — 3, 5 and 10 replicas in one trace (G05)
+
+The tests above exercise one mechanism at a time. G05 puts the faults the sync
+protocol claims to survive into **one deterministic trace** — offline periods
+of three durations, requests answered and replies applied out of order,
+duplicated or lost, graceful restarts, crashes, a same-identity rollback to an
+old save, old backups imported, a device joining late from a backup file,
+history trimming, certified tombstone reclaim — and checks concrete business
+fields at every checkpoint. `cmd/stress` (native only) replays a
+`moonboard-trace-v3` file through the public `Session` API;
+`tools/reference_v2.py` (`JointMachine`) replays the same text from the written
+contract; `tools/joint_diff.py` generates the trace by walking the model,
+states every expectation from the model's state (never from the engine's
+output), asserts three business invariants on the model itself, and compares
+the two outputs byte for byte. The trace states every fault itself, so a
+failure is reproducible from the file, and the tool shrinks it to a minimal
+trace while printing the seed and the rerun command.
+
+Three layers, fixed seeds (`seed = 20261221 + replicas × 1000 + case`): the
+fast subset that CI runs on every push (`--layer ci`), the medium regression
+set for a candidate (`--layer medium`), and the local long experiment
+(`--layer long`, three trajectories in parallel) whose lengths follow what a
+trajectory costs: 120,000 steps at 3 replicas, 48,000 at 5 and 24,000 at 10.
+Nine fixed traces under `samples/joint_v3_*.txt` pin each rule and each
+boundary; `tools/joint_fault_injection.py` proves the harness catches a
+premature reclaim, lost delete metadata and a reset that discards valid
+edits; `tools/joint_summary.py` turns a layer's JSON into the tables of
+[docs/G05_JOINT_RELIABILITY.md](docs/G05_JOINT_RELIABILITY.md), together
+with wall time, peak memory, message bytes and recovery times;
+`tools/joint_progress.py` shows what a trajectory does while it is being
+generated, and `tools/joint_growth.sh` what the tombstones a fleet carries
+cost. A seed gives the same trace in any process: nothing in the generator
+may depend on the order Python happens to walk a set of names in, and
+`tools/joint_hash_order.py` (run by CI) generates the fast layer under five
+`PYTHONHASHSEED` values, compares the texts, and checks that the comparison
+catches the old way of taking the devices waiting for a resync in set order.
+
+| # | Defect found by the joint traces | Trigger | Fix | Pinned by |
+|---|---|---|---|---|
+| 1 | A session rebuilt from a log trimmed down to its `floor` line lost the floor | compaction or `trim` leaves an empty log, then a restart | the floor of an empty log is imported too (`b8ee4e6`) | `history_floor_test.mbt` |
+| 2 | Own operations recovered from a peer after a rollback left a hole the floor and the first entry could not see | same-identity rollback, then a full-snapshot resync | the watermark and the floor rise to the recovered operation (`reacquire.mbt`, `59538b3`) | `reacquire_test.mbt`, `samples/joint_v3_rollback_reacquire.txt` |
+| 3 | A change log lost in a crash was treated as complete once a reset, a compaction or a trim raised the floor | crash, then any floor-raising operation | the session records the lost range (`lost_through`, the `lost` line) and tests it before the floor (`b977c6f`) | `sync_fault_injection.py` mutant 4, `reacquire_test.mbt` |
+| 4 | A watermark raised through the regression reset path stayed above the clock, so a rebuild from the record lowered it again | recovered operations arriving via the reset path | the clock never stays below the own watermark (`7a0b478`) | `reacquire_test.mbt` |
+| 5 | A tombstone was reclaimed although the barrier did not cover the card's **creation**, so an old backup resurrected the card on every compacted replica | a member that received the card by snapshot push or import has no progress for its creator | reclaim needs the delete *and* the creation covered (`7395fde`) | `reclaim_test.mbt`, `samples/joint_v3_reclaim_import.txt` |
+
+What the traces showed the protocol does **not** cover by itself is written
+down as host rules with a minimal trace each (RFC §5.5, §9): writing right
+after a rollback reuses sequence numbers, a stale backup brings a discarded
+delete back, a pull-only host cannot recover its own lost edits, a roster
+that omits a writer forgotten after a crash cannot be refused, and restoring
+a save made **after** an earlier rollback point brings discarded operations
+back — the host deletes those saves and backups with the rollback. And a
+snapshot taken from a rolled-back device before its resync is complete
+raises the puller's progress for that device past the operations it lost:
+the puller never asks for them again, its certification covers them, and a
+later regression reset drops the device's recovered cards while a third
+replica keeps showing them (`samples/joint_v3_rollback_progress.txt`) — a
+rolled-back device exchanges nothing until every replica has handed it its
+state. The long trajectories added two findings that are limits rather than
+defects. If every device is waiting for its clock to pass the highest number
+it ever issued, nothing can raise a clock and the fleet never writes again,
+so a host keeps one writable device. And compaction does not bound what a
+fleet carries: tombstones merge by union, so a device that has reclaimed
+them takes them back from the first peer that has not
+(`samples/joint_v3_tombstone_returns.txt`); a certification is only as high
+as the lowest member report; old backup files bring old tombstones back. The
+number a long-lived fleet holds grows with every delete, and so does the
+cost of every full-state sync (RFC §4.2, long-trajectory note). The long
+layer therefore also states the host behaviour that does bring it down — a
+full exchange followed by every device compacting under one certification
+(`--campaigns`) — and its lengths are chosen by what a trajectory costs.
+
 ---
 
 ## 5. Benchmarks
@@ -924,10 +996,10 @@ application, because a merge happens on every sync.
 
 | Benchmark | Time (mean ± σ) |
 |---|---|
-| `gcounter merge` (1000 entries) | **76.11 µs ± 3.74 µs** |
-| `orset merge` (1000 elements) | **210.71 µs ± 16.93 µs** |
-| `orset add` (1000 sequential adds) | **7.99 ms ± 669.56 µs** |
-| `lwwregister merge` (1000 keys) | **88.40 µs ± 4.41 µs** |
+| `gcounter merge` (1000 entries) | **84.90 µs ± 5.50 µs** |
+| `orset merge` (1000 elements) | **225.31 µs ± 18.72 µs** |
+| `orset add` (1000 sequential adds) | **8.68 ms ± 445.40 µs** |
+| `lwwregister merge` (1000 keys) | **99.90 µs ± 5.59 µs** |
 
 The benchmark names above are the ones `moon bench` prints. "1000 entries" means 1000
 distinct replica keys (one increment each) — a counter with a single key would make the
@@ -1084,6 +1156,7 @@ moonbit-crdt/
 ├── cmd/trace/                   replays a trace artefact; v1 (B04) and v2 recovery (F02)
 ├── cmd/loads/                   C01 full-state baselines + S3-5 compaction benchmarks
 ├── cmd/growth/                  F04 history-growth harness: none / trim / reclaim over 1k–100k steps
+├── cmd/stress/                  G05 joint-fault trace engine (`moonboard-trace-v3`), native only
 ├── ecosystem/                   F03 minimal consumer sources for the same-task comparison
 ├── docs/ECOSYSTEM_TRIAL.md      F03 same-task comparison: environment, output, differences
 ├── docs/QUICKSTART.md           reproducible quick start, browser, relay and trace replay
@@ -1093,6 +1166,7 @@ moonbit-crdt/
 ├── docs/BASELINE.md             C01 measured loads: environment, output, interpretation
 ├── docs/PHASE_C.md              C02/C04 economics and the annual optimization options
 ├── docs/STAGE_REPORT_F01_F04.md implementer's stage report for F01–F04 (for independent acceptance)
+├── docs/G05_JOINT_RELIABILITY.md  G05 joint-fault stress: trace format, model, host rules, layers, results, boundaries
 ├── docs/TASKS.md                task checkboxes, acceptance records and the handoff state
 ├── docs/DEVLOG.md               development log, round by round
 ├── docs/ROADMAP.md              long-term roadmap (seasons, milestones, non-goals)
@@ -1107,6 +1181,7 @@ moonbit-crdt/
 ├── samples/local_v1.txt         fixed v1 local recovery record (upgrade matrix)
 ├── samples/trace_v1.txt         fixed board-trace-v1 sample downloaded by the demo
 ├── samples/trace_recovery_v2.txt  fixed F02 recovery trace with field checkpoints
+├── samples/joint_v3_*.txt        fixed G05 joint-fault traces: recovery, re-acquire, stale backup, roster after crash, reclaim, ghost saves, tombstones returning, rollback progress
 ├── samples/releases/0.1.0/      snapshot produced by the real published 0.1.0 (D01)
 ├── .github/ISSUE_TEMPLATE/trial-report.md  trial report template for external testers (B06)
 ├── .github/workflows/ci.yml     CI: check / build / test / bench / differential / coverage / fault injection
@@ -1130,7 +1205,15 @@ moonbit-crdt/
 │   ├── sdk_smoke.cjs            browser smoke for the SDK example pages (minimal + G04 compaction; CI, headless Chrome)
 │   ├── build_web.sh             builds cmd/web into web/app.js (B01)
 │   ├── web_smoke.cjs            browser smoke for the board host (B01–B03, S1-4, G04 certify panel)
-│   ├── check_relay_tests.py     gates the relay suite test count (S2-2)
+│   ├── check_relay_tests.py     gates the relay and joint-fault engine suite test counts (S2-2, G05)
+│   ├── reference_v2.py          independent model of the board session and of the joint-fault trace (G03, G05)
+│   ├── v2_diff.py               seeded v2 session differential + shrinking (G03)
+│   ├── joint_diff.py            G05 seeded joint-fault generator: model-stated checkpoints, invariants, layers
+│   ├── joint_summary.py         G05 layer JSON → wall time, peak memory, bytes, recovery times
+│   ├── joint_fault_injection.py G05: the joint harness must catch premature reclaim / lost delete metadata / lost edits
+│   ├── joint_progress.py         G05: writes, rollbacks and tombstones along a trajectory being generated
+│   ├── joint_growth.sh           G05: what the tombstones a fleet carries cost, two compaction schedules
+│   ├── joint_hash_order.py       G05: one trace per seed in any process (hash-order check and its regression)
 │   ├── relay_manual_smoke.mjs   real-process relay smoke: auth/broadcast/replace/restart (S2-2)
 │   ├── web_relay_smoke.cjs      browser ↔ relay convergence smoke (S2-3)
 │   ├── web_cli_interop_smoke.cjs  browser ↔ CLI through one relay (S2-3)

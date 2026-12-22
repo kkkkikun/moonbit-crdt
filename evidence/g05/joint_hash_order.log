@@ -1,0 +1,4 @@
+[ok] current generator: 12 traces, 10869 lines, identical under PYTHONHASHSEED=0, 1, 2, 3, 4
+[ok] reverted: waiting-devices: caught — 2 of 4 comparisons with PYTHONHASHSEED=0 differ; line 2010: 'push\tA\tm32' vs 'push\tB\tm32'
+[ok] restored: waiting-devices: 12 traces, 10869 lines, identical under PYTHONHASHSEED=0, 1, 2, 3, 4
+[verdict] 1/1 hash-order regressions caught; the generator gives one trace per seed under 5 hash seeds

@@ -387,3 +387,45 @@ const legacyReply = alice.answerSync(bob.syncRequest(), "unknown");
 const applied = dana.applySyncReport(alice.answerSync(dana.syncRequest()));
 // → { fallback: true, regressed: true, droppedEdits: 1 }
 ```
+
+## 12. 多副本联合故障压力测试（G05）
+
+原生引擎 `cmd/stress`（只走公开 `Session` API）与独立 Python 模型回放同一份 `moonboard-trace-v3`，逐字节比较；设计、宿主规则与各层结果见 `docs/G05_JOINT_RELIABILITY.md`。
+
+```bash
+# 1. 引擎与它的单元测试（10 例，数量由 CI 断言）
+moon build --release --target native cmd/stress
+moon test --target native cmd/stress/core
+python3 tools/check_relay_tests.py --suite stress
+
+# 2. 九份固定轨迹：每条规则与每条边界各一份，引擎与模型必须一致
+for t in samples/joint_v3_*.txt; do python3 tools/joint_diff.py --no-build --trace "$t" | tail -n 1; done
+
+# 3. 快速层（CI 跑的就是它）与中等层；汇总表由 JSON 生成
+python3 tools/joint_diff.py --no-build --layer ci
+python3 tools/joint_diff.py --no-build --layer medium --keep-going --json medium.json
+python3 tools/joint_summary.py medium.json --by-nodes
+#    一个种子在任何进程里给出同一条轨迹：快速层在 5 种 PYTHONHASHSEED 下生成并逐字节比对（CI 也跑这一步）
+python3 tools/joint_hash_order.py
+
+# 4. 故障注入：过早回收、删除元数据丢失、有效编辑丢失都必须被检出，恢复后必须再通过
+python3 tools/joint_fault_injection.py
+
+# 5. 长时层（本地实验，不进 CI）：每个副本数一条轨迹，三条可以并行。步数按资源消耗定——
+#    墓碑数量随累计删除增长，每次全量同步的成本随之增长（见第 6 步）
+python3 tools/joint_diff.py --no-build --layer long --keep-going --json long.json
+#    等价于：
+python3 tools/joint_diff.py --no-build --nodes 3 --steps 120000 --cases 1 --seed 20264221 --json long_n3.json
+python3 tools/joint_diff.py --no-build --nodes 5 --steps 48000 --cases 1 --seed 20266221 --json long_n5.json
+python3 tools/joint_diff.py --no-build --nodes 10 --steps 24000 --cases 1 --seed 20271221 --json long_n10.json
+
+# 6. 墓碑为什么决定长时层的步数：同一种子、同一长度下，各设备独立压缩对比每个收敛阶段后的全集群压缩
+bash tools/joint_growth.sh /tmp/g05_growth
+
+# 7. 一条轨迹在生成过程中做了什么（写入、回滚、每台设备持有的墓碑数），排查“轨迹是不是死了”
+python3 tools/joint_progress.py 3 24000 20267221 0 2000
+```
+
+长时层从 12,000 步起默认带 `--campaigns 1`：每个收敛阶段全员回来、两轮完整拉取，随后每台设备以完整名册认证并压缩（期间不发生交换），导入备份文件后也先认证压缩。快速层与中等层不带（`--campaigns 0`）。原因是各设备独立压缩时墓碑不会真正减少：墓碑按并集合并，回收过的设备与尚未回收的对端交换一次就拿回来；认证屏障取全体成员的最低报告；旧备份文件又带回旧墓碑（RFC §4.2 长轨迹补记，最小轨迹 `samples/joint_v3_tombstone_returns.txt`）。这不减损任何检查，只决定一条十万步轨迹要花多久。
+
+读一份轨迹（`samples/joint_v3_ghost_save.txt`，45 个事件）：A 删除卡 X 并保存，回滚到删除之前的存档，再同步、认证压缩，然后恢复到回滚点**之后**的那个存档；随后的全量再同步把唯一一份墓碑按屏障回收，两端都显示 X 活着且没有墓碑。`moon run --target native cmd/stress -- samples/joint_v3_ghost_save.txt` 打印引擎的事件日志与各副本最终视图（`size`、`time` 行是测量值，模型不产生），这就是宿主必须在回滚时删除其后存档的原因（RFC §5.5 第 5 条）。失败时 `joint_diff.py` 保存种子、原始轨迹与缩减后的最小轨迹，并打印复跑命令；同一种子在任何进程里给出同一条轨迹（第 3 步的 `joint_hash_order.py` 在 CI 里核对），所以复跑命令重现的就是失败的那条轨迹。

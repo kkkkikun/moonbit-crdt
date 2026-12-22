@@ -2,7 +2,7 @@
 
 [长期路线](ROADMAP.md) · [交给实施模型的 goal](GOAL.md) · [F01–F04 阶段报告](STAGE_REPORT_F01_F04.md)
 
-历史基线为 v0.1.0、提交 `d764e11`。状态由实施者在此维护。当前已完成 G01–G03、G06 与独立评审整改 H01–H11（G04/G05 暂缓），顺序见 G 组和末尾接续记录，A–E 组保留原验收记录与依赖。同组可拆小步交付。每个勾选项末尾补一行验收记录，写实际命令、结果和测试或样例路径。中断时在“接续记录”覆盖当前断点。规划者维护里程碑、验收语义和优先级。
+历史基线为 v0.1.0、提交 `d764e11`。状态由实施者在此维护。当前已完成 G01–G06 与独立评审整改 H01–H11（G04、G05 于 2026-12-22 完成，待规划者独立验收，阶段报告见 [STAGE_REPORT_G04_G05_R06.md](STAGE_REPORT_G04_G05_R06.md)），顺序见 G 组和末尾接续记录，A–E 组保留原验收记录与依赖。同组可拆小步交付。每个勾选项末尾补一行验收记录，写实际命令、结果和测试或样例路径。中断时在“接续记录”覆盖当前断点。规划者维护里程碑、验收语义和优先级。
 
 ## A · v0.2 最小可用引擎
 
@@ -197,13 +197,28 @@ F 组原计划如下，当前批次以 G 组为准。等待外部操作时直接
   - 验收记录（2026-12-21，WSL `moon 0.1.20261126`、Windows Node v22.21.0 + Chrome 159.0.8154.108、WSL 静态服务）：`moon check`、`moon check --target js cmd/web`、`moon check --target js cmd/sdk`、`moon check --target native` 通过（`evidence/g04/checks.log`）；`moon test --target js cmd/web/entry` 15/15、`moon test --target js cmd/sdk/core` 13/13（`evidence/g04/entry_test.log`、`sdk_test.log`）；`node sdk/examples/{minimal,compact}.mjs` RC=0（`sdk_node_examples.log`）；`tools/web_smoke.cjs` 六段、`tools/sdk_smoke.cjs` 两段、relay 路径三份冒烟 9 段 `[ok]`（`web_smoke.log`、`sdk_smoke.log`、`relay_smokes.log`）；根套件 101/101 与一致性门禁不变（代码指纹 `274740da…` 未变，G04 不触及测量输入）。
   - 顺带发现并修复：① 0.2.0 SDK 包把删除注册为 `deleteCard`，JS 侧 `Session.deleteCard()` 一直抛 `TypeError`（HEAD 构建实测复现），现按文档名注册 `delete` 并保留别名；② 0.2.0 宿主的 relay 分支丢弃 `moonboard-sync-reply-v2` 应答，现同时接受；③ 能力公告最初随每个请求发送，使 relay 连接超出 20 帧/秒限速并触发重连（`web_cli_interop_smoke` 4 次中 1 次失败，HEAD 对照 3/3 通过），改为每次连接只公告一次后 4/4 通过。契约说明见 `docs/SYNC_DELETE_METADATA.md` §7。
   - 干净副本完整复核（2026-12-21，`git archive cb6e144` 解到 `/tmp/g04_clean`，不含 `.git`/`_build`）：按 CI 逐步执行 36 步，加候选包两步（`candidate_repro_test.sh cb6e144`：333 个文件、两次打包 SHA-256 相同；`candidate_install_smoke.sh cb6e144`：空目录安装、独立合并、包内 `cmd/trace` 回放）与干净副本静态服务上的浏览器两步（`web_smoke.cjs` 六段、`sdk_smoke.cjs` 两段），共 40 步全部 rc=0，原始输出 `docs/G04_CLEAN_CI.log`。
-- [ ] **G05** 多副本断网、重复乱序、压缩、崩溃重启与备份回滚联合压力测试。
+  - 2026-12-22 补充（G05 收尾时发现）：`e6b2235` 加的步骤名 `SDK browser smoke (headless Chrome: minimal + compaction pages)` 含 `: `，标准 YAML 解析器（PyYAML 5.4.1）对整个工作流文件报 “mapping values are not allowed here”；GitHub Actions 自带的解析器较宽松，但分支没有推送过，没有在线上验证。`483755f` 给步骤名加引号，文件解析为 39 步（含 G05 的四步）；干净副本复核见 `docs/G05_CLEAN_CI.log`。
+- [x] **G05** 多副本断网、重复乱序、压缩、崩溃重启与备份回滚联合压力测试。
   - 启动记录（2026-12-21，同上分支与基线）。输入：`tools/reference_v2.py`、`tools/v2_diff.py`、`tools/v2_fault_injection.py`、`cmd/trace`、`sync_stress_test.mbt`、`cmd/growth`。预期可观察结果：固定种子的多副本联合故障轨迹可以重复运行并与独立模型逐检查点一致，失败保留种子、原始与缩减轨迹，三层矩阵各有固定命令。
-  - [ ] G05-1 联合故障轨迹：可重复运行的多副本轨迹生成器，覆盖 3、5、10 个副本，不同离线持续时间，重复、乱序、延迟与丢失消息，保存后退出与进程重启，旧备份恢复与独立设备导入，历史裁剪与认证墓碑回收，增量同步与快照回退交替，恢复后再次写入与合并。
-  - [ ] G05-2 独立参考模型：扩展 `tools/reference_v2.py`，逐检查点核对具体业务字段、删除不可见、写入身份、收敛结果与后续可写性；预期不由引擎输出生成。
-  - [ ] G05-3 分层矩阵：快速 CI 子集、中等规模回归集、本地长时间压力实验，各层固定种子与规模；长时间层含十万步及以上的代表性轨迹，按资源消耗控制矩阵。
-  - [ ] G05-4 失败保留与检错：失败保存种子、原始轨迹与缩减轨迹，缩减后复现同类差异；故障注入逐项证明过早回收、删除元数据丢失、有效编辑丢失会被检出。
-  - [ ] G05-5 资源记录：每层记录运行时间、峰值内存、历史长度、墓碑数量、快照字节与恢复时间；不因规模目标削弱字段核对。
+  - [x] G05-1 联合故障轨迹：可重复运行的多副本轨迹生成器，覆盖 3、5、10 个副本，不同离线持续时间，重复、乱序、延迟与丢失消息，保存后退出与进程重启，旧备份恢复与独立设备导入，历史裁剪与认证墓碑回收，增量同步与快照回退交替，恢复后再次写入与合并。
+  - [x] G05-2 独立参考模型：扩展 `tools/reference_v2.py`，逐检查点核对具体业务字段、删除不可见、写入身份、收敛结果与后续可写性；预期不由引擎输出生成。
+  - [x] G05-3 分层矩阵：快速 CI 子集、中等规模回归集、本地长时间压力实验，各层固定种子与规模；长时间层含十万步及以上的代表性轨迹，按资源消耗控制矩阵。
+  - [x] G05-4 失败保留与检错：失败保存种子、原始轨迹与缩减轨迹，缩减后复现同类差异；故障注入逐项证明过早回收、删除元数据丢失、有效编辑丢失会被检出。
+  - [x] G05-5 资源记录：每层记录运行时间、峰值内存、历史长度、墓碑数量、快照字节与恢复时间；不因规模目标削弱字段核对。
+  - 验收记录（2026-12-22，WSL `moon 0.1.20261126`，代码指纹见 `evidence/environment.txt`；原始日志、JSON、汇总表与校验和都在 `evidence/g05/`，设计与结论见 `docs/G05_JOINT_RELIABILITY.md`）。`moon build --release --target native cmd/stress` 后：
+    - 固定样本 9 份 `for t in samples/joint_v3_*.txt`：引擎与模型全部一致（`fixed_samples.log`）；`moon test --target native cmd/stress/core` 10/10，`python3 tools/check_relay_tests.py --suite stress` 通过（`stress_suite.log`）。
+    - `python3 tools/joint_diff.py --no-build --layer ci`：12 条、10,843 行，逐字节一致（`ci.log`）；`--layer medium --keep-going`：24 条、161,325 行，一致（`medium.log`）。
+    - 长时层（`--campaigns 1`，三条并行，同一台 16 核机器上同时跑着模型扫描与中等层）：`--nodes 3 --steps 120000 --seed 20267221` 162,131 行，引擎 125.6 s、峰值 55.7 MB，模型生成加重放 1,220 s，进程墙钟 1,346 s；`--nodes 5 --steps 48000 --seed 20266221` 74,502 行，引擎 84.2 s、40.8 MB，模型生成加重放 889 s，墙钟 973 s；`--nodes 10 --steps 24000 --seed 20271221` 56,129 行，引擎 171.6 s、46.8 MB，模型生成加重放 1,899 s，墙钟 2,071 s。三条都逐字节一致，模型的收敛检查分别通过 81、33、17 个阶段；本地写入 52,227、20,067、8,984 次，回滚 973、405、198 次（`long_n{3,5,10}.log`、`.json`）。
+    - G05-2 的检查点（长时层三条合计）：`expect-card` 11,786、`expect-gone` 5,383、`expect-tombstones` 5,425、`expect-progress` 1,193、`expect-clock` 1,248、`expect-history` 1,273、`expect-dropped` 4,535、`expect-converged` 131，期望全部取自模型状态。
+    - G05-3 的矩阵按资源消耗定：3 副本 120,000 步是十万步及以上的代表轨迹；5 与 10 副本取 48,000 与 24,000 步。原因是墓碑数量随累计删除增长、每次全量同步的成本随之增长（`bash tools/joint_growth.sh`，`evidence/g05/tombstone_growth.txt`；RFC §4.2 长轨迹补记）。长时层每个收敛阶段后带一次全集群压缩（`--campaigns`），快速层与中等层保持各设备独立压缩；没有删弱任何检查点。
+    - G05-4：`python3 tools/joint_fault_injection.py` 3/3（`joint_fault_injection.log`）；`tools/v2_fault_injection.py` 3/3、`tools/sync_fault_injection.py` 4/4。五处引擎缺陷各自缩减成最小轨迹并补了回归测试（下一条）。
+    - G05-5：每层的运行时间、峰值内存、历史长度、墓碑数、快照/应答/备份字节与六类恢复事件的时间在 `evidence/g05/summary.md`（`python3 tools/joint_summary.py evidence/g05/ci.json evidence/g05/medium.json --by-nodes` 与三份长时层 JSON）。长时层引擎每次事件的平均耗时 0.78、1.13、3.06 ms；重启 4.0、4.4、6.8 ms，崩溃 3.8、4.3、6.7 ms，回滚 2.2、2.5、3.3 ms（均值）。
+    - 根套件 `moon test` 114/114、`moon check` 通过；门禁与自检见本条目末次提交前的记录。
+  - 找出并修复的引擎缺陷（各自独立提交，`git log --grep="^Task: G05$"`）：`b8ee4e6` 裁剪到空的日志丢失 floor；`59538b3` 回滚后找回的本写者操作留下日志空洞；`b977c6f` 崩溃丢失的日志被抬高 floor 的操作当成完整；`7a0b478` 水位抬高时时钟不随之抬高；`7395fde` 墓碑回收不要求屏障覆盖创建。公开 API 不变，最后一处只让压缩报告的 `tombstones` 在“创建不被覆盖”时变少。
+  - 记录为协议边界、交规划者决定（RFC §5.5 六条、§9 六个决策点，各有一份固定样本）：回滚后先写入复用序号；回滚丢弃的删除经备份回流；纯拉取找不回自己的编辑；名册遗漏已遗忘的写者时引擎无法拒绝；恢复回滚点之后的存档带回已丢弃的操作；回滚副本的快照抬高了对端对它的进度，再同步后永久分歧（长时层找出）。
+  - 长时层另外两处发现：① 全部设备同时停在“回滚后等待”时集群永不再写入——第一次“3 副本 × 120,000 步”虽然通过，但第 13,000 步后没有一次写入，结果已作废（`evidence/g05/generator_stall.txt`）；② 墓碑不因压缩而自然有界（并集合并、认证取最低报告、备份回流），是性能边界而非正确性缺陷；10 副本 24,000 步时峰值 1,548 个墓碑、引擎每行 3.06 ms。生成器为此加了三条宿主规则（不回滚最后一个可写设备、回滚设备再同步完成前不对外交换、长时层的全集群压缩与导入后压缩），都不减损检查点。
+  - 提交前复现核对的发现（2026-12-22）：用相同的种子重跑快速层，12 条里 2 条的 `snapshot_bytes` 与记录不同，其余字段逐项相同。生成器按 Python 的进程级哈希顺序取“等待再同步的设备”，两台设备同时等待时谁先收齐、谁先发回由进程决定——固定种子只在一个进程内成立，失败种子本身不能重现失败。已改为按设备顺序处理；`python3 tools/joint_hash_order.py` 把快速层 12 条轨迹在 5 种 `PYTHONHASHSEED` 下逐字节比对，再把旧写法改回去确认比对抓得住它（4 组比对有 2 组不同），CI 每次运行（`evidence/g05/joint_hash_order.log`）。修复前记录的各层结果已作废，本条目的数字全部来自修复后的重跑。
+  - 缺口与未覆盖：5 与 10 副本没有跑到十万步（见 G05-3）；长时层每个规模一条轨迹；模型扫描 58 条只在模型上断言不变量，不回放引擎；边界第 5、6 条没有引擎层面的自愈，靠宿主规则。
 - 下游 R06（巡记首次体验与离线就绪）在 G04、G05 之后执行，任务与验收条件记录在同级仓库 `moonbit-rounds/PLAN.md`。
 
 ## 验收命令
@@ -233,3 +248,4 @@ python3 tools/fuzz_diff.py --cases 300 --seed 20261124 --max-ops 12 --moon-cmd "
 - 2026-12-21 已合并 #44、#45、#47。发布提交 0f1b2d9，[GitHub Release](https://github.com/kkkkikun/moonbit-crdt/releases/tag/v0.2.0) 三个附件重新下载后与原件字节相同。发布说明记录 SHA-256。公开版安装与自有下游巡记 0.1.0 → 0.2.0 正式迁移通过，7/7 与五组浏览器场景通过。
 - 最新回归运行 moon check、moon test 101/101、bash tools/regenerate_evidence.sh，四种子 18,000 例差分零差异。
 - 下一步交规划者安排 G04/G05。B06 等待 #46 真人反馈，C03 和 F05 仍需外部下游。自有应用与第三方采用分开记录。
+- 2026-12-22 G04、G05 完成并本地提交（分支 `feat/g04-g05-certify-stress`，未推送、未合并、未发布 0.3.0）。G04：宿主与 SDK 的认证压缩回路、缺确认拒绝、未知能力与 v1 降级、裁剪后恢复、旧身份不复活，入口 15/15、SDK 13/13、根套件 101/101，干净副本 40 步全过（`docs/G04_CLEAN_CI.log`）。G05：联合故障压力工具 `cmd/stress` + `tools/joint_diff.py` + `JointMachine`（`1222aa0`），五处引擎缺陷修复，三层矩阵 12/24/3 条（10,843 / 161,325 / 292,762 行）全部引擎与模型逐字节一致，固定样本 9/9，故障注入 3/3+3/3+4/4，模型扫描 58 条；长时层按资源消耗取 3×120,000、5×48,000、10×24,000 步。提交前的复现核对找出并修复了生成器按进程哈希顺序取“等待设备”的缺陷——修复前的各层结果已作废并全部重跑，`9c91648` 把“一个种子在任何进程里给出同一条轨迹”的核对加进 CI；`483755f` 给 CI 工作流里一个含冒号的步骤名加了引号（标准 YAML 解析器此前读不了整个文件）。协议边界六条与性能边界记录在 `docs/HISTORY_COMPACTION_RFC.md` §4.2、§5.5、§9，交规划者决定。最近验收：根套件 114/114，证据由 `tools/regenerate_evidence.sh` 重生成，门禁与自检通过。下一条可执行动作：规划者独立验收 G04/G05（复现命令见 `docs/QUICKSTART.md` §11–§12 与 `docs/G05_JOINT_RELIABILITY.md` §11；联合阶段报告 `docs/STAGE_REPORT_G04_G05_R06.md`）并决定 RFC §9 的六个决策点；外部依赖：真人试用反馈（Issue #46）。下游 R06 已在 `moonbit-rounds` 的 `feat/r06-first-run-offline` 分支本地提交（`5a867b5`、`1365190`、`f6f54a2`），同样未推送、未部署。

@@ -1,0 +1,45 @@
+Generator memory and time on one 30,000-step trajectory (3 replicas, seed 20261221),
+model only (no engine), measured by a sampler thread reading /proc/self/status.
+
+## BEFORE the three generator fixes (leaked reply slots, unbounded saves/backups, no ghost-save rule)
+# 4,000-step trajectory of the same generator: 578 answers, 122 applies, 510 slots never consumed
+step 2500: rss 59 MB, cards 724, deleted 393, saves 23, backups 13 (stale 0), slots 349, lines 2777, 2.7 s
+step 5000: rss 120 MB, cards 1195, deleted 1022, saves 51, backups 23 (stale 3), slots 608, lines 5602, 6.1 s
+step 7500: rss 281 MB, cards 1823, deleted 1884, saves 72, backups 35 (stale 17), slots 891, lines 8427, 16.6 s
+step 10000: rss 514 MB, cards 2629, deleted 2502, saves 91, backups 45 (stale 30), slots 1221, lines 11215, 26.1 s
+step 12500: rss 755 MB, cards 474, deleted 132, saves 118, backups 54 (stale 43), slots 1540, lines 14059, 26.7 s
+step 15000: rss 852 MB, cards 1389, deleted 1070, saves 141, backups 64 (stale 45), slots 1852, lines 16847, 9.9 s
+step 17500: rss 1029 MB, cards 1943, deleted 1666, saves 166, backups 75 (stale 58), slots 2138, lines 19687, 19.2 s
+step 20000: rss 1262 MB, cards 2455, deleted 3693, saves 187, backups 81 (stale 66), slots 2422, lines 22465, 25.8 s
+step 22500: rss 1646 MB, cards 3573, deleted 5283, saves 207, backups 88 (stale 71), slots 2691, lines 25241, 45.9 s
+step 25000: rss 2193 MB, cards 4248, deleted 4363, saves 233, backups 105 (stale 88), slots 3031, lines 28055, 56.4 s
+step 27500: rss 2430 MB, cards 938, deleted 3361, saves 259, backups 116 (stale 99), slots 3377, lines 30922, 21.9 s
+step 30000: rss 2547 MB, cards 1476, deleted 1302, saves 283, backups 128 (stale 117), slots 3679, lines 33823, 14.0 s
+done: 30000 steps, 271.3 s, peak rss 2547 MB
+live boards pickle MB: 0.2
+saves pickle MB: 21.4 count 1698
+backups pickle MB: 10.2 count 128
+slots pickle MB: 131.6 count 3679
+stats: {'creates': 3405, 'local_ops': 11797, 'edits': 3430, 'exchanges': 4041, 'certified': 2162, 'compactions': 1839, 'expect_tombstones': 174, 'deletes': 3998, 'expect_card': 1823, 'expect_gone': 886, 'device_imports': 1, 'rejected': 964, 'imports': 627, 'crashes': 703, 'rollback_skipped': 270, 'certify_refused': 683, 'max_offline': 1000, 'restarts': 1101, 'expect_dropped': 721, 'lost': 258, 'trims': 531, 'expect_history': 204, 'delivered': 4036, 'offline_periods': 416, 'expect_progress': 193, 'expect_clock': 175, 'duplicated': 253, 'forgets': 373, 'rollbacks': 42, 'snapshot_meshes': 57, 'convergence_phases': 8}
+
+## AFTER (replies stay in flight; drop-save/drop-backup with KEPT_RANKS; rollback deletes later saves)
+step 2500: rss 19 MB, cards 264, deleted 219, saves 12, backups 3 , slots 3 lines 3140, 2.1 s
+step 5000: rss 24 MB, cards 456, deleted 211, saves 12, backups 3 , slots 3 lines 6317, 5.0 s
+step 7500: rss 25 MB, cards 388, deleted 602, saves 12, backups 4 , slots 0 lines 9525, 5.7 s
+step 10000: rss 27 MB, cards 643, deleted 1178, saves 12, backups 4 , slots 7 lines 12756, 6.8 s
+step 12500: rss 35 MB, cards 733, deleted 2023, saves 12, backups 2 , slots 2 lines 15900, 10.8 s
+step 15000: rss 37 MB, cards 963, deleted 2070, saves 12, backups 4 , slots 0 lines 19042, 9.0 s
+step 17500: rss 37 MB, cards 442, deleted 2390, saves 12, backups 3 , slots 1 lines 22225, 7.5 s
+step 20000: rss 38 MB, cards 433, deleted 1111, saves 12, backups 3 , slots 7 lines 25299, 12.4 s
+step 22500: rss 38 MB, cards 528, deleted 282, saves 12, backups 4 , slots 0 lines 28567, 11.0 s
+step 25000: rss 38 MB, cards 465, deleted 357, saves 12, backups 4 , slots 3 lines 31746, 6.4 s
+step 27500: rss 38 MB, cards 595, deleted 509, saves 12, backups 4 , slots 8 lines 34965, 6.3 s
+step 30000: rss 38 MB, cards 1158, deleted 918, saves 12, backups 4 , slots 0 lines 38224, 10.1 s
+done: 30000 steps, 93.0 s, peak rss 38 MB
+live boards pickle MB: 0.1
+saves pickle MB: 0.3 count 72
+backups pickle MB: 0.1 count 4
+slots pickle MB: 0.0 count 0
+stats: {'creates': 2930, 'local_ops': 10668, 'edits': 3663, 'exchanges': 3937, 'certified': 2194, 'compactions': 1876, 'expect_tombstones': 186, 'deletes': 2991, 'expect_card': 1837, 'expect_gone': 843, 'backups': 156, 'device_imports': 1, 'rejected': 1084, 'imports': 679, 'crashes': 689, 'answered': 3521, 'duplicated': 446, 'delivered': 3723, 'rollback_skipped': 166, 'restarts': 1075, 'expect_clock': 182, 'max_offline': 1000, 'trims': 536, 'offline_periods': 396, 'expect_progress': 182, 'saves': 319, 'expect_history': 188, 'certify_refused': 613, 'expect_dropped': 698, 'lost': 660, 'rollbacks': 157, 'snapshot_meshes': 193, 'forgets': 354, 'stale_backups_dropped': 29, 'saves_dropped': 307, 'backups_dropped': 123, 'convergence_phases': 13}
+
+## First long-layer run, stopped before it exhausted the VM (2026-12-22)
