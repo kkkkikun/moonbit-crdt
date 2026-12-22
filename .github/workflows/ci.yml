@@ -144,7 +144,7 @@ jobs:
           node sdk/examples/minimal.mjs
           node sdk/examples/compact.mjs
 
-      - name: SDK browser smoke (headless Chrome: minimal + compaction pages)
+      - name: "SDK browser smoke (headless Chrome: minimal + compaction pages)"
         run: |
           export CHROME_PATH="${CHROME_PATH:-$(command -v google-chrome || command -v google-chrome-stable || command -v chromium || command -v chromium-browser || true)}"
           if [ -z "$CHROME_PATH" ]; then
