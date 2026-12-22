@@ -1,0 +1,28 @@
+moonboard-trace-v3
+doc	reacquire
+start	A	0
+start	B	0
+start	D	0
+create	A	X	todo
+pull	D	A	m1
+answer	m1
+apply	D	m1
+save	A	s1
+create	A	Y	todo
+pull	B	A	m2
+answer	m2
+apply	B	m2
+rollback	A	s1
+expect-card	A	todo	A@1	X	-
+expect-gone	A	A@2
+push	B	m3
+apply	A	m3
+expect-progress	A	A	2
+create	A	Z	todo
+expect-clock	A	3
+pull	D	A	m4
+answer	m4
+apply	D	m4
+expect-converged	A	D
+expect-card	B	todo	A@2	Y	-
+expect-card	D	todo	A@2	Y	-

@@ -1,17 +1,25 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
-"""reference_v2.py — independent Python model of the v2 board session.
+"""reference_v2.py — independent Python model of the board session.
 
-This is the second implementation for G03.  It replays the `moonboard-trace-v2`
-format from the written contract (S3-1 RFC §4/§5/§8, G01 v2 delete metadata)
-and produces the same event log and final views as `moon run cmd/trace --`.
-It is deliberately separate from the MoonBit engine: it shares only the
+This is the second implementation for G03, extended for G05.  It replays the
+`moonboard-trace-v2` format from the written contract (S3-1 RFC §4/§5/§8, G01
+v2 delete metadata) and produces the same event log and final views as `moon
+run cmd/trace --`; `JointMachine` at the bottom replays the joint-fault
+format `moonboard-trace-v3` (G05) and matches `cmd/stress` byte for byte.  It
+is deliberately separate from the MoonBit engine: it shares only the
 reference CRDT primitives (`LWWRegister`, `ORSet`) with the v1 reference.
 
 Modeled rules, implemented from the spec rather than transliterated:
 
 * session identity, logical clock, local write history and per-writer
   progress (`seen`) with the trim floor;
+* the lost range a record-only restore leaves (own operations up to the saved
+  clock are in the board but not in the log; the gap test consults it before
+  the floor; the change log carries an optional `lost` line) and the rule
+  that the clock never stays below the own watermark (G05);
+* operations of this writer handed back by a peer close the hole they leave
+  in the log: they raise the own watermark and the floor (G05);
 * host certification (`certify`): closed writer set, all members compaction
   capable, per-writer minimum applied progress;
 * compaction (`compact`): local precondition, log trim, tombstone reclamation
@@ -23,13 +31,13 @@ Modeled rules, implemented from the spec rather than transliterated:
   wins and dropped-edit counting;
 * legacy `deliver` via a v1 snapshot (no barrier, unknown tombstone source);
 * `restart` through the local recovery record (identity and board survive,
-  history and foreign progress do not), the lost range such a restart
-  leaves behind (own operations up to the record clock are in the board
-  but not in the log; the change log carries an optional `lost` line, and
-  the gap test consults the range before the floor — G05);
-* the re-acquire rule (G05): own operations recovered from a peer after a
-  same-identity rollback, once they sit above the own watermark, raise the
-  watermark and the floor so that peers below the hole take the snapshot.
+  history and foreign progress do not; the clock is the larger of the saved
+  clock and the board's hint, the own watermark is the saved clock);
+* the joint-fault trace: several replicas in one trace, in-flight message
+  slots that are delayed, duplicated, reordered or lost, graceful restarts,
+  crashes, saves and rollbacks, backup export and import, the host deleting
+  a save or a backup, trimming and forgetting, certification refusals, and
+  the checkpoints the trace states.
 """
 
 from __future__ import annotations
@@ -993,6 +1001,438 @@ def replay_trace(text: str) -> str:
     if not lines or lines[0] != TRACE_VERSION:
         return _fail(0, "bad-header")
     machine = TraceMachine()
+    for index in range(1, len(lines)):
+        machine.index = index
+        error = machine.apply_line(lines[index])
+        if error is not None:
+            return _fail(index, error)
+    if not machine.doc:
+        return _fail(0, "missing-doc")
+    return machine.render()
+
+
+# ---------------------------------------------------------------------------
+# G05: the joint-fault trace (`moonboard-trace-v3`)
+# ---------------------------------------------------------------------------
+
+JOINT_VERSION = "moonboard-trace-v3"
+JOINT_REQUEST, JOINT_REPLY, JOINT_SNAPSHOT = 0, 1, 2
+
+
+class JointMachine:
+    """Executes `moonboard-trace-v3` events on the independent model.
+
+    A trace states every fault itself: a message sits in its slot until the
+    trace answers, applies, duplicates or drops it, and the lifecycle verbs
+    say exactly what a device persisted.  The event log and the final state
+    are what `moon run cmd/stress -- --no-size <trace>` prints.  Messages are
+    modeled as their meaning (a progress report, a `Reply`, a `Board`); the
+    byte counts of the wire form are the engine's measurement, not a
+    model-checked expectation.
+    """
+
+    def __init__(self):
+        self.doc = ""
+        self.sessions: dict[str, Session] = {}
+        self.order: list[str] = []
+        self.slots: dict[str, dict] = {}
+        self.backups: dict[str, Board] = {}
+        self.saves: dict[str, dict] = {}
+        # The barrier each node's host certified last; a refused
+        # certification, a restart, a crash or a rollback drops it.
+        self.barriers: dict[str, dict] = {}
+        self.events: list[str] = []
+        self.index = 0
+
+    def clone(self) -> "JointMachine":
+        return copy.deepcopy(self)
+
+    def visible(self, node: str) -> list:
+        session = self.sessions.get(node)
+        if session is None:
+            return []
+        return session.board.view()
+
+    def _deliver(self, session: Session, fallback: bool, barrier: dict,
+                 apply) -> str:
+        """Applies a message and returns its `regressed` / `dropped` text."""
+        regressed = fallback and not session.is_past_barrier(barrier)
+        before = session.reset_dropped
+        apply()
+        return (f"regressed={1 if regressed else 0}"
+                f"\tdropped={session.reset_dropped - before}")
+
+    def apply_line(self, line: str):
+        parts = line.split("\t")
+        verb = parts[0]
+        index = self.index
+        if verb == "doc":
+            if self.doc:
+                return "duplicate-doc"
+            if len(parts) != 2:
+                return "bad-arity"
+            self.doc = parts[1]
+        elif verb == "start":
+            if not self.doc:
+                return "missing-doc"
+            if len(parts) != 3:
+                return "bad-arity"
+            if parts[1] in self.sessions:
+                return "duplicate-node"
+            if not re.fullmatch(r"-?\d+", parts[2]):
+                return "bad-clock"
+            self.sessions[parts[1]] = Session(self.doc, parts[1], int(parts[2]))
+            self.order.append(parts[1])
+        elif verb == "create":
+            if len(parts) != 4:
+                return "bad-arity"
+            session = self.sessions.get(parts[1])
+            if session is None:
+                return "unknown-node"
+            card_id = session.create_card(parts[2], parts[3])
+            self.events.append(f"create\t{parts[1]}\t{card_id}")
+        elif verb in ("rename", "move", "tag", "untag"):
+            if len(parts) != 4:
+                return "bad-arity"
+            session = self.sessions.get(parts[1])
+            if session is None:
+                return "unknown-node"
+            if verb == "rename":
+                accepted = session.rename_card(parts[2], parts[3])
+            elif verb == "move":
+                accepted = session.move_card(parts[2], parts[3])
+            elif verb == "tag":
+                accepted = session.add_tag(parts[2], parts[3])
+            else:
+                accepted = session.remove_tag(parts[2], parts[3])
+            if not accepted:
+                self.events.append(f"rejected\t{verb}\t{parts[1]}\t{parts[2]}")
+        elif verb == "delete":
+            if len(parts) != 3:
+                return "bad-arity"
+            session = self.sessions.get(parts[1])
+            if session is None:
+                return "unknown-node"
+            if not session.delete_card(parts[2]):
+                self.events.append(f"rejected\tdelete\t{parts[1]}\t{parts[2]}")
+        elif verb == "pull":
+            if len(parts) != 4:
+                return "bad-arity"
+            requester = self.sessions.get(parts[1])
+            if requester is None or parts[2] not in self.sessions:
+                return "unknown-node"
+            if parts[3] in self.slots:
+                return "slot-in-use"
+            self.slots[parts[3]] = {
+                "kind": JOINT_REQUEST, "to": parts[1], "from": parts[2],
+                "haves": dict(requester.seen),
+            }
+        elif verb == "answer":
+            if len(parts) not in (2, 3):
+                return "bad-arity"
+            version = parts[2] if len(parts) == 3 else "v2"
+            if version not in ("v1", "v2"):
+                return "bad-version"
+            slot = self.slots.get(parts[1])
+            if slot is None:
+                return "unknown-slot"
+            if slot["kind"] != JOINT_REQUEST:
+                return "not-a-request"
+            answerer = self.sessions.get(slot["from"])
+            if answerer is None:
+                return "unknown-node"
+            reason, _fallback = answerer.sync_decision(slot["haves"])
+            reply = (answerer.answer_sync_v2(slot["haves"]) if version == "v2"
+                     else answerer.answer_sync_v1(slot["haves"]))
+            changes = 0 if reply.fallback else len(reply.boards)
+            self.events.append(
+                f"answer\t{parts[1]}\t{slot['to']}\t{slot['from']}"
+                f"\tv={2 if version == 'v2' else 1}"
+                f"\tfallback={1 if reply.fallback else 0}\treason={reason}"
+                f"\tchanges={changes}")
+            self.slots[parts[1]] = {"kind": JOINT_REPLY, "to": slot["to"],
+                                    "from": slot["from"], "reply": reply}
+        elif verb == "push":
+            if len(parts) not in (3, 4):
+                return "bad-arity"
+            version = parts[3] if len(parts) == 4 else "v2"
+            if version not in ("v1", "v2"):
+                return "bad-version"
+            sender = self.sessions.get(parts[1])
+            if sender is None:
+                return "unknown-node"
+            if parts[2] in self.slots:
+                return "slot-in-use"
+            board = copy.deepcopy(sender.board)
+            if version == "v1":
+                board = board.v1_snapshot_view()
+            self.events.append(
+                f"push\t{parts[2]}\t{parts[1]}\tv={2 if version == 'v2' else 1}")
+            self.slots[parts[2]] = {"kind": JOINT_SNAPSHOT, "to": "",
+                                    "from": parts[1], "board": board}
+        elif verb == "apply":
+            if len(parts) != 3:
+                return "bad-arity"
+            slot = self.slots.get(parts[2])
+            if slot is None:
+                return "unknown-slot"
+            if slot["kind"] == JOINT_REQUEST:
+                return "not-deliverable"
+            if slot["kind"] == JOINT_REPLY and slot["to"] != parts[1]:
+                return "wrong-destination"
+            session = self.sessions.get(parts[1])
+            if session is None:
+                return "unknown-node"
+            if slot["kind"] == JOINT_REPLY:
+                reply = slot["reply"]
+                fallback = reply.fallback
+                outcome = self._deliver(
+                    session, fallback, reply.compact,
+                    lambda: session.apply_sync_reply(reply))
+            else:
+                board = slot["board"]
+                fallback = True
+                outcome = self._deliver(
+                    session, True, board.compact,
+                    lambda: session.receive_snapshot(board))
+            self.events.append(
+                f"apply\t{parts[2]}\t{parts[1]}\tfallback={1 if fallback else 0}"
+                f"\t{outcome}")
+            # Delivered: the slot is emptied (a duplicate delivery is a `dup`
+            # beforehand), so only in-flight messages are kept.
+            del self.slots[parts[2]]
+        elif verb == "drop":
+            if len(parts) != 2:
+                return "bad-arity"
+            if parts[1] not in self.slots:
+                return "unknown-slot"
+            del self.slots[parts[1]]
+            self.events.append(f"drop\t{parts[1]}")
+        elif verb == "dup":
+            if len(parts) != 3:
+                return "bad-arity"
+            if parts[1] not in self.slots:
+                return "unknown-slot"
+            if parts[2] in self.slots:
+                return "slot-in-use"
+            self.slots[parts[2]] = self.slots[parts[1]]
+            self.events.append(f"dup\t{parts[1]}\t{parts[2]}")
+        elif verb in ("restart", "crash"):
+            if len(parts) != 2:
+                return "bad-arity"
+            session = self.sessions.get(parts[1])
+            if session is None:
+                return "unknown-node"
+            session.rebuild(session.stored() if verb == "restart"
+                            else session.crash_state())
+            self.barriers.pop(parts[1], None)
+            self.events.append(f"{verb}\t{parts[1]}")
+        elif verb == "backup":
+            if len(parts) != 3:
+                return "bad-arity"
+            session = self.sessions.get(parts[1])
+            if session is None:
+                return "unknown-node"
+            if parts[2] in self.backups:
+                return "duplicate-name"
+            self.backups[parts[2]] = copy.deepcopy(session.board)
+            self.events.append(f"backup\t{parts[1]}\t{parts[2]}")
+        elif verb == "import":
+            if len(parts) != 3:
+                return "bad-arity"
+            session = self.sessions.get(parts[1])
+            if session is None:
+                return "unknown-node"
+            if parts[2] not in self.backups:
+                return "unknown-backup"
+            board = self.backups[parts[2]]
+            outcome = self._deliver(
+                session, True, board.compact,
+                lambda: session.receive_snapshot(board))
+            self.events.append(f"import\t{parts[1]}\t{parts[2]}\t{outcome}")
+        elif verb == "save":
+            if len(parts) != 3:
+                return "bad-arity"
+            session = self.sessions.get(parts[1])
+            if session is None:
+                return "unknown-node"
+            if parts[2] in self.saves:
+                return "duplicate-name"
+            self.saves[parts[2]] = session.stored()
+            self.events.append(f"save\t{parts[1]}\t{parts[2]}")
+        elif verb == "rollback":
+            if len(parts) != 3:
+                return "bad-arity"
+            if parts[1] not in self.sessions:
+                return "unknown-node"
+            if parts[2] not in self.saves:
+                return "unknown-save"
+            self.sessions[parts[1]].rebuild(self.saves[parts[2]])
+            self.barriers.pop(parts[1], None)
+            self.events.append(f"rollback\t{parts[1]}\t{parts[2]}")
+        elif verb == "drop-save":
+            if len(parts) != 3:
+                return "bad-arity"
+            if parts[1] not in self.sessions:
+                return "unknown-node"
+            if parts[2] not in self.saves:
+                return "unknown-save"
+            del self.saves[parts[2]]
+            self.events.append(f"drop-save\t{parts[1]}\t{parts[2]}")
+        elif verb == "drop-backup":
+            if len(parts) != 2:
+                return "bad-arity"
+            if parts[1] not in self.backups:
+                return "unknown-backup"
+            del self.backups[parts[1]]
+            self.events.append(f"drop-backup\t{parts[1]}")
+        elif verb == "trim":
+            if len(parts) != 3:
+                return "bad-arity"
+            session = self.sessions.get(parts[1])
+            if session is None or not re.fullmatch(r"-?\d+", parts[2]):
+                return "unknown-node" if session is None else "bad-floor"
+            if int(parts[2]) < 0:
+                return "bad-floor"
+            self.events.append(
+                f"trim\t{parts[1]}\tdropped={session.trim_history(int(parts[2]))}")
+        elif verb == "forget":
+            if len(parts) != 2:
+                return "bad-arity"
+            session = self.sessions.get(parts[1])
+            if session is None:
+                return "unknown-node"
+            session.forget_history()
+            self.events.append(f"forget\t{parts[1]}")
+        elif verb == "certify":
+            if len(parts) < 2:
+                return "bad-arity"
+            node = parts[1]
+            session = self.sessions.get(node)
+            if session is None:
+                return "unknown-node"
+            members = []
+            for spec in parts[2:]:
+                name, _, tag = spec.partition("@")
+                if tag not in ("", "v2", "v1", "unknown"):
+                    return "bad-capability"
+                device = self.sessions.get(name)
+                if device is None:
+                    return "unknown-node"
+                members.append((device.writer, tag or "v2", {
+                    writer: device.synced_through(writer)
+                    for writer in device.progress_writers()}))
+            authorized, outcome, writers = session.certify_faults(members)
+            if authorized:
+                self.barriers[node] = outcome
+                self.events.append(
+                    f"certify\t{node}\tok=1\t{barrier_text(outcome) or '-'}")
+            else:
+                self.barriers.pop(node, None)
+                self.events.append(
+                    f"certify\t{node}\tok=0\t{outcome}\t{' '.join(writers)}")
+        elif verb == "compact":
+            if len(parts) != 2:
+                return "bad-arity"
+            node = parts[1]
+            session = self.sessions.get(node)
+            if session is None:
+                return "unknown-node"
+            barrier = self.barriers.get(node)
+            if barrier is None:
+                self.events.append(f"compact\t{node}\tok=0\tno-certification")
+            else:
+                result = session.compact(barrier)
+                if result is None:
+                    self.events.append(f"compact\t{node}\tok=0\trefused")
+                else:
+                    tombstones, log_entries = result
+                    self.events.append(
+                        f"compact\t{node}\tok=1\ttombstones={tombstones}"
+                        f"\tlog_entries={log_entries}")
+        elif verb == "expect-card":
+            if len(parts) != 6:
+                return "bad-arity"
+            session = self.sessions.get(parts[1])
+            if session is None:
+                return "unknown-node"
+            card = session.board.card(parts[3])
+            if card is None or session.board.is_deleted(parts[3]):
+                return "expect-card-missing"
+            if (card.column_text() != parts[2] or card.title_text() != parts[4]
+                    or ",".join(card.live_tags()) != ("" if parts[5] == "-" else parts[5])):
+                return "expect-card-mismatch"
+        elif verb == "expect-gone":
+            if len(parts) != 3:
+                return "bad-arity"
+            session = self.sessions.get(parts[1])
+            if session is None:
+                return "unknown-node"
+            card = session.board.card(parts[2])
+            if card is not None and not session.board.is_deleted(parts[2]):
+                return "expect-gone-visible"
+        elif verb == "expect-converged":
+            if len(parts) < 3:
+                return "bad-arity"
+            if any(node not in self.sessions for node in parts[1:]):
+                return "unknown-node"
+            views = [self.visible(node) for node in parts[1:]]
+            if any(view != views[0] for view in views[1:]):
+                return "not-converged"
+        elif verb in ("expect-dropped", "expect-clock", "expect-history",
+                      "expect-tombstones", "expect-progress"):
+            if len(parts) != (4 if verb == "expect-progress" else 3):
+                return "bad-arity"
+            session = self.sessions.get(parts[1])
+            if session is None:
+                return "unknown-node"
+            expected = parts[3] if verb == "expect-progress" else parts[2]
+            if not re.fullmatch(r"-?\d+", expected):
+                return "bad-count"
+            if verb == "expect-dropped":
+                actual = session.reset_dropped
+            elif verb == "expect-clock":
+                actual = session.clock
+            elif verb == "expect-history":
+                actual = len(session.history)
+            elif verb == "expect-tombstones":
+                actual = len(session.board.deleted)
+            else:
+                actual = session.synced_through(parts[2])
+            if actual != int(expected):
+                return verb + "-mismatch"
+        else:
+            return "unknown-op"
+        self.index += 1
+        return None
+
+    def render(self) -> str:
+        out = [f"trace\t{JOINT_VERSION}", f"doc\t{self.doc}"]
+        out.extend(self.events)
+        for node in self.order:
+            session = self.sessions[node]
+            out.append(f"node\t{node}\t{session.clock}")
+            barrier = barrier_text(session.board.compact) or "-"
+            out.append(
+                f"state\t{node}\thistory={len(session.history)}"
+                f"\ttombstones={len(session.board.deleted)}"
+                f"\tbarrier={barrier}")
+            progress = " ".join(
+                f"{writer}:{session.synced_through(writer)}"
+                for writer in session.progress_writers())
+            out.append(f"progress\t{node}\t{progress}")
+            out.append(f"view\t{node}")
+            for column, card_id, title, tags in session.board.view():
+                out.append(f"{column}\t{card_id}\t{title}\t{','.join(tags)}")
+        return "\n".join(out)
+
+
+def replay_joint(text: str) -> str:
+    lines = [line.strip() for line in text.split("\n")]
+    lines = [line for line in lines if line]
+    if not lines or lines[0] != JOINT_VERSION:
+        return _fail(0, "bad-header")
+    machine = JointMachine()
     for index in range(1, len(lines)):
         machine.index = index
         error = machine.apply_line(lines[index])

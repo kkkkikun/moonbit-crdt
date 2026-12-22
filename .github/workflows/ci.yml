@@ -177,6 +177,16 @@ jobs:
           export PATH="$HOME/.moon/bin:$PATH"
           python3 tools/check_relay_tests.py
 
+      # G05: the joint-fault trace engine is native-only for the same reason;
+      # its ten tests are gated the same way (golden trace byte for byte,
+      # every refusal code, restart versus crash, certification refusals,
+      # v1 messages, trimming, dropped saves and backups, and the rollback
+      # boundaries).
+      - name: moon test --target native cmd/stress/core (joint-fault engine suite)
+        run: |
+          export PATH="$HOME/.moon/bin:$PATH"
+          python3 tools/check_relay_tests.py --suite stress
+
       # Measured facts about `moon test` (MoonBit 0.1.20261119): removing
       # `moon.pkg` makes both `moon test` and `moon check` exit **255**; only
       # removing the *test file* while `moon.pkg` stays intact makes `moon
@@ -276,6 +286,38 @@ jobs:
         run: |
           export PATH="$HOME/.moon/bin:$PATH"
           python3 tools/v2_fault_injection.py
+
+      # G05: the joint-fault stress harness.  The fixed `moonboard-trace-v3`
+      # traces pin the G05 fixes and the documented rollback boundaries with
+      # concrete card fields; the seeded fast layer generates 3, 5 and 10
+      # replicas through offline periods, delayed / duplicated / lost
+      # messages, restarts, crashes, rollbacks, backup imports, trimming and
+      # certified reclaim, computes every checkpoint with the independent
+      # Python model and compares the engine's whole output byte for byte.
+      # The medium and long layers are local runs recorded in evidence/g05/.
+      - name: Joint-fault stress harness (fixed samples + fast layer)
+        run: |
+          export PATH="$HOME/.moon/bin:$PATH"
+          moon build --release --target native cmd/stress
+          python3 tools/joint_diff.py --no-build \
+            --trace samples/joint_v3_recovery.txt \
+            --trace samples/joint_v3_rollback_reacquire.txt \
+            --trace samples/joint_v3_reclaim_import.txt \
+            --trace samples/joint_v3_rollback_stale_backup.txt \
+            --trace samples/joint_v3_roster_after_crash.txt \
+            --trace samples/joint_v3_ghost_save.txt \
+            --trace samples/joint_v3_ghost_save_diverged.txt \
+            --trace samples/joint_v3_tombstone_returns.txt \
+            --trace samples/joint_v3_rollback_progress.txt
+          python3 tools/joint_diff.py --no-build --layer ci
+
+      # G05: prove the joint harness catches a premature reclaim, delete
+      # metadata loss and valid-edit loss behind the trace replay, and passes
+      # again after restoring.
+      - name: Joint fault injection (the joint harness must catch known defects)
+        run: |
+          export PATH="$HOME/.moon/bin:$PATH"
+          python3 tools/joint_fault_injection.py
 
       # How much of the interesting behaviour does that harness reach?
       # A run that reports zero node-decided conflicts means the tie-break

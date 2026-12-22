@@ -1,0 +1,49 @@
+moonboard-trace-v3
+doc	roster-after-crash
+start	A	0
+start	B	0
+start	C	0
+create	C	Gamma	todo
+pull	A	C	m1
+answer	m1
+apply	A	m1
+expect-card	A	todo	C@1	Gamma	-
+expect-progress	A	C	1
+save	C	s0
+delete	C	C@1
+pull	B	C	m2
+answer	m2
+apply	B	m2
+expect-gone	B	C@1
+expect-progress	B	C	2
+crash	C
+create	C	Delta	doing
+expect-progress	C	A	0
+certify	C	B
+compact	C
+expect-tombstones	C	0
+certify	B	C
+compact	B
+expect-tombstones	B	0
+rollback	C	s0
+expect-card	C	todo	C@1	Gamma	-
+push	A	m3
+apply	C	m3
+expect-card	C	todo	C@1	Gamma	-
+create	C	Epsilon	doing
+expect-progress	C	C	2
+push	C	m4
+apply	B	m4
+expect-gone	B	C@1
+push	B	m5
+apply	C	m5
+pull	C	B	m6
+answer	m6
+apply	C	m6
+pull	B	C	m7
+answer	m7
+apply	B	m7
+expect-card	C	todo	C@1	Gamma	-
+expect-card	C	doing	C@2	Epsilon	-
+expect-gone	B	C@1
+expect-gone	C	C@3

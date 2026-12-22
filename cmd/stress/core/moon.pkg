@@ -1,0 +1,10 @@
+import {
+  "kkkkikun/moonbit-crdt",
+  "moonbitlang/core/bench",
+  "moonbitlang/core/encoding/utf8",
+}
+
+// Native-only, like the relay: the CLI reads the long traces from files and
+// times them, and the suite is gated by `tools/check_relay_tests.py --suite
+// stress` instead of joining the default `moon test` count.
+supported_targets = "-all+native"
