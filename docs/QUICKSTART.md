@@ -13,7 +13,7 @@ moon run cmd/board   # 离线看板：编辑 -> 保存 -> 重启 -> 交换 -> �
 moon run cmd/sync    # 增量 -> 全量回退 -> 恢复增量（C02/C04）
 ```
 
-`moon test` 应输出 `Total tests: 110, passed: 110, failed: 0.`（43 unit + 10 property + 57 regression）。四个验收故事对应以下测试，测试名可以在 `board_test.mbt` 中直接搜索：
+`moon test` 应输出 `Total tests: 112, passed: 112, failed: 0.`（43 unit + 10 property + 59 regression）。四个验收故事对应以下测试，测试名可以在 `board_test.mbt` 中直接搜索：
 
 | 故事 | 测试名 | 要看到的具体数据 |
 |---|---|---|

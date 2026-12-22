@@ -484,6 +484,13 @@ fn Session::advance_seen(self : Session, writer : String, seq : Int64) -> Unit {
   let current = self.synced_through_value(writer)
   if seq > current {
     self.seen.set(writer, seq)
+    // The clock never stays below the own watermark (G05).  A peer handing
+    // back this writer's operations, or a barrier naming them, raises the
+    // watermark; the next write must not take a number at or below it, and
+    // the saved record carries the clock a restore reads the watermark from.
+    if writer == self.writer && seq > self.clock {
+      self.clock = seq
+    }
   }
 }
 

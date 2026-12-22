@@ -22,7 +22,7 @@
 ## 复现
 
 ```sh
-moon test                       # 110/110，含 D01 三例与同步压力测试
+moon test                       # 112/112，含 D01 三例与同步压力测试
 moon run cmd/loads              # C01/C02 测量
 ```
 

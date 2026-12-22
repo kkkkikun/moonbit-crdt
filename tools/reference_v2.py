@@ -299,6 +299,10 @@ class Session:
     def advance_seen(self, writer: str, seq: int) -> None:
         if seq > self.seen.get(writer, 0):
             self.seen[writer] = seq
+            # The clock never stays below the own watermark (G05): the saved
+            # record carries the clock and a restore reads the watermark from it.
+            if writer == self.writer and seq > self.clock:
+                self.clock = seq
 
     def is_past_barrier(self, barrier: dict) -> bool:
         for writer, seq in barrier.items():
@@ -397,15 +401,18 @@ class Session:
 
     # --- restart ----------------------------------------------------------
     def restart(self) -> None:
-        clock = max(self.clock, self.board.hint)
-        self.clock = clock
+        # The engine's `Session::restore`: the clock is the larger of the
+        # saved clock and the board's hint, the own watermark is the saved
+        # clock, and own operations up to it may be missing from the log
+        # (G05).  The engine keeps the clock at or above the own watermark,
+        # so a watermark raised before the save survives the restore.
+        saved = self.clock
+        self.clock = max(saved, self.board.hint)
         self.history = []
-        self.seen = {self.writer: clock}
+        self.seen = {self.writer: saved}
         self.reset_dropped = 0
         self.history_floor = 0
-        # Restored from the record alone: the board has every own operation
-        # up to the saved clock, the log has none of them (G05).
-        self.lost_through = clock
+        self.lost_through = saved
 
     # --- stored state (G05) ------------------------------------------------
     def stored(self) -> dict:

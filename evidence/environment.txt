@@ -1,13 +1,13 @@
 # moonbit-crdt — environment of the recorded run
 
-date(UTC)   : 2026-12-21 16:14:09
+date(UTC)   : 2026-12-22 04:03:31
 moon        : moon 0.1.20261126 (ccd306a 2026-11-26) ~/.moon/bin/moon
 python      : Python 3.10.12
 uname       : Linux 5.15.167.4-microsoft-standard-WSL2 x86_64
 cpu         : 16 cores
-load-average: 0.55 0.48 0.27
-commit      : 59538b391ad7f5a84815983f0d1621e7243927db
+load-average: 1.70 1.89 1.64
+commit      : b977c6f70aaacfca58b5f21693129545814a89b5
 commit-state: base commit of the checkout this tree was copied from; the working tree may carry uncommitted changes — the code fingerprint below is the authoritative identity of the tree
 module      : name="kkkkikun/moonbit-crdt"
-code-fp     : 7cbb2804c8f9bb4758bd5cf68bd1b56ade21e6617fa516e8d563d4a95084611c
-tests       : 110 (asserted against the README)
+code-fp     : fbeabd78b0b0cfb711bb5b7ca80e08135f1e5cd5d4c8cf8db426bded484a3e41
+tests       : 112 (asserted against the README)
