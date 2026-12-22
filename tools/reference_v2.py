@@ -15,7 +15,8 @@ Modeled rules, implemented from the spec rather than transliterated:
 * host certification (`certify`): closed writer set, all members compaction
   capable, per-writer minimum applied progress;
 * compaction (`compact`): local precondition, log trim, tombstone reclamation
-  only when `barrier[delete_writer] >= delete_seq` and the source is known;
+  only when `barrier[delete_writer] >= delete_seq`, the source is known and
+  the barrier covers the creation of the card as well (G05);
 * v2 sync (`sync <to> <from>`): decision reason precedence, incremental change
   selection newest-per-card, fallback on no progress/regression/history gap,
   v2 delete metadata in change payloads, and the regression reset with delete
@@ -225,7 +226,14 @@ class Board:
         reclaimed = 0
         for card_id, tomb in self.deleted.items():
             covered = barrier.get(tomb.writer, None)
-            if covered is not None and covered >= tomb.seq and tomb.seq > 0:
+            # The card's creation must be covered as well (G05): once the
+            # tombstone is gone, the merge recognises a stale live copy only
+            # by its creation time against the barrier.
+            created = card_created(card_id)
+            born_covered = (created is not None
+                            and covered_by_barrier(barrier, created[0], created[1]))
+            if (covered is not None and covered >= tomb.seq and tomb.seq > 0
+                    and born_covered):
                 deleted.pop(card_id, None)
                 cards.pop(card_id, None)
                 reclaimed += 1

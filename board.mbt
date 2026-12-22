@@ -362,9 +362,10 @@ pub fn Board::merge(a : Board, b : Board) -> Board {
 ///|
 /// Reclaims tombstones covered by the certified barrier: a tombstone
 /// `(writer, seq)` is removed — together with the card data it was hiding —
-/// when `barrier[writer] >= seq`.  Tombstones without a known writer (v1
-/// imports) are never reclaimable.  Returns the new board and the number of
-/// reclaimed tombstones.
+/// when `barrier[writer] >= seq` *and* the barrier also covers the creation
+/// of the card it hides (`barrier[creator] >= creation time`; G05).  Tombstones
+/// without a known writer (v1 imports) are never reclaimable.  Returns the new
+/// board and the number of reclaimed tombstones.
 pub fn Board::reclaim_tombstones(
   self : Board,
   barrier : Map[String, Int64]
@@ -377,7 +378,17 @@ pub fn Board::reclaim_tombstones(
       Some(s) => s >= tomb.seq
       None => false
     }
-    if covered && tomb.seq > 0L {
+    // The card's creation must be covered as well (G05).  Once the tombstone
+    // is gone, `Board::merge` recognises a stale live copy of the card only
+    // by its creation time against the barrier; a barrier that sits below
+    // the creation — a member that received the card by snapshot push or
+    // import holds it without progress for its creator — would let an old
+    // backup resurrect the card after the reclaim.
+    let created = match Board::card_created(id) {
+      Some((writer, time)) => covered_by_barrier(barrier, writer, time)
+      None => false
+    }
+    if covered && created && tomb.seq > 0L {
       deleted.remove(id)
       cards.remove(id)
       reclaimed = reclaimed + 1

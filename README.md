@@ -141,7 +141,7 @@ bash tools/ecosystem_compare.sh
 moon test --target js cmd/web/entry
 moon test --target js cmd/sdk/core
 
-# 3. run the test suite (112 tests: 43 unit + 10 property + 59 regression)
+# 3. run the test suite (114 tests: 43 unit + 10 property + 61 regression)
 moon test
 
 # 3c. the relay suite (S2-2, native target; gated by tools/check_relay_tests.py)
@@ -331,7 +331,7 @@ Total tests: 33, passed: 33, failed: 0.
 ```
 
 (That run predates the three regression tests added by the fourth review —
-**33 was the count at that time**; the current suite has **112**, and the number
+**33 was the count at that time**; the current suite has **114**, and the number
 in `evidence/moon_test.log` is the one that describes the current tree.)
 
 The last two lines matter more than the first one: the coverage report and the
@@ -351,8 +351,8 @@ drift from this document.
 
 ### 4.1 Unit tests — `crdt_test.mbt`
 
-Concrete semantics of every operation, pinned down one by one — **112 tests in
-total** (43 unit, 10 property, 59 regression).  `crdt_test.mbt` covers the four
+Concrete semantics of every operation, pinned down one by one — **114 tests in
+total** (43 unit, 10 property, 61 regression).  `crdt_test.mbt` covers the four
 primitives; `board_test.mbt` covers the v0.2 session, card merge, tags,
 deletion, snapshot v1, restart and clone paths (A02–A06) plus the B04
 application trace replay; `sync_test.mbt` covers C02 incremental sync
@@ -375,6 +375,12 @@ no-compaction world).  `tools/compaction_fault_injection.py` proves those
 tests can fail: a reclaim that ignores the barrier and a removed regression
 reset are injected into a scratch tree, and the covering tests (S3-2
 not-covered tombstone, S3-3 I2 and I3) must fail and be named;
+`reclaim_test.mbt` covers the G05 creation-coverage rule for tombstone
+reclaim: a tombstone whose delete the barrier covers but whose card creation
+it does not (a member that received the card by a pushed snapshot has no
+progress for its creator) is kept, so a backup taken before the deletion
+cannot resurrect the card after the compaction, while a tombstone whose
+creation is covered is reclaimed and the stale pre-barrier copy is dropped;
 `certify_test.mbt` covers F01 host certification: a fully confirmed room
 authorizes a barrier that reclaims the observed delete, a stale member report
 keeps the tombstone, a missing member or an unknown/legacy adapter refuses
@@ -839,8 +845,8 @@ A triple whose category names are **outside** the whitelist
 sentence it happens to sit in:
 
 * **sum == the declared count → it is a compliant statement, not an error.**
-  "The 112 tests are organised as 43 unit suites, 10 property suites and 59
-  regression suites." adds up to 112, so the gate leaves it alone even though
+  "The 114 tests are organised as 43 unit suites, 10 property suites and 61
+  regression suites." adds up to 114, so the gate leaves it alone even though
   the category names are not on the whitelist;
 * **sum ≠ the declared count → it is a contradicting breakdown, and it is
   reported.** The scope of that rule is stated exactly, because it is bounded:
@@ -918,10 +924,10 @@ application, because a merge happens on every sync.
 
 | Benchmark | Time (mean ± σ) |
 |---|---|
-| `gcounter merge` (1000 entries) | **85.18 µs ± 3.80 µs** |
-| `orset merge` (1000 elements) | **212.70 µs ± 19.86 µs** |
-| `orset add` (1000 sequential adds) | **8.36 ms ± 1.07 ms** |
-| `lwwregister merge` (1000 keys) | **99.08 µs ± 8.24 µs** |
+| `gcounter merge` (1000 entries) | **76.11 µs ± 3.74 µs** |
+| `orset merge` (1000 elements) | **210.71 µs ± 16.93 µs** |
+| `orset add` (1000 sequential adds) | **7.99 ms ± 669.56 µs** |
+| `lwwregister merge` (1000 keys) | **88.40 µs ± 4.41 µs** |
 
 The benchmark names above are the ones `moon bench` prints. "1000 entries" means 1000
 distinct replica keys (one increment each) — a counter with a single key would make the
@@ -1058,6 +1064,7 @@ moonbit-crdt/
 ├── recovery_test.mbt            F02 recovery trace replay, checkpoints and tamper failure
 ├── history_floor_test.mbt       F04 history floor: trimmed logs are judged by their floor; G05 lost log
 ├── reacquire_test.mbt           G05 re-acquired own operations raise the watermark and the floor
+├── reclaim_test.mbt             G05 a tombstone is reclaimed only when the barrier covers the card's creation too
 ├── growth_test.mbt              F04 log-only trimming and the tombstone metric
 ├── upgrade_test.mbt             D01 upgrade matrix incl. the real published 0.1.0 snapshot
 ├── crdt_bench_test.mbt          benchmarks
