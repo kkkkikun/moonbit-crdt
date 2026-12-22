@@ -89,7 +89,8 @@ A seed gives the same trace in any process.  Python walks a set of names in
 an order that changes from process to process, so nothing in the generator
 may depend on it: the devices waiting for their resync are taken in fleet
 order.  `--dump-traces` prints the generated traces instead of running the
-engine.
+engine; `tools/joint_hash_order.py` generates the fast layer under several
+`PYTHONHASHSEED` values and compares the texts (CI runs it).
 """
 
 from __future__ import annotations
