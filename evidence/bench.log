@@ -1,16 +1,16 @@
 # moon bench
-# code fingerprint: 4a8bdf4b126001ff883281addce147ca3f16b1d95b0ad6f8ff83e52df21984d2
+# code fingerprint: a1b831196f6931910b8a2dbefc740adee9ad5bbcf1ab8c7912ad0fdf7dd6f9a4
 $ moon bench
 [kkkkikun/moonbit-crdt] bench crdt_bench_test.mbt:35 ("bench gcounter merge (1000 entries)") ok
 time (mean ± σ)         range (min … max) 
-  84.90 µs ±   5.50 µs    75.59 µs …  91.34 µs  in 10 ×   1064 runs
+  83.71 µs ±   4.63 µs    79.21 µs …  95.15 µs  in 10 ×    965 runs
 [kkkkikun/moonbit-crdt] bench crdt_bench_test.mbt:45 ("bench orset merge (1000 elements)") ok
 time (mean ± σ)         range (min … max) 
- 225.31 µs ±  18.72 µs   200.52 µs … 248.82 µs  in 10 ×    444 runs
+ 242.42 µs ±  19.38 µs   223.08 µs … 288.63 µs  in 10 ×    430 runs
 [kkkkikun/moonbit-crdt] bench crdt_bench_test.mbt:55 ("bench orset add (1000 sequential adds)") ok
 time (mean ± σ)         range (min … max) 
-   8.68 ms ± 445.40 µs     8.23 ms …   9.66 ms  in 10 ×     10 runs
+   8.94 ms ± 880.18 µs     8.25 ms …  11.13 ms  in 10 ×     10 runs
 [kkkkikun/moonbit-crdt] bench crdt_bench_test.mbt:63 ("bench lwwregister merge (1000 keys)") ok
 time (mean ± σ)         range (min … max) 
-  99.90 µs ±   5.59 µs    92.72 µs … 107.20 µs  in 10 ×   1000 runs
+  97.49 µs ±   4.79 µs    92.82 µs … 107.83 µs  in 10 ×   1008 runs
 Total tests: 4, passed: 4, failed: 0.

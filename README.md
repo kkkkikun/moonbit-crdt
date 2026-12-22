@@ -372,9 +372,11 @@ cannot resurrect a reclaimed card; concurrent deletes plus a long-offline
 regressed replica converge with no resurrection; compaction without deletes
 keeps the view and edits byte-identical; v1 answers degrade to the
 no-compaction world).  `tools/compaction_fault_injection.py` proves those
-tests can fail: a reclaim that ignores the barrier and a removed regression
+tests can fail: a reclaim that ignores the barrier, a reclaim that ignores
+whether the card's creation is covered (G05) and a removed regression
 reset are injected into a scratch tree, and the covering tests (S3-2
-not-covered tombstone, S3-3 I2 and I3) must fail and be named;
+not-covered tombstone, the G05 creation-coverage test, S3-3 I2 and I3)
+must fail and be named;
 `reclaim_test.mbt` covers the G05 creation-coverage rule for tombstone
 reclaim: a tombstone whose delete the barrier covers but whose card creation
 it does not (a member that received the card by a pushed snapshot has no
@@ -996,10 +998,10 @@ application, because a merge happens on every sync.
 
 | Benchmark | Time (mean ± σ) |
 |---|---|
-| `gcounter merge` (1000 entries) | **84.90 µs ± 5.50 µs** |
-| `orset merge` (1000 elements) | **225.31 µs ± 18.72 µs** |
-| `orset add` (1000 sequential adds) | **8.68 ms ± 445.40 µs** |
-| `lwwregister merge` (1000 keys) | **99.90 µs ± 5.59 µs** |
+| `gcounter merge` (1000 entries) | **83.71 µs ± 4.63 µs** |
+| `orset merge` (1000 elements) | **242.42 µs ± 19.38 µs** |
+| `orset add` (1000 sequential adds) | **8.94 ms ± 880.18 µs** |
+| `lwwregister merge` (1000 keys) | **97.49 µs ± 4.79 µs** |
 
 The benchmark names above are the ones `moon bench` prints. "1000 entries" means 1000
 distinct replica keys (one increment each) — a counter with a single key would make the
@@ -1193,7 +1195,7 @@ moonbit-crdt/
 │   ├── trace_diff.py            fixed-seed application-trace differential + shrinking
 │   ├── fault_injection.py       injects known defects, checks the harness fails
 │   ├── sync_fault_injection.py  sync tests must catch a dropped delete / bad fallback / lost floor / lost log (C02, F04, G05)
-│   ├── compaction_fault_injection.py  compaction tests must catch reclaim / reset defects (S3-4)
+│   ├── compaction_fault_injection.py  compaction tests must catch reclaim / reset defects (S3-4, G05)
 │   ├── coverage_report.py       measures whether the traffic reaches the branches
 │   ├── provenance.py            computes the code fingerprint every log carries
 │   ├── check_consistency.py     the one test-count / README consistency gate
