@@ -308,7 +308,9 @@ jobs:
             --trace samples/joint_v3_ghost_save.txt \
             --trace samples/joint_v3_ghost_save_diverged.txt \
             --trace samples/joint_v3_tombstone_returns.txt \
-            --trace samples/joint_v3_rollback_progress.txt
+            --trace samples/joint_v3_rollback_progress.txt \
+            --trace samples/joint_v3_rollback_reuse_seq.txt \
+            --trace samples/joint_v3_rollback_pull_only.txt
           python3 tools/joint_diff.py --no-build --layer ci
 
       # G05: a seed must give the same trace in any process.  Python walks a

@@ -1,0 +1,25 @@
+moonboard-trace-v3
+doc	rollback-pull-only
+start	A	0
+start	B	0
+create	B	W	todo
+pull	A	B	m1
+answer	m1
+apply	A	m1
+create	A	X	todo
+save	A	s1
+create	A	Y	todo
+pull	B	A	m2
+answer	m2
+apply	B	m2
+rollback	A	s1
+expect-gone	A	A@3
+pull	A	B	m3
+answer	m3
+apply	A	m3
+expect-gone	A	A@3
+expect-card	B	todo	A@3	Y	-
+push	B	m4
+apply	A	m4
+expect-card	A	todo	A@3	Y	-
+expect-progress	A	A	3
