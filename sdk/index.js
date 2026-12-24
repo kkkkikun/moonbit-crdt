@@ -17,6 +17,17 @@
 // names, their envelopes and `toJSON()` keep exactly their old shape; the
 // engine reclaims a tombstone only under a barrier the caller certifies with
 // an explicit roster of device reports — never from who is online.
+//
+// A writer may be called anything the engine accepts, including
+// `__proto__` or `constructor`: every writer-keyed value this wrapper
+// returns has no prototype, so such a name is an ordinary key.  To pass such
+// a name *in* as an object, build it with `Object.fromEntries` or read it
+// from JSON — an object literal cannot hold a `__proto__` key.
+//
+// Sequence numbers and clocks are Int64 in the engine.  This wrapper hands
+// them out as JS Numbers only while they are safe integers (up to
+// `Number.MAX_SAFE_INTEGER`, 2^53 - 1); beyond that it throws a `RangeError`
+// rather than rounding, and the raw text API keeps every digit.
 
 import "./dist/sdk.js";
 
@@ -27,6 +38,100 @@ if (!sdk) {
 
 /** Adapter capabilities a device report may name (`AdapterCapability`). */
 export const CAPABILITIES = Object.freeze(["v2", "v1", "unknown"]);
+
+/**
+ * A sequence number, clock or count the engine printed, as an exact JS
+ * Number.  An Int64 above `Number.MAX_SAFE_INTEGER` (2^53 - 1) has no exact
+ * JS Number, so the wrapper throws instead of rounding it to a neighbour:
+ * such a value is read from the raw text API (`raw.diagnostics`,
+ * `raw.compactionCandidate`, `raw.certify`) and goes back in as a `bigint`
+ * or a digit string.  Safe integers are Numbers, as they always were.
+ */
+function numberFromText(text, what) {
+  const digits = String(text);
+  if (!/^\d{1,19}$/.test(digits)) {
+    throw new TypeError(`moonbit-crdt SDK: ${what} is not a decimal integer: ${JSON.stringify(digits)}`);
+  }
+  const value = Number(digits);
+  if (!Number.isSafeInteger(value)) {
+    throw new RangeError(
+      `moonbit-crdt SDK: ${what} ${digits} is beyond Number.MAX_SAFE_INTEGER ` +
+        `(${Number.MAX_SAFE_INTEGER}) and has no exact JS Number; the raw text API keeps ` +
+        "every digit, and a bigint or a digit string carries such a value back in",
+    );
+  }
+  return value;
+}
+
+/**
+ * A sequence number the caller supplies, as the decimal text the engine
+ * reads.  A Number must be a non-negative safe integer — 2^53 and above are
+ * refused, never rounded; a `bigint` or a digit string carries any Int64.
+ */
+function numberToText(value, what) {
+  if (typeof value === "bigint") {
+    if (value < 0n) {
+      throw new RangeError(`moonbit-crdt SDK: ${what} must not be negative: ${value}`);
+    }
+    return value.toString();
+  }
+  if (typeof value === "number") {
+    if (!Number.isInteger(value)) {
+      throw new TypeError(`moonbit-crdt SDK: ${what} must be an integer, got ${value}`);
+    }
+    if (value < 0) {
+      throw new RangeError(`moonbit-crdt SDK: ${what} must not be negative: ${value}`);
+    }
+    if (!Number.isSafeInteger(value)) {
+      throw new RangeError(
+        `moonbit-crdt SDK: ${what} ${value} is beyond Number.MAX_SAFE_INTEGER ` +
+          `(${Number.MAX_SAFE_INTEGER}) and a JS Number cannot carry it exactly; ` +
+          "pass a bigint or a digit string",
+      );
+    }
+    return String(value);
+  }
+  if (typeof value === "string") {
+    if (!/^\d{1,19}$/.test(value)) {
+      throw new TypeError(`moonbit-crdt SDK: ${what} must be a decimal integer, got ${JSON.stringify(value)}`);
+    }
+    return value;
+  }
+  throw new TypeError(
+    `moonbit-crdt SDK: ${what} must be a non-negative integer, a bigint or a digit string, got ${typeof value}`,
+  );
+}
+
+/**
+ * A value keyed by writer.  It has no prototype, so `__proto__`,
+ * `constructor`, `toString` and `hasOwnProperty` are ordinary keys and a
+ * writer that is absent reads as `undefined` — never as an inherited
+ * function.  Read it with `Object.keys`, `Object.entries` or `Object.hasOwn`;
+ * `value.hasOwnProperty(...)` does not exist on it.
+ */
+function writerMap() {
+  return Object.create(null);
+}
+
+/** A writer name a barrier or progress object may carry. */
+function writerName(writer) {
+  if (typeof writer !== "string" || writer === "" || /\s/.test(writer)) {
+    throw new TypeError(
+      `moonbit-crdt SDK: a writer must be a non-empty string without whitespace, got ${JSON.stringify(writer)}`,
+    );
+  }
+  return writer;
+}
+
+/** Own `[writer, seq]` entries of a writer-keyed value, sorted by writer. */
+function writerEntries(value, what) {
+  if (!value || typeof value !== "object") {
+    throw new TypeError(`moonbit-crdt SDK: ${what} must be an object keyed by writer`);
+  }
+  return Object.keys(value)
+    .sort()
+    .map((writer) => [writerName(writer), value[writer]]);
+}
 
 function parseOk(text) {
   const lines = String(text).split("\n");
@@ -53,14 +158,14 @@ function parseOk(text) {
     } else if (line.startsWith("report ")) {
       // `report tombstones <n> log_entries <m>` (G04 compaction / trim).
       const fields = line.split(" ");
-      tombstones = Number(fields[2]);
-      logEntries = Number(fields[4]);
+      tombstones = numberFromText(fields[2], "the compaction's tombstone count");
+      logEntries = numberFromText(fields[4], "the compaction's log entry count");
     } else if (line.startsWith("dropped ")) {
-      dropped = Number(line.slice("dropped ".length));
+      dropped = numberFromText(line.slice("dropped ".length), "the dropped edit count");
     } else if (line.startsWith("fallback ")) {
-      fallback = Number(line.slice("fallback ".length));
+      fallback = numberFromText(line.slice("fallback ".length), "the fallback flag");
     } else if (line.startsWith("regressed ")) {
-      regressed = Number(line.slice("regressed ".length));
+      regressed = numberFromText(line.slice("regressed ".length), "the regressed flag");
     }
   }
   if (i >= lines.length) {
@@ -79,53 +184,52 @@ function parseOk(text) {
   };
 }
 
-/** `barrier <writer> <seq>` lines -> `{ writer: seq }`. */
+/** `barrier <writer> <seq>` lines -> a writer-keyed value `{ writer: seq }`. */
 function parseBarrier(text) {
-  const barrier = {};
+  const barrier = writerMap();
   for (const line of String(text).split("\n")) {
     if (line === "") continue;
     const match = /^barrier (\S+) (\d+)$/.exec(line);
     if (!match) {
       throw new Error(`moonbit-crdt SDK: invalid barrier line: ${line}`);
     }
-    barrier[match[1]] = Number(match[2]);
+    barrier[match[1]] = numberFromText(match[2], `the barrier entry for ${match[1]}`);
   }
   return barrier;
 }
 
 /** `{ writer: seq }` -> `barrier <writer> <seq>` lines in lexical order. */
 function barrierLines(barrier) {
-  return Object.keys(barrier)
-    .sort()
-    .map((writer) => `barrier ${writer} ${barrier[writer]}`);
+  return writerEntries(barrier, "a barrier").map(
+    ([writer, seq]) => `barrier ${writer} ${numberToText(seq, `the barrier entry for ${writer}`)}`,
+  );
 }
 
 /** Accepts a barrier object or the barrier text `certifyCompaction` returns. */
 function barrierText(barrier) {
   if (typeof barrier === "string") return barrier;
-  if (!barrier || typeof barrier !== "object") {
-    throw new TypeError("barrier must be an object or a barrier text");
-  }
-  const text = barrierLines(barrier).join("\n");
-  parseBarrier(text);
-  return text;
+  // `barrierLines` has already refused an invalid writer and a value that is
+  // not an exact non-negative integer; the engine judges the barrier itself.
+  return barrierLines(barrier).join("\n");
 }
 
-/** `progress <writer> <seq>` lines -> `{ writer: seq }`. */
+/** `progress <writer> <seq>` lines -> a writer-keyed value `{ writer: seq }`. */
 function progressObject(text) {
-  const out = {};
+  const out = writerMap();
   for (const line of String(text || "").split("\n")) {
     const match = /^progress (\S+) (\d+)$/.exec(line);
-    if (match) out[match[1]] = Number(match[2]);
+    if (match) {
+      out[match[1]] = numberFromText(match[2], `the progress of ${match[1]}`);
+    }
   }
   return out;
 }
 
 /** `{ writer: seq }` -> the `progress <writer> <seq>` block a device reports. */
 function progressText(progress) {
-  const lines = Object.keys(progress || {})
-    .sort()
-    .map((writer) => `progress ${writer} ${progress[writer]}`);
+  const lines = writerEntries(progress || {}, "a progress object").map(
+    ([writer, seq]) => `progress ${writer} ${numberToText(seq, `the progress of ${writer}`)}`,
+  );
   return lines.length > 0 ? `${lines.join("\n")}\n` : "";
 }
 
@@ -135,6 +239,15 @@ function scalarOf(lines, key) {
     if (line.startsWith(`${key} `)) return line.slice(key.length + 1);
   }
   return null;
+}
+
+/** One count of `diagnostics` (`clock`, `tombstones`, `history`) as a Number. */
+function countOf(lines, key) {
+  const scalar = scalarOf(lines, key);
+  if (scalar === null) {
+    throw new Error(`moonbit-crdt SDK operation failed: diagnostics without a ${key} line`);
+  }
+  return numberFromText(scalar, `the ${key} of the diagnostics`);
 }
 
 /**
@@ -292,6 +405,9 @@ export class Session {
    * `tombstones`, `history` (retained log entries), `progress` (own
    * watermarks) and `barrier` (what this replica already compacted under).
    * The writers in `progress` and `barrier` are the ones that must confirm.
+   * Both are keyed by writer without a prototype, so a writer may be called
+   * `__proto__`; a sequence number beyond `Number.MAX_SAFE_INTEGER` throws a
+   * `RangeError` instead of being rounded — read it from `raw.diagnostics`.
    */
   diagnostics() {
     const text = sdk.diagnostics(this.record, this.progress, this.history);
@@ -301,9 +417,9 @@ export class Session {
     const lines = text.split("\n");
     return {
       writer: scalarOf(lines, "writer"),
-      clock: Number(scalarOf(lines, "clock")),
-      tombstones: Number(scalarOf(lines, "tombstones")),
-      history: Number(scalarOf(lines, "history")),
+      clock: countOf(lines, "clock"),
+      tombstones: countOf(lines, "tombstones"),
+      history: countOf(lines, "history"),
       progress: progressObject(text),
       barrier: parseBarrier(
         lines.filter((line) => line.startsWith("barrier ")).join("\n"),
@@ -317,8 +433,9 @@ export class Session {
   }
 
   /**
-   * The barrier this replica may already assume (RFC §4.3) as
-   * `{ writer: seq }`.  A candidate only: certify it first.
+   * The barrier this replica may already assume (RFC §4.3) as a writer-keyed
+   * value `{ writer: seq }` without a prototype.  A candidate only: certify
+   * it first.
    */
   compactionCandidate() {
     return parseBarrier(sdk.compactionCandidate(this.record, this.progress));
@@ -329,13 +446,16 @@ export class Session {
    * this replica knows about must have a report, every report must name a
    * verified v2 adapter, and the barrier is the minimum progress any report
    * shows.  Never returns `authorized` on a doubt; the state is not changed.
+   * `barrier` is keyed by writer without a prototype (see `diagnostics`); the
+   * `barrierText` says the same thing as text, and either form compacts
+   * alike.
    *
    * @returns {{ authorized: boolean, reason: string, barrier: object, barrierText: string }}
    */
   certifyCompaction(members) {
     const reply = sdk.certify(this.record, this.progress, rosterText(members));
     if (reply.startsWith("refused ")) {
-      return { authorized: false, reason: reply.slice("refused ".length).trimEnd(), barrier: {}, barrierText: "" };
+      return { authorized: false, reason: reply.slice("refused ".length).trimEnd(), barrier: writerMap(), barrierText: "" };
     }
     if (!reply.startsWith("authorized\n")) {
       throw new Error(`moonbit-crdt SDK operation failed: ${reply.trim() || "(empty reply)"}`);
@@ -369,7 +489,7 @@ export class Session {
    */
   trimHistory(floor) {
     const parsed = parseOk(
-      sdk.trimHistory(this.record, this.progress, this.history, String(floor)),
+      sdk.trimHistory(this.record, this.progress, this.history, numberToText(floor, "the history floor")),
     );
     this._take(parsed);
     return { tombstones: parsed.tombstones, logEntries: parsed.logEntries };

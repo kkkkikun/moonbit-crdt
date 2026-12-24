@@ -348,11 +348,12 @@ NODE_PATH=<playwright-core-node_modules> node tools/web_smoke.cjs http://localho
 # 1. SDK：构建并运行 Node 示例（拒绝 / 回收 / 旧备份恢复，逐步断言具体值）
 bash tools/build_sdk.sh
 node sdk/examples/minimal.mjs
-node sdk/examples/compact.mjs          # sdk/examples/compact.html 在浏览器里跑同一流程
+node sdk/examples/compact.mjs          # sdk/examples/compact.html 在浏览器里跑同一流程；
+                                       # 末尾还跑 special_names_flow.js：特殊写者名与数值边界（G04-B）
 
 # 2. 契约本身：浏览器入口包与 SDK 核心包（js 目标，数量由 CI 断言）
-moon test --target js cmd/web/entry    # 15
-moon test --target js cmd/sdk/core     # 13
+moon test --target js cmd/web/entry    # 17
+moon test --target js cmd/sdk/core     # 15
 
 # 3. 浏览器：压缩面板与认证冒烟（原五段 + certify smoke）、SDK 两页冒烟
 bash tools/build_web.sh
@@ -387,6 +388,8 @@ const legacyReply = alice.answerSync(bob.syncRequest(), "unknown");
 const applied = dana.applySyncReport(alice.answerSync(dana.syncRequest()));
 // → { fallback: true, regressed: true, droppedEdits: 1 }
 ```
+
+写者名与数值边界（G04-B）：引擎接受的任何写者名都可用，`__proto__`、`constructor`、`toString`、`hasOwnProperty` 也一样——SDK 返回的 `progress`、`barrier`、`compactionCandidate()` 都是没有原型的对象，这类名字是普通键，缺席的写者读出来是 `undefined`；用 `Object.keys`、`Object.entries` 或 `Object.hasOwn` 读，它们没有 `hasOwnProperty` 方法。要把这样的名字*传进去*，用 `Object.fromEntries([["__proto__", 2]])` 或 `JSON.parse('{"__proto__": 2}')` 构造对象，对象字面量放不下 `__proto__` 键。序列号与时钟在引擎里是 Int64，SDK 只在它们是安全整数（不超过 `Number.MAX_SAFE_INTEGER`，2^53 − 1）时给出 JS Number，再大就抛 `RangeError` 而不是舍入；这样的值从 `raw.diagnostics` / `raw.certify` 的文本读，以 `bigint` 或数字字符串传回去。输入方向同理：`trimHistory(9007199254740993n)` 精确，`trimHistory(2 ** 53)` 抛错。
 
 ## 12. 多副本联合故障压力测试（G05）
 

@@ -499,3 +499,81 @@ test "G04: trimming the change log sends a lagging peer one full snapshot and ke
 fn world_a_answer_for_lag(a : @moonbit-crdt.Session, seq : Int64) -> String {
   a.answer_sync_v2(lag_request("g04-trim", "A", seq))
 }
+
+///|
+/// G04-B: a number beyond `Int64` is invalid text for a roster, a barrier and
+/// a history floor.  It used to wrap around: 2^64 + 4 read as 4, which looks
+/// like a valid watermark.  `Int64`'s maximum is still a valid number, and
+/// nothing changes on a refusal.
+test "G04: a number beyond Int64 is invalid text for a roster, a barrier and a history floor" {
+  let world = g04_world()
+  let before = world.a.export_snapshot_v2()
+  let beyond = ["9223372036854775808", "18446744073709551620", "99999999999999999999"]
+  for i = 0; i < beyond.length(); i = i + 1 {
+    // Wrapped, the middle one confirms A through 4 — the delete itself.
+    let roster = "member A v2\nprogress A " + beyond[i] + "\n" +
+      v2_report(world.b) +
+      v2_report(world.c)
+    assert_true(@entry.certify(world.a, roster).has_prefix("refused invalid roster"))
+    match @entry.parse_barrier("barrier A " + beyond[i]) {
+      Some(_) => fail("a barrier entry beyond Int64 was accepted: " + beyond[i])
+      None => ()
+    }
+    match @entry.trim(world.a, beyond[i]) {
+      HostTrimmed(_) => fail("a history floor beyond Int64 was accepted: " + beyond[i])
+      HostTrimRefused(reason) => assert_true(reason.contains("invalid history floor"))
+    }
+    match @entry.compact(world.a, "barrier A " + beyond[i]) {
+      HostCompacted(_, _) => fail("a barrier beyond Int64 was compacted: " + beyond[i])
+      HostRefused(reason) => assert_true(reason.contains("invalid barrier text"))
+    }
+  }
+  // Int64's maximum is a valid number; the engine then judges it as usual.
+  match @entry.parse_barrier("barrier A 9223372036854775807") {
+    Some(barrier) => assert_eq(barrier.get("A"), Some(9223372036854775807L))
+    None => fail("Int64's maximum must parse")
+  }
+  match @entry.trim(world.a, "9223372036854775807") {
+    HostTrimRefused(reason) => fail("Int64's maximum must be a valid floor: " + reason)
+    HostTrimmed(dropped) => assert_eq(dropped, 2)
+  }
+  assert_eq(world.a.export_snapshot_v2(), before)
+  assert_eq(world.a.board().tombstone_count(), 1)
+}
+
+///|
+/// G04-B: a writer is an ordinary string all along the text contract, also
+/// when it is spelled like a property every plain object inherits.
+test "G04: a writer named like an Object.prototype property certifies and compacts under its own name" {
+  let names = ["__proto__", "constructor", "toString", "hasOwnProperty", "小林-①"]
+  for i = 0; i < names.length(); i = i + 1 {
+    let name = names[i]
+    let device = g04_session("g04-names", name)
+    let peer = g04_session("g04-names", "peer")
+    let card = device.create_card("card", "todo")
+    assert_eq(card, name + "@1")
+    assert_true(@moonbit-crdt.sync_pair(device, peer))
+    assert_true(device.delete_card(card))
+    assert_true(@moonbit-crdt.sync_pair(device, peer))
+    let report = @entry.device_report(device, @moonbit-crdt.CompactionCapable)
+    assert_true(report.has_prefix("member " + name + " v2\n"))
+    assert_true(report.contains("progress " + name + " 2\n"))
+    assert_true(report.contains("progress peer 1\n"))
+    let certified = @entry.certify(device, v2_report(peer))
+    assert_true(certified.has_prefix("authorized\n"))
+    assert_true(certified.contains("barrier " + name + " 2"))
+    match @entry.compact(device, barrier_part(certified)) {
+      HostCompacted(tombstones, log_entries) => {
+        assert_eq(tombstones, 1)
+        assert_eq(log_entries, 2)
+      }
+      HostRefused(reason) => fail("compaction under " + name + "'s barrier was refused: " + reason)
+    }
+    assert_eq(device.board().tombstone_count(), 0)
+    assert_true(
+      @entry.diagnostics_text(device).contains("barrier " + name + " 2\n"),
+    )
+    // The engine's own barrier map keeps the name as well.
+    assert_eq(device.board().compact_barrier().get(name), Some(2L))
+  }
+}

@@ -16,7 +16,10 @@
 //     `deleteCard` only, so `Session.deleteCard` threw) and the G04 names;
 //   * the G04 compaction example page runs its whole flow in the browser:
 //     refusal without a confirmation, reclamation with one, and an old
-//     backup that recovers without resurrecting the deleted card.
+//     backup that recovers without resurrecting the deleted card;
+//   * the same page runs G04-B's flow: writer names a plain object cannot
+//     hold (`__proto__`, `constructor`, …) keep their key, and a sequence
+//     number beyond `Number.MAX_SAFE_INTEGER` throws instead of rounding.
 
 const { chromium } = require("playwright-core");
 const assert = require("assert");
@@ -87,7 +90,8 @@ const executablePath =
   );
   assert.deepStrictEqual(errors, [], `page errors: ${errors.join(" | ")}`);
 
-  // G04: the certified-compaction flow, unchanged, inside a browser page.
+  // G04: the certified-compaction flow, unchanged, inside a browser page —
+  // followed on the same page by G04-B's flow (see below).
   const compact = await browser.newPage();
   const compactErrors = [];
   compact.on("pageerror", (error) => compactErrors.push(String(error)));
@@ -98,7 +102,7 @@ const executablePath =
   const compactOut = await compact.textContent("#out");
   assert.deepStrictEqual(compactErrors, [], `page errors: ${compactErrors.join(" | ")}`);
   assert.ok(
-    compactOut.trimEnd().endsWith(
+    compactOut.includes(
       "old backup recovers without resurrecting the deleted card",
     ),
     `compaction example must finish: ${compactOut}`,
@@ -106,6 +110,17 @@ const executablePath =
   assert.ok(compactOut.includes("tombstones=0"), `stale confirmation keeps the tombstone: ${compactOut}`);
   assert.ok(compactOut.includes("tombstones=1"), `complete confirmation reclaims: ${compactOut}`);
   assert.ok(compactOut.includes("regressed=true dropped=1"), `dropped-edit diagnostic: ${compactOut}`);
+
+  // G04-B: the same page runs the writer names a plain object cannot hold
+  // and the sequence numbers at the edge of a JS Number.
+  assert.ok(
+    compactOut.trimEnd().endsWith(
+      "special names and number boundaries: every writer keeps its key, object and text agree, nothing is rounded silently",
+    ),
+    `special-names flow must finish: ${compactOut}`,
+  );
+  assert.ok(compactOut.includes("__proto__, constructor, toString, hasOwnProperty"), `writer names: ${compactOut}`);
+  assert.ok(compactOut.includes("9007199254740992 and above throw instead of rounding"), `number boundary: ${compactOut}`);
 
   await browser.close();
   console.log("[ok] sdk browser smoke: example page converges, no page errors, raw API works");

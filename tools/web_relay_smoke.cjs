@@ -21,6 +21,8 @@
 //     the targeted pull answers the join broadcast and closes the pair;
 //   * after the exchange settles the transport stays joined (a request/reply
 //     ping-pong would hit the relay rate limit and force reconnects);
+//   * a writer called `__proto__` converges in both directions (G04-B: what
+//     a requester has applied is kept in an object without a prototype);
 //   * the final views carry the expected concrete card rows on both sides.
 
 const { chromium } = require("playwright-core");
@@ -226,11 +228,44 @@ function stopRelay() {
     }
     await ctxC.close();
 
+    // A writer named `__proto__` (G04-B): the host used to keep what a
+    // requester has applied in a plain object, so that one key was dropped
+    // and the edit of a writer with that name was never pulled.  Two fresh
+    // replicas in the same room, one of them called `__proto__`: both first
+    // receive the room's five cards, then each edit of theirs must reach the
+    // other — including the one by the writer called `__proto__`, which only
+    // a targeted pull delivers.
+    const ctxD = await browser.newContext();
+    const pageP = await ctxD.newPage();
+    const pageQ = await ctxD.newPage();
+    watch(pageP);
+    watch(pageQ);
+    await pageP.goto(`${base}/?writer=${encodeURIComponent("__proto__")}${relayParams}`, { waitUntil: "load" });
+    await pageQ.goto(`${base}/?writer=relay-plain${relayParams}`, { waitUntil: "load" });
+    await pageP.waitForFunction(() => document.querySelector("#writer").textContent === "__proto__");
+    await pageQ.waitForFunction(() => document.querySelector("#writer").textContent === "relay-plain");
+    await joined(pageP);
+    await joined(pageQ);
+    await waitCards(pageP, 5);
+    await waitCards(pageQ, 5);
+    await pageP.click("#add");
+    await waitCards(pageP, 6);
+    await waitCards(pageQ, 6);
+    await pageQ.click("#add");
+    await waitCards(pageP, 7);
+    await waitCards(pageQ, 7);
+    assert.strictEqual(await view(pageP), await view(pageQ));
+    const idsD = cardIds(await view(pageP));
+    assert.strictEqual(idsD.filter((id) => id.startsWith("__proto__@")).length, 1, `the card of the writer called __proto__: ${idsD}`);
+    assert.strictEqual(idsD.filter((id) => id.startsWith("relay-plain@")).length, 1, `the other fresh replica's card: ${idsD}`);
+    await ctxD.close();
+
     assert.deepStrictEqual(errors, [], `page errors: ${errors.join(" | ")}`);
     console.log("[ok] relay smoke: two writers converged through the relay");
     console.log("[ok] relay smoke: offline edit invisible, reconnect converged");
     console.log("[ok] relay smoke: SIGKILL restart, backoff reconnect, converged again");
     console.log("[ok] relay smoke: passive reader converged, exchange settled");
+    console.log("[ok] relay smoke: a writer called __proto__ converges in both directions");
     console.log("     ids: " + JSON.stringify(cardIds(await view(pageA))));
   } finally {
     await browser.close();

@@ -492,34 +492,48 @@
     }
   }
 
-  // Parses the `have <writer> <seq>` lines of a sync request.
+  // Parses the `have <writer> <seq>` lines of a sync request into a value
+  // keyed by writer with no prototype: a writer may be called `__proto__`,
+  // and a plain object would lose that key.  Each sequence number stays the
+  // digits the requester sent.
   function requestHaves(request) {
-    const haves = {};
+    const haves = Object.create(null);
     for (const line of request.split("\n")) {
       const match = /^have (\S+) (\d+)$/.exec(line);
       if (match) {
         const writer = relayUnescape(match[1]);
-        if (writer !== null) haves[writer] = Number(match[2]);
+        if (writer !== null) haves[writer] = match[2];
       }
     }
     return haves;
   }
 
+  // How far this device has applied `writer`, as the digits the engine
+  // prints.
   function syncedThrough(state, writer) {
     try {
-      return Number(globalThis.moonSyncSeen(state.record, fallback, writer, state.progress));
+      return String(globalThis.moonSyncSeen(state.record, fallback, writer, state.progress));
     } catch (e) {
-      return 0;
+      return "0";
     }
+  }
+
+  // `a > b` for two non-negative decimal integers given as text, compared
+  // digit by digit: turning them into a Number would round anything beyond
+  // 2^53.
+  function seqGreater(a, b) {
+    const x = String(a).replace(/^0+(?=\d)/, "");
+    const y = String(b).replace(/^0+(?=\d)/, "");
+    return x.length !== y.length ? x.length > y.length : x > y;
   }
 
   // The requester has applied changes of some other writer we have not: a
   // targeted pull would bring them over.
   function needsPull(request, state, selfWriter) {
     const haves = requestHaves(request);
-    for (const writer in haves) {
+    for (const writer of Object.keys(haves)) {
       if (writer === selfWriter) continue;
-      if (haves[writer] > syncedThrough(state, writer)) return true;
+      if (seqGreater(haves[writer], syncedThrough(state, writer))) return true;
     }
     return false;
   }

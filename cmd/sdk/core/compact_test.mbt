@@ -625,3 +625,75 @@ test "G04: trimming the change log sends a lagging peer one full snapshot and ke
   dev_apply(b, reply)
   assert_eq(dev_view(b), dev_view(a))
 }
+
+///|
+/// G04-B: a number beyond `Int64` is invalid text for a roster, a barrier and
+/// a history floor — it used to wrap around (2^64 + 4 read as 4).  Int64's
+/// maximum is still valid, and a refusal leaves the triple untouched.
+test "G04: a number beyond Int64 is refused instead of wrapping around" {
+  let world = g04_sdk_world()
+  let before = @core.snapshot_v2(world.a.record)
+  let beyond = ["9223372036854775808", "18446744073709551620", "99999999999999999999"]
+  for i = 0; i < beyond.length(); i = i + 1 {
+    let roster = "member A v2\nprogress A " + beyond[i] + "\n" +
+      dev_report(world.b, "v2") +
+      dev_report(world.c, "v2")
+    assert_true(@core.certify(world.a.record, world.a.progress, roster).has_prefix("refused invalid roster"))
+    assert_eq(
+      @core.compact(world.a.record, world.a.progress, world.a.history, "barrier A " + beyond[i]),
+      "error invalid barrier text: expected barrier <writer> <seq> lines\n",
+    )
+    assert_eq(
+      @core.trim_history(world.a.record, world.a.progress, world.a.history, beyond[i]),
+      "error invalid history floor: expected a non-negative integer\n",
+    )
+    assert_eq(@core.snapshot_v2(world.a.record), before)
+  }
+  // Int64's maximum is a valid number: the roster is well formed and the
+  // engine refuses it only for the member that is still missing.
+  let top = "member A v2\nprogress A 9223372036854775807\n"
+  assert_true(@core.certify(world.a.record, world.a.progress, top).has_prefix("refused no confirmation from writer B"))
+  let trimmed = g04_parse(
+    @core.trim_history(world.a.record, world.a.progress, world.a.history, "9223372036854775807"),
+  )
+  assert_true(trimmed.ok)
+  assert_eq(trimmed.log_entries, 2)
+}
+
+///|
+/// G04-B: a writer named like a property every plain object inherits — or
+/// with non-ASCII letters — is an ordinary string all along the envelope
+/// contract: its report, its barrier entry and its compaction are exact.
+test "G04: a writer named like an Object.prototype property certifies and compacts under its own name" {
+  let names = ["__proto__", "constructor", "toString", "hasOwnProperty", "小林-①"]
+  for i = 0; i < names.length(); i = i + 1 {
+    let name = names[i]
+    let device = dev_new("g04-names", name)
+    let peer = dev_new("g04-names", "peer")
+    let card = dev_create(device, "card")
+    assert_eq(card, name + "@1")
+    dev_pair(device, peer)
+    dev_delete(device, card)
+    dev_pair(device, peer)
+    let report = @core.device_report(device.record, device.progress, "v2")
+    assert_true(report.has_prefix("member " + name + " v2\n"))
+    assert_true(report.contains("progress " + name + " 2\n"))
+    assert_true(report.contains("progress peer 1\n"))
+    let certified = @core.certify(device.record, device.progress, dev_report(peer, "v2"))
+    assert_true(certified.has_prefix("authorized\n"))
+    assert_true(certified.contains("barrier " + name + " 2"))
+    let compacted = g04_parse(
+      @core.compact(device.record, device.progress, device.history, barrier_of(certified)),
+    )
+    assert_true(compacted.ok)
+    assert_eq(compacted.tombstones, 1)
+    assert_eq(compacted.log_entries, 2)
+    dev_take(device, compacted)
+    assert_true(
+      @core.diagnostics(device.record, device.progress, device.history).contains(
+        "barrier " + name + " 2\n",
+      ),
+    )
+    assert_true(dev_writer(device) == name)
+  }
+}

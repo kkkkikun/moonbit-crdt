@@ -51,6 +51,9 @@ fn entry_fields(line : String) -> Array[String] {
 }
 
 ///|
+/// A non-negative decimal integer, or `None` for anything else — including a
+/// value beyond `Int64`, which used to wrap around (2^64 + 4 read as 4, which
+/// looks like a valid watermark).
 fn entry_parse_i64(text : String) -> Int64? {
   let units = text.code_units()
   if units.length() == 0 {
@@ -61,6 +64,11 @@ fn entry_parse_i64(text : String) -> Int64? {
   while i < units.length() {
     let digit = units[i]
     if digit < 48 || digit > 57 {
+      return None
+    }
+    // `value * 10 + digit` must stay within Int64: refuse the digit that
+    // would carry past 9223372036854775807 instead of letting it wrap.
+    if value > (9223372036854775807L - (digit.to_int64() - 48L)) / 10L {
       return None
     }
     value = value * 10L + (digit.to_int64() - 48L)

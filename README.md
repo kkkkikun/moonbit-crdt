@@ -66,6 +66,14 @@ The 0.2.0 cycle layers three more pieces on top of the board:
   roster from who is online.  `node sdk/examples/compact.mjs` and
   `?compact=1` on the board page walk the whole story; the contract itself is
   in [docs/SYNC_DELETE_METADATA.md §7](docs/SYNC_DELETE_METADATA.md).
+  Any name the engine accepts may be a writer, `__proto__`, `constructor` or
+  `toString` included: every writer-keyed value the SDK returns has no
+  prototype, so such a name is an ordinary key.  Sequence numbers and clocks
+  come back as JS Numbers only while they are exact (up to
+  `Number.MAX_SAFE_INTEGER`); beyond that the SDK throws instead of
+  rounding, and the `raw` text API keeps every digit.
+  `sdk/examples/special_names_flow.js` pins both down and runs as part of
+  `compact.mjs` and `compact.html`.
 * **Recovery trace replay** (F02): `moonboard-trace-v2` adds `certify`,
   `compact`, `sync` and field/count checkpoints; the replay records the trace
   version, the certified barrier, why a peer fell back (`no-progress`,
@@ -114,8 +122,9 @@ moon run cmd/sync      # C02/C04: incremental, full fallback, then incremental a
 # 2b. build and run the JS/TS SDK examples (needs node ≥ 18 where they run)
 bash tools/build_sdk.sh
 node sdk/examples/minimal.mjs   # Node example; sdk/examples/minimal.html runs in a browser
-node sdk/examples/compact.mjs   # G04: refused without a confirmation, reclaimed with one, old-backup recovery
-                                # sdk/examples/compact.html runs the same flow in a browser
+node sdk/examples/compact.mjs   # G04: refused without a confirmation, reclaimed with one, old-backup recovery;
+                                # G04-B: writer names a plain object cannot hold, sequence numbers beyond 2^53
+                                # sdk/examples/compact.html runs the same flows in a browser
 
 # 2c. the three proposal scenarios as one executable (S4-2, quoted on the doc site)
 moon run cmd/examples

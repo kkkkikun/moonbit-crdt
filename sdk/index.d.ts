@@ -17,14 +17,35 @@ export interface StoredSession {
 }
 
 /**
+ * A sequence number going into the SDK: an exact non-negative integer.  A
+ * `number` must be a safe integer — `Number.MAX_SAFE_INTEGER` (2^53 - 1) or
+ * less; 2^53 and above throw a `RangeError` instead of being rounded to a
+ * neighbour.  A `bigint` or a decimal digit string carries any Int64.
+ */
+export type SeqInput = number | bigint | string;
+
+/**
  * How far one replica has applied each writer's operations, as
  * `progress <writer> <seq>` lines (the `progress` string of a stored
  * session).
  */
 export type ProgressText = string;
 
-/** `writer` -> highest applied sequence number. */
+/**
+ * `writer` -> highest applied sequence number.  Every writer-keyed value the
+ * SDK returns has **no prototype**: a writer may be called `__proto__`,
+ * `constructor`, `toString` or `hasOwnProperty`, such a name is an ordinary
+ * key, and a writer that is absent reads as `undefined`.  Read these with
+ * `Object.keys`, `Object.entries` or `Object.hasOwn` — `value.hasOwnProperty`
+ * does not exist on them.  A sequence number beyond
+ * `Number.MAX_SAFE_INTEGER` throws a `RangeError` instead of being rounded;
+ * `raw.diagnostics`, `raw.compactionCandidate` and `raw.certify` return the
+ * exact text.
+ */
 export type Progress = Record<string, number>;
+
+/** A progress block handed to the SDK, keyed by writer. */
+export type ProgressInput = Record<string, SeqInput>;
 
 /** The adapter capability the caller verified for one device. */
 export type AdapterCapability = "v2" | "v1" | "unknown";
@@ -33,17 +54,25 @@ export type AdapterCapability = "v2" | "v1" | "unknown";
  * One device's confirmation for a certification (RFC §4.2).  `progress` is
  * what that device reported — its own `progress` block or the same data as
  * an object.  The operator supplies one report per device; nothing in the
- * SDK infers a roster from who is online.
+ * SDK infers a roster from who is online.  An object literal cannot hold a
+ * `__proto__` key: name such a writer through `Object.fromEntries` or
+ * `JSON.parse`.
  */
 export interface DeviceReport {
   writer: string;
   /** Verified adapter capability of the device; defaults to `"unknown"`. */
   capability?: AdapterCapability;
-  progress: ProgressText | Progress;
+  progress: ProgressText | ProgressInput;
 }
 
-/** `writer` -> certified sequence number. */
+/**
+ * `writer` -> certified sequence number.  Keyed by writer without a
+ * prototype, like `Progress`.
+ */
 export type Barrier = Record<string, number>;
+
+/** A barrier handed to the SDK: the object or the barrier text. */
+export type BarrierInput = Record<string, SeqInput>;
 
 export interface CompactionReport {
   /** Tombstones the certified barrier covered and the compaction removed. */
@@ -75,6 +104,7 @@ export interface ApplyReport {
 
 export interface Diagnostics {
   writer: string;
+  /** The clock as an exact Number; throws a `RangeError` beyond `Number.MAX_SAFE_INTEGER`. */
   clock: number;
   /** Tombstones the board currently carries. */
   tombstones: number;
@@ -147,19 +177,25 @@ export declare class Session {
   /**
    * Turns device reports into a certified barrier, or refuses with the
    * reason.  Never authorizes on a doubt and never changes the state.
+   * `barrier` and `barrierText` say the same thing, and either one compacts
+   * alike.  Throws a `RangeError` when a certified sequence number is beyond
+   * `Number.MAX_SAFE_INTEGER` (`raw.certify` returns the exact text).
    */
   certifyCompaction(members: DeviceReport[]): Certification;
   /**
    * Compacts under a certified barrier: reclaims the tombstones it covers
-   * and trims the own change log to it.  Throws on a refusal and leaves the
-   * state untouched.
+   * and trims the own change log to it.  Takes the `barrier` object or the
+   * `barrierText` of an authorized `certifyCompaction`.  Throws on a refusal
+   * and leaves the state untouched.
    */
-  compact(barrier: Barrier | string): CompactionReport;
+  compact(barrier: BarrierInput | string): CompactionReport;
   /**
    * Drops retained change-log entries up to `floor`.  No barrier is needed;
-   * pass only what the peers confirmed.
+   * pass only what the peers confirmed.  A `number` beyond
+   * `Number.MAX_SAFE_INTEGER` throws a `RangeError`; pass a `bigint` or a
+   * digit string for such a floor.
    */
-  trimHistory(floor: number): CompactionReport;
+  trimHistory(floor: SeqInput): CompactionReport;
   /**
    * Merges an exchangeable snapshot (v1 or v2) — the way a new device starts
    * from a backup; it keeps its own writer identity.  Throws when the

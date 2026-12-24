@@ -51,17 +51,19 @@ Install with `moon add kkkkikun/moonbit-crdt@0.1.0`.
 - 浏览器宿主与 SDK 共用的认证契约 `cmd/web/entry/compact.mbt`：设备报告与名册文本、`barrier <writer> <seq>` 文本、`certify`（`authorized` 加屏障，或单行 `refused <原因>`）、`compact`、`trim`、诊断文本、带 `fallback` / `regressed` / `dropped` 的应答报告，以及按对端能力选择应答版本的 `sync_answer_for`。名册只来自使用者显式提供的设备报告，任一已知写者缺报告、能力为 `v1` 或未知、标签拼写错误时一律拒绝且状态不变。
 - JS/TS SDK（`cmd/sdk/core/compact.mbt`、`sdk/index.js`、`sdk/index.d.ts`）：`diagnostics()`、`deviceReport()`、`compactionCandidate()`、`certifyCompaction(members)`、`compact(barrier)`、`trimHistory(floor)`、`importSnapshot(snapshot)`、`snapshotV2()`、`answerSync(request, peerCapability)`、`applySyncReport(reply)`、`writer`、`droppedEdits`、`lastApply`，以及对应的 `raw` 函数 `snapshotV2`、`diagnostics`、`compactionCandidate`、`deviceReport`、`certify`、`compact`、`trimHistory`、`importSnapshot`、`syncAnswerFor`、`syncApplyReport`。`answerSync(request)` 省略能力时保持 0.2.0 的 v2 应答。
 - 浏览器宿主 `web/host.js`：连接建立时广播一次能力公告（BroadcastChannel `{ kind: "hello", proto: 2 }`，relay 帧 `moonboard-hello-v2 <proto>`），对已宣布 v2 的对端回 v2 应答、其余回 v1；relay 分支同时接受 `moonboard-sync-reply-v2`。`?compact=1` 打开认证与压缩面板（诊断、设备报告、名册、认证、压缩、裁剪日志、导入备份快照、同步报告）。变更操作新增删除首张卡（op 3）。
-- 示例：`node sdk/examples/compact.mjs` 与 `sdk/examples/compact.html`（共用 `sdk/examples/compact_flow.js`）。
-- CI：`cmd/web/entry` 与 `cmd/sdk/core` 测试计数断言（15、13）、SDK Node 示例、SDK 浏览器冒烟（最小示例与认证示例两页）。
+- 示例：`node sdk/examples/compact.mjs` 与 `sdk/examples/compact.html`（共用 `sdk/examples/compact_flow.js`；G04-B 起再跑 `sdk/examples/special_names_flow.js`）。
+- CI：`cmd/web/entry` 与 `cmd/sdk/core` 测试计数断言（15、13；G04-B 后为 17、15）、SDK Node 示例、SDK 浏览器冒烟（最小示例与认证示例两页）。
 
 ### Fixed
 
 - SDK 包把删除函数注册为 `deleteCard`，而 `sdk/index.js` 与 `sdk/index.d.ts` 使用 `delete`，因此 JS 侧 `Session.deleteCard()` 自 S4-1 起抛出 `TypeError: sdk.delete is not a function`（既有测试从未经 JS 调用删除）。现在同时注册 `delete`（文档名）与 `deleteCard`（别名）；`tools/sdk_smoke.cjs` 与 `sdk/examples/compact.mjs` 覆盖。
+- **写者名与 `Object.prototype` 的属性同名时丢失**（G04-B，验收复现）：`sdk/index.js` 用普通对象按写者名存进度与屏障，写者叫 `__proto__` 时 `parseBarrier` 把 `barrier __proto__ 2` 丢掉——`certifyCompaction` 返回的 `barrier` 是空的而 `barrierText` 是对的，于是 `compact(certified.barrier)` 得到 `{ tombstones: 0, logEntries: 0 }`，`compact(certified.barrierText)` 得到 `{ tombstones: 1, logEntries: 2 }`。现在 SDK 返回的每个按写者键的对象（`diagnostics().progress`、`.barrier`、`compactionCandidate()`、`certifyCompaction().barrier`）都没有原型，`__proto__`、`constructor`、`toString`、`hasOwnProperty` 与 Unicode 名字都是普通键，对象与文本严格等价，JSON 序列化再读回也一样；输入方向接受对象、`Object.fromEntries`/`JSON.parse` 得到的对象。浏览器宿主的 `requestHaves` 有同一处缺陷（请求者叫 `__proto__` 时它的编辑不会被定向拉取），同样改掉。
+- **Int64 到 JS Number 的静默舍入**（G04-B）：引擎打印的序列号与时钟经 `Number(text)` 转换，`9007199254740993` 变成 `9007199254740992`。现在不超过 `Number.MAX_SAFE_INTEGER` 的值照旧是 Number，超出时抛 `RangeError`；`raw` 文本接口保留每一位数字，这样的值以 `bigint` 或数字字符串传入（`trimHistory`、屏障与进度对象）；非整数、负数与非数字抛 `TypeError`/`RangeError`。同一类问题在文本进引擎的一侧：`cmd/web/entry` 的 `entry_parse_i64` 对超出 Int64 的数字按位回绕（2^64 + 4 读成 4），现在名册、屏障与裁剪下界里这样的数字是无效文本，整条拒绝。
 
 ### Verification
 
-- `moon test --target js cmd/web/entry` 15/15（新增 7 例），`moon test --target js cmd/sdk/core` 13/13（新增 7 例），根套件 `moon test` 101/101 不变。
-- `tools/web_smoke.cjs` 六段 `[ok]`（原五段不变，新增 certify smoke：缺确认/unknown/v1 拒绝、过期与完整认证对照、v2 与未知对端的应答版本、旧备份新设备重连 `fallback=1 regressed=1 dropped=1`、恢复后回增量）；`tools/sdk_smoke.cjs` 两段 `[ok]`；`web_relay_smoke.cjs` 四段、`cross_device_smoke.cjs` 两段、`web_cli_interop_smoke.cjs` 三段均通过。Chrome 159.0.8154.108、Node v22.21.0、WSL 静态服务。
+- `moon test --target js cmd/web/entry` 17/17（G04 7 例 + G04-B 2 例），`moon test --target js cmd/sdk/core` 15/15（G04 7 例 + G04-B 2 例），根套件 `moon test` 101/101 不变。
+- `tools/web_smoke.cjs` 六段 `[ok]`（原五段不变，新增 certify smoke：缺确认/unknown/v1 拒绝、过期与完整认证对照、v2 与未知对端的应答版本、旧备份新设备重连 `fallback=1 regressed=1 dropped=1`、恢复后回增量）；`tools/sdk_smoke.cjs` 两段 `[ok]`（认证示例页在浏览器里同时跑完 G04-B 的特殊写者名与数值边界流程）；`web_relay_smoke.cjs` 五段（G04-B 新增：写者叫 `__proto__` 时双向收敛）、`cross_device_smoke.cjs` 两段、`web_cli_interop_smoke.cjs` 三段均通过。Chrome 159.0.8154.113、Node v22.21.0、WSL 静态服务。TypeScript 声明用 tsc 5.6.3 `--strict` 对照一份消费者文件核对（既有调用不变，新增的 `bigint`/数字字符串入参与被拒绝的误用各就各位）。
 
 ## Unreleased — 多副本联合故障压力测试（G05，2026-12-21）
 

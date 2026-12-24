@@ -88,7 +88,7 @@ jobs:
         run: |
           export PATH="$HOME/.moon/bin:$PATH"
           moon test --target js cmd/web/entry 2>&1 | tee "$RUNNER_TEMP/entry_test.log" || true
-          grep -q "Total tests: 15, passed: 15, failed: 0." "$RUNNER_TEMP/entry_test.log"
+          grep -q "Total tests: 17, passed: 17, failed: 0." "$RUNNER_TEMP/entry_test.log"
 
       - name: Build browser bundle for headless smoke
         run: |
@@ -130,7 +130,7 @@ jobs:
         run: |
           export PATH="$HOME/.moon/bin:$PATH"
           moon test --target js cmd/sdk/core 2>&1 | tee "$RUNNER_TEMP/sdk_test.log" || true
-          grep -q "Total tests: 13, passed: 13, failed: 0." "$RUNNER_TEMP/sdk_test.log"
+          grep -q "Total tests: 15, passed: 15, failed: 0." "$RUNNER_TEMP/sdk_test.log"
 
       # G04: the SDK examples call the public `Session` wrapper the way a
       # JavaScript caller does.  `compact.mjs` asserts the certified-compaction
