@@ -5,7 +5,8 @@
 // persisted strings (record, progress, history) the caller owns.
 //
 // G04 adds certified compaction.  The 0.2.0 surface is unchanged: the new
-// members are additive, and `toJSON()` keeps its three keys.
+// members are additive, and `toJSON()` keeps its three keys.  The default is
+// `Session.certifyAndCompact`: certify and compact in one operation.
 
 export interface StoredSession {
   /** The local recovery record (writer identity, clock, board state). */
@@ -39,8 +40,8 @@ export type ProgressText = string;
  * `Object.keys`, `Object.entries` or `Object.hasOwn` — `value.hasOwnProperty`
  * does not exist on them.  A sequence number beyond
  * `Number.MAX_SAFE_INTEGER` throws a `RangeError` instead of being rounded;
- * `raw.diagnostics`, `raw.compactionCandidate` and `raw.certify` return the
- * exact text.
+ * `raw.diagnostics`, `raw.compactionCandidate`, `raw.certify` and
+ * `raw.certifyAndCompact` return the exact text.
  */
 export type Progress = Record<string, number>;
 
@@ -89,6 +90,18 @@ export interface Certification {
   /** The certified barrier; empty when refused. */
   barrier: Barrier;
   /** The barrier as `barrier <writer> <seq>` lines; empty when refused. */
+  barrierText: string;
+}
+
+/** What one `certifyAndCompact` call did. */
+export interface CertifiedCompaction extends CompactionReport {
+  /** True when the certification succeeded and the compaction ran. */
+  compacted: boolean;
+  /** Empty when compacted; otherwise the certification's reason. */
+  reason: string;
+  /** The barrier that was certified and applied; empty when nothing ran. */
+  barrier: Barrier;
+  /** The same barrier as `barrier <writer> <seq>` lines; empty when nothing ran. */
   barrierText: string;
 }
 
@@ -175,18 +188,31 @@ export declare class Session {
   /** The barrier this replica may already assume (RFC §4.3); certify it first. */
   compactionCandidate(): Barrier;
   /**
-   * Turns device reports into a certified barrier, or refuses with the
-   * reason.  Never authorizes on a doubt and never changes the state.
-   * `barrier` and `barrierText` say the same thing, and either one compacts
-   * alike.  Throws a `RangeError` when a certified sequence number is beyond
+   * Previews a certification: turns device reports into the barrier they
+   * would authorize, or refuses with the reason.  Never authorizes on a doubt
+   * and never changes the state.  `barrier` and `barrierText` say the same
+   * thing.  The barrier is good for the state at this call only: apply it
+   * with `certifyAndCompact`, which certifies again on the state as it is
+   * then.  Throws a `RangeError` when a certified sequence number is beyond
    * `Number.MAX_SAFE_INTEGER` (`raw.certify` returns the exact text).
    */
   certifyCompaction(members: DeviceReport[]): Certification;
   /**
-   * Compacts under a certified barrier: reclaims the tombstones it covers
-   * and trims the own change log to it.  Takes the `barrier` object or the
-   * `barrierText` of an authorized `certifyCompaction`.  Throws on a refusal
-   * and leaves the state untouched.
+   * The default (G04-A): certify the device reports and, when every member
+   * confirmed, reclaim the tombstones the certified barrier covers and trim
+   * the own change log to it — in the same operation, on the state as it is
+   * at this call.  The barrier is computed here, never taken from an earlier
+   * `certifyCompaction`, so a device added or progress lost since a preview
+   * is refused instead of compacted past.  A refusal is returned, not
+   * thrown, and leaves the session exactly as it was.
+   */
+  certifyAndCompact(members: DeviceReport[]): CertifiedCompaction;
+  /**
+   * The trusted primitive: compacts under a barrier the caller certified
+   * elsewhere, as the `barrier` object or the `barrierText` of an authorized
+   * `certifyCompaction`.  It does not certify — a barrier previewed a moment
+   * ago may be stale for the state as it is now — so prefer
+   * `certifyAndCompact`.  Throws on a refusal and leaves the state untouched.
    */
   compact(barrier: BarrierInput | string): CompactionReport;
   /**
@@ -282,8 +308,22 @@ export declare const raw: {
    */
   certify(record: string, progress: string, roster: string): string;
   /**
+   * Certifies the roster and compacts in the same operation (G04-A), on the
+   * triple as it is given.  The mutation envelope with
+   * `report tombstones <n> log_entries <m>` and the
+   * `barrier <writer> <seq>` lines it ran under after `ok`, or one
+   * `refused <reason>` line with the triple untouched.
+   */
+  certifyAndCompact(
+    record: string,
+    progress: string,
+    history: string,
+    roster: string,
+  ): string;
+  /**
    * Mutation envelope with `report tombstones <n> log_entries <m>` after
-   * `ok`, or `error <reason>` with the triple untouched.
+   * `ok`, or `error <reason>` with the triple untouched.  The trusted
+   * primitive — it does not certify; prefer `certifyAndCompact`.
    */
   compact(
     record: string,

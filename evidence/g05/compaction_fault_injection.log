@@ -1,4 +1,4 @@
-[baseline] 114 tests, 0 failed
+[baseline] 117 tests, 0 failed
 [ok] reclaim-too-early: caught by "S3-2: a barrier that does not cover a delete keeps the tombstone"
 [ok] reclaim-before-creation-covered: caught by "G05: a tombstone whose card creation the barrier does not cover is kept"
 [ok] regression reset removal: caught by "S3-3: a regressed replica resets and keeps its post-barrier edits (I2), S3-3: post-barrier edits on deleted cards are dropped and counted (I3)"

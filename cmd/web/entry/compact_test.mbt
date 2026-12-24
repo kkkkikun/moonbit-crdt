@@ -577,3 +577,128 @@ test "G04: a writer named like an Object.prototype property certifies and compac
     assert_eq(device.board().compact_barrier().get(name), Some(2L))
   }
 }
+
+///|
+/// G04-A: the host's default certifies and compacts in one operation, on the
+/// session as it is given.  Every refusal — an invalid roster, a missing
+/// confirmation, an unknown or a v1 adapter — carries the certification's own
+/// reason, `compact` is never reached, and the session is exactly as it was.
+test "G04-A: certify_and_compact refuses an invalid, incomplete, unknown or v1 roster without changing a byte" {
+  let world = g04_world()
+  let before = world.a.export_snapshot_v2()
+  let history_before = world.a.history_length()
+  let refusals = [
+    ("member A v3\nprogress A 4\n", "invalid roster: expected member <writer> <v2|v1|unknown> lines each followed by progress <writer> <seq> lines"),
+    (
+      v2_report(world.a) + v2_report(world.c),
+      "no confirmation from writer B: the confirmed writer set is not closed",
+    ),
+    (
+      v2_report(world.a) +
+      @entry.device_report(world.b, @moonbit-crdt.CompactionCapabilityUnknown) +
+      v2_report(world.c),
+      "adapter capability unknown for member B",
+    ),
+    (
+      v2_report(world.a) +
+      @entry.device_report(world.b, @moonbit-crdt.CompactionLegacyV1) +
+      v2_report(world.c),
+      "member B runs a v1 adapter that cannot apply compaction barriers",
+    ),
+  ]
+  for i = 0; i < refusals.length(); i = i + 1 {
+    let (roster, reason) = refusals[i]
+    match @entry.certify_and_compact(world.a, roster) {
+      HostCertifyRefused(got) => {
+        if got != reason {
+          fail("roster " + i.to_string() + " was refused as '" + got + "', not '" + reason + "'")
+        }
+      }
+      HostCertifiedCompaction(barrier, _, _) =>
+        fail("roster " + i.to_string() + " was compacted under " + barrier)
+    }
+    assert_eq(world.a.export_snapshot_v2(), before)
+    assert_eq(world.a.history_length(), history_before)
+    assert_eq(world.a.board().tombstone_count(), 1)
+    assert_eq(@entry.diagnostics_text(world.a).contains("barrier "), false)
+  }
+  // A complete roster certifies and applies in the same call, and the
+  // barrier handed back is the one that ran.
+  match @entry.certify_and_compact(world.a, g04_full_roster(world)) {
+    HostCertifiedCompaction(barrier, tombstones, log_entries) => {
+      assert_eq(barrier, "barrier A 4\nbarrier B 2\nbarrier C 3")
+      assert_eq(tombstones, 1)
+      assert_eq(log_entries, 2)
+    }
+    HostCertifyRefused(reason) => fail("the complete roster was refused: " + reason)
+  }
+  assert_eq(world.a.board().tombstone_count(), 0)
+  assert_eq(
+    world.a.view().render(),
+    "todo\t" + world.y + "\tY\t\ntodo\t" + world.w + "\tW\t",
+  )
+  assert_eq(
+    @entry.diagnostics_text(world.a).contains("barrier A 4\nbarrier B 2\nbarrier C 3\n"),
+    true,
+  )
+}
+
+///|
+/// G04-A: a barrier is good only for the state it was computed on.  A learns
+/// writer D after a complete certification was shown.  The same roster, handed
+/// to `certify_and_compact`, is refused on the state as it is now and changes
+/// nothing — while the trusted `compact` still applies the barrier as it was
+/// shown.  With D's confirmation the same call compacts.
+test "G04-A: a writer learned after a certification was shown makes the next certify_and_compact refuse" {
+  // The refusal, then the contrast with the trusted primitive.
+  let world = g04_world()
+  let roster = g04_full_roster(world)
+  let shown = @entry.certify(world.a, roster)
+  assert_eq(shown, "authorized\nbarrier A 4\nbarrier B 2\nbarrier C 3")
+  let d = g04_session("g04", "D")
+  let z = d.create_card("Z", "todo")
+  assert_true(@moonbit-crdt.sync_pair(world.a, d))
+  let before = world.a.export_snapshot_v2()
+  match @entry.certify_and_compact(world.a, roster) {
+    HostCertifyRefused(reason) =>
+      assert_eq(
+        reason,
+        "no confirmation from writer D: the confirmed writer set is not closed",
+      )
+    HostCertifiedCompaction(barrier, _, _) =>
+      fail("the roster as shown was compacted under " + barrier)
+  }
+  assert_eq(world.a.export_snapshot_v2(), before)
+  assert_eq(world.a.board().tombstone_count(), 1)
+  assert_true(world.a.view().render().contains(z))
+  // The trusted primitive does not ask: applied as shown, the barrier
+  // reclaims the tombstone while D confirmed nothing.
+  match @entry.compact(world.a, barrier_part(shown)) {
+    HostCompacted(tombstones, _) => assert_eq(tombstones, 1)
+    HostRefused(reason) => fail("the barrier as shown was refused: " + reason)
+  }
+  assert_eq(world.a.board().tombstone_count(), 0)
+  // The refusal, then the same call with the new device's confirmation.
+  let fresh = g04_world()
+  assert_true(@moonbit-crdt.sync_pair(fresh.a, d))
+  match @entry.certify_and_compact(fresh.a, g04_full_roster(fresh)) {
+    HostCertifyRefused(reason) =>
+      assert_eq(reason, "no confirmation from writer D: the confirmed writer set is not closed")
+    HostCertifiedCompaction(barrier, _, _) =>
+      fail("the roster without D was compacted under " + barrier)
+  }
+  assert_eq(fresh.a.board().tombstone_count(), 1)
+  match @entry.certify_and_compact(fresh.a, g04_full_roster(fresh) + v2_report(d)) {
+    HostCertifiedCompaction(barrier, tombstones, log_entries) => {
+      // D confirms A through the delete and nothing of B's or C's own writes
+      // (it has only ever pulled from A), so the barrier holds that entry —
+      // enough for the delete, and no wider than every report agrees.
+      assert_eq(barrier, "barrier A 4")
+      assert_eq(tombstones, 1)
+      assert_eq(log_entries, 2)
+    }
+    HostCertifyRefused(reason) => fail("D's confirmation was not enough: " + reason)
+  }
+  assert_eq(fresh.a.board().tombstone_count(), 0)
+  assert_true(fresh.a.view().render().contains(z))
+}

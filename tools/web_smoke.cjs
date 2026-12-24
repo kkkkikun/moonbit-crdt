@@ -25,7 +25,12 @@
 //     that announced v2 gets v2 replies while an unknown one gets v1, and an
 //     old backup restored on a new device resets through one full snapshot —
 //     the edit on the deleted card is dropped and counted, edits on live
-//     cards survive, and the next exchange is incremental again.
+//     cards survive, and the next exchange is incremental again;
+//   * G04-A: Certify is a preview.  A device that joins the room after the
+//     preview, or a report removed from the roster since, makes Compact and
+//     Trim refuse on the state and roster as they are at the click — the
+//     barrier shown is never applied as shown, and a refusal leaves every
+//     stored byte untouched.
 
 const { chromium } = require("playwright-core");
 const assert = require("assert");
@@ -640,24 +645,138 @@ function waitForCards(page, count) {
   assert.ok((await diagOf(kA)).includes("tombstones 1"), "the tombstone is still there");
   assert.ok(await kA.isDisabled("#compact"), "a used certification cannot be reused");
 
-  // 1. Every device confirmed through a verified v2 adapter: reclaimed.
-  const complete = await certifyWith(kA, (await reportOf(kA)) + (await reportOf(kB)));
+  // G04-A: the barrier Compact applies is certified at the click, never the
+  // one Certify showed.  The operator previews a complete certification;
+  // before Compact is clicked a third device joins the board, writes a card
+  // of its own and deletes it, and A has learned its writer.  The previewed
+  // barrier covers the delete and knows nothing about k-e: applied as shown
+  // it would reclaim the tombstone while k-e confirmed nothing.  Compact
+  // certifies again on the stored state as it is and refuses; every stored
+  // byte stays as it was.
+  const shownComplete = await certifyWith(
+    kA, (await reportOf(kA)) + (await reportOf(kB))
+  );
+  assert.ok(
+    shownComplete.startsWith("authorized") && shownComplete.includes("barrier k-a 2"),
+    `the roster as it was previews the delete: ${shownComplete}`
+  );
+  assert.ok(shownComplete.includes("preview only"), "the panel says the barrier is a preview");
+  assert.ok(!(await kA.isDisabled("#compact")), "compact is enabled after an authorized preview");
+  // `progress <writer> <n>` as the device reports it, or null.
+  const progressOf = (text, writer) => {
+    const match = new RegExp(`^progress ${writer} (\\d+)$`, "m").exec(text);
+    return match ? Number(match[1]) : null;
+  };
+  const kE = await ctxK.newPage();
+  watch(kE);
+  await kE.addInitScript(recordMessages);
+  await kE.goto(`${base}/?writer=k-e&sync=1&compact=1`, { waitUntil: "load" });
+  await kE.waitForFunction(() => document.querySelector("#writer").textContent === "k-e");
+  await waitForCards(kE, 0);
+  // E's first sync is done before it writes, so every id below is fixed:
+  // E's clock is 2 (A's), its card is k-e@3 and its delete k-e@4.
+  await waitText(kE, "#diagnostics", "progress k-a ");
+  await kE.click("#add"); // k-e@3, kE's own card
+  await waitSaved(kE);
+  await waitForCards(kA, 1);
+  await kE.click("#delete-first"); // k-e@4: a tombstone of its own
+  await waitSaved(kE);
+  await waitForCards(kA, 0);
+  await waitForCards(kB, 0);
+  // A learned kE as a writer; B confirms kE's writer once it pulled from kE.
+  await waitText(kA, "#diagnostics", "progress k-e ");
+  await kB.click("#sync");
+  await waitText(kB, "#diagnostics", "progress k-e ");
+  const eSeen = progressOf(await diagOf(kA), "k-e");
+  const reportE = await reportOf(kE);
+  const reportB = await reportOf(kB);
+  assert.ok(eSeen >= 1, `A learned k-e as a writer: ${await diagOf(kA)}`);
+  assert.ok(reportE.startsWith("member k-e v2\n"), `E's report names its writer: ${reportE}`);
+  assert.strictEqual(progressOf(reportB, "k-e"), eSeen, "B's report confirms E's writer as far as A saw it");
+  await kE.close();
+  await waitText(kA, "#diagnostics", "tombstones 2");
+  const beforeStaleClick = await snapshotV2Of(kA);
+  await clearText(kA, "#compact-report");
+  await kA.click("#compact");
+  await waitText(kA, "#compact-report", "compact refused:");
+  assert.strictEqual(
+    (await textOf(kA, "#compact-report")).trim(),
+    "compact refused: no confirmation from writer k-e: the confirmed writer set is not closed" +
+      " (stored state unchanged)",
+    "the roster as shown is certified again on the state as it is"
+  );
+  assert.strictEqual(await snapshotV2Of(kA), beforeStaleClick, "a refused compaction keeps every stored byte");
+  assert.ok((await diagOf(kA)).includes("tombstones 2"), "both tombstones stay");
+  assert.ok(await kA.isDisabled("#compact"), "a refused preview is spent");
+
+  // The roster is read again at the click as well: preview the complete
+  // three-device roster, then drop E's report from the textarea.  Compact
+  // and Trim both refuse on the roster as it reads then.
+  const rosterThree = (await reportOf(kA)) + reportB + reportE;
+  const shownThree = await certifyWith(kA, rosterThree);
+  assert.ok(
+    shownThree.startsWith("authorized") && shownThree.includes("barrier k-a 2") &&
+      shownThree.includes(`barrier k-e ${eSeen}`),
+    `every device's report covers both deletes: ${shownThree}`
+  );
+  await kA.fill("#roster", rosterThree.replace(reportE, ""));
+  await clearText(kA, "#compact-report");
+  await kA.click("#compact");
+  await waitText(kA, "#compact-report", "compact refused:");
+  assert.ok(
+    (await textOf(kA, "#compact-report")).includes("no confirmation from writer k-e"),
+    `a report removed since the preview is refused: ${await textOf(kA, "#compact-report")}`
+  );
+  await kA.fill("#roster", rosterThree.replace(reportE, ""));
+  await clearText(kA, "#compact-report");
+  await kA.click("#trim");
+  await waitText(kA, "#compact-report", "trim refused:");
+  assert.ok(
+    (await textOf(kA, "#compact-report")).includes("no confirmation from writer k-e"),
+    `trim certifies again too: ${await textOf(kA, "#compact-report")}`
+  );
+  assert.strictEqual(await snapshotV2Of(kA), beforeStaleClick, "the refusals changed no stored byte");
+  assert.ok((await diagOf(kA)).includes("tombstones 2"), "both tombstones still stay");
+
+  // 1. Every device confirmed through a verified v2 adapter: reclaimed —
+  // under the barrier certified at the click, which now names k-e too.
+  const complete = await certifyWith(kA, rosterThree);
   assert.ok(
     complete.startsWith("authorized") && complete.includes("barrier k-a 2"),
     `the complete roster covers the delete: ${complete}`
   );
+  const barrierShown = complete
+    .split("\n")
+    .filter((line) => line.startsWith("barrier "))
+    .map((line) => line.slice("barrier ".length))
+    .join(", ");
+  assert.ok(barrierShown.includes(`k-e ${eSeen}`), `the certified barrier names the device that joined: ${barrierShown}`);
   await clearText(kA, "#compact-report");
   await kA.click("#compact");
   await waitText(kA, "#compact-report", "compact:");
+  const compactLine = (await textOf(kA, "#compact-report")).trim();
   assert.ok(
-    (await textOf(kA, "#compact-report")).includes("tombstones=1"),
-    "the covered tombstone is reclaimed"
+    compactLine.startsWith("compact: tombstones=2 log_entries=") && compactLine.endsWith(`(barrier ${barrierShown})`),
+    `both tombstones go, under the barrier certified at the click: ${compactLine}`
   );
   await waitText(kA, "#diagnostics", "tombstones 0");
   const afterCompact = await snapshotV2Of(kA);
   assert.ok(
     !afterCompact.includes("del k-a@1") && afterCompact.includes("compact k-a 2"),
     "the stored snapshot carries the barrier, not the tombstone"
+  );
+  assert.ok(
+    !afterCompact.includes("del k-e@") && afterCompact.includes(`compact k-e ${eSeen}`),
+    "the joined device's tombstone is gone under its own barrier entry"
+  );
+  // Trim now certifies the complete roster and finds nothing left to drop:
+  // the compaction already trimmed the log to the same floor.
+  await clearText(kA, "#compact-report");
+  await kA.click("#trim");
+  await waitText(kA, "#compact-report", "trim to ");
+  assert.ok(
+    (await textOf(kA, "#compact-report")).includes("trim to k-a@2: log_entries=0 tombstones=0"),
+    `trim uses the floor certified at its own click: ${await textOf(kA, "#compact-report")}`
   );
 
   // On the wire: a v2 peer gets v2 replies, a requester that never announced
@@ -712,15 +831,16 @@ function waitForCards(page, count) {
     );
   }
 
-  // A keeps working on a live card while the backup device is away.
-  await kA.click("#add"); // k-a@3
+  // A keeps working on a live card while the backup device is away.  A has
+  // seen k-e@4, so its next operations are k-a@5 and k-a@6.
+  await kA.click("#add"); // k-a@5
   await waitSaved(kA);
-  await kA.click("#move"); // k-a@4, to doing
+  await kA.click("#move"); // k-a@6, to doing
   await waitSaved(kA);
-  await waitText(kB, "#view", "doing\tk-a@3\tCard 1\t");
+  await waitText(kB, "#view", "doing\tk-a@5\tCard 1\t");
   assert.strictEqual(
     await textOf(kA, "#view"),
-    "doing\tk-a@3\tCard 1\t",
+    "doing\tk-a@5\tCard 1\t",
     "A shows the live card in its new column"
   );
 
@@ -747,7 +867,7 @@ function waitForCards(page, count) {
   await kD.goto(`${base}/?writer=k-d&sync=1&compact=1`, { waitUntil: "load" });
   await waitText(kD, "#sync-report", "fallback=1 regressed=1 dropped=1");
   assert.strictEqual(await textOf(kD, "#writer"), "k-d", "the restarted device keeps its identity");
-  const recoveredView = "doing\tk-a@3\tCard 1\t\ntodo\tk-d@3\tCard 2\t";
+  const recoveredView = "doing\tk-a@5\tCard 1\t\ntodo\tk-d@3\tCard 2\t";
   await kD.waitForFunction(
     (expected) => document.querySelector("#view").textContent === expected,
     recoveredView
@@ -762,7 +882,7 @@ function waitForCards(page, count) {
 
   // Back to incremental: D writes and A receives one per-card change.
   await clearLog(kA);
-  await kD.click("#add"); // k-d@5
+  await kD.click("#add"); // k-d@7: D's clock is A's, 6, after the reset
   await waitSaved(kD);
   await waitForCards(kA, 3);
   await waitForCards(kD, 3);
@@ -777,8 +897,8 @@ function waitForCards(page, count) {
     1,
     "one changed card travels after the reset"
   );
-  assert.ok(incrementalK.reply.includes("k-d@5"), "the new device writes under its own identity");
-  const finalK = "doing\tk-a@3\tCard 1\t\ntodo\tk-d@3\tCard 2\t\ntodo\tk-d@5\tCard 3\t";
+  assert.ok(incrementalK.reply.includes("k-d@7"), "the new device writes under its own identity");
+  const finalK = "doing\tk-a@5\tCard 1\t\ntodo\tk-d@3\tCard 2\t\ntodo\tk-d@7\tCard 3\t";
   assert.strictEqual(await textOf(kA, "#view"), finalK, "A's board after recovery");
   assert.strictEqual(await textOf(kD, "#view"), finalK, "D's board after recovery");
   assert.deepStrictEqual(
@@ -798,7 +918,7 @@ function waitForCards(page, count) {
     "[ok] incremental smoke: incremental reply / duplicate / out-of-order / history-gap fallback / incremental again"
   );
   console.log(
-    "[ok] certify smoke: refusal without a confirmation / v1 reply for unknown requesters / stale vs complete certification / old backup resets once without resurrecting the deleted card / incremental again"
+    "[ok] certify smoke: refusal without a confirmation / v1 reply for unknown requesters / stale vs complete certification / a device that joined since the preview makes Compact and Trim refuse without changing a stored byte / old backup resets once without resurrecting the deleted card / incremental again"
   );
   console.log(`     ids online : ${JSON.stringify(ids)}`);
   console.log(`     ids offline: ${JSON.stringify(offlineIds)}`);

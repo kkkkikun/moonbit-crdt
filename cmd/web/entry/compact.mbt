@@ -14,6 +14,9 @@
 ///   has no report;
 /// * **barrier** — `barrier <writer> <seq>` lines;
 /// * **certify** — `authorized` plus the barrier lines, or `refused <reason>`;
+/// * **certify and compact** — the default for a host (G04-A): the roster is
+///   certified and the certified barrier is applied in the same operation, on
+///   the session as it is given.  A refusal changes nothing;
 /// * **diagnostics** — writer, clock, tombstone and history counts, the own
 ///   progress block and the barrier this replica already compacted under;
 /// * **apply report** — whether a reply was a full fallback, whether this
@@ -186,22 +189,74 @@ pub fn parse_barrier(text : String) -> Map[String, Int64]? {
 }
 
 ///|
+/// The roster as member confirmations, or the text `certify` refuses it with.
+fn roster_members(
+  roster : String,
+) -> Result[Array[@moonbit-crdt.MemberConfirmation], String] {
+  match parse_members(roster) {
+    Some(members) => Ok(members)
+    None =>
+      Err(
+        "invalid roster: expected member <writer> <v2|v1|unknown> lines each followed by progress <writer> <seq> lines",
+      )
+  }
+}
+
+///|
 /// Turns a roster into a certified barrier or a refusal (RFC §4.2).  The
 /// session is the certifying replica; its own progress is trusted and needs
 /// no report of its own.  The result is `authorized` plus barrier lines, or
 /// one `refused <reason>` line — an invalid roster is refused as well.  The
-/// session is not modified.
+/// session is not modified.  The barrier is good for the state as it is at
+/// this moment; a host that applies it later cannot tell whether it still
+/// holds, which is what `certify_and_compact` is for.
 pub fn certify(session : @moonbit-crdt.Session, roster : String) -> String {
-  let members = match parse_members(roster) {
-    Some(members) => members
-    None =>
-      return "refused invalid roster: expected member <writer> <v2|v1|unknown> lines each followed by progress <writer> <seq> lines"
+  match roster_members(roster) {
+    Err(reason) => "refused " + reason
+    Ok(members) =>
+      match session.certify_compaction(members) {
+        @moonbit-crdt.CompactionCertification::CompactionAuthorized(barrier) =>
+          "authorized\n" + barrier_text(barrier)
+        @moonbit-crdt.CompactionCertification::CompactionRefused(reason) =>
+          "refused " + reason
+      }
   }
-  match session.certify_compaction(members) {
-    @moonbit-crdt.CompactionCertification::CompactionAuthorized(barrier) =>
-      "authorized\n" + barrier_text(barrier)
-    @moonbit-crdt.CompactionCertification::CompactionRefused(reason) =>
-      "refused " + reason
+}
+
+///|
+/// What one `certify_and_compact` did: the barrier every member confirmed,
+/// as `barrier <writer> <seq>` lines, and what compacting under it removed —
+/// or the reason nothing changed.
+pub enum HostCertifyCompact {
+  HostCertifiedCompaction(String, Int, Int)
+  HostCertifyRefused(String)
+}
+
+///|
+/// The default for a host (G04-A): certify the roster and, when every member
+/// confirmed, compact under the certified barrier in the same operation.  The
+/// barrier is computed on the session as it is given, never taken from an
+/// earlier `certify`, so a writer learned since, progress lost since or an
+/// edited roster is judged as things are now.  A refusal — an invalid roster,
+/// a missing member, an unknown or v1 adapter — changes nothing: `compact`
+/// is not reached.
+pub fn certify_and_compact(
+  session : @moonbit-crdt.Session,
+  roster : String,
+) -> HostCertifyCompact {
+  let members = match roster_members(roster) {
+    Ok(members) => members
+    Err(reason) => return HostCertifyRefused(reason)
+  }
+  let outcome = session.certify_and_compact(members)
+  if outcome.is_compacted() {
+    HostCertifiedCompaction(
+      barrier_text(outcome.barrier()),
+      outcome.report().tombstones(),
+      outcome.report().log_entries(),
+    )
+  } else {
+    HostCertifyRefused(outcome.refusal_reason())
   }
 }
 
@@ -214,12 +269,16 @@ pub enum HostCompact {
 }
 
 ///|
-/// Compacts under a barrier the host certified.  `text` is the barrier part
-/// of an `authorized` reply; anything else is refused, and `Session::compact`
-/// keeps its own precondition (this replica must be past every entry) and
-/// leaves the session untouched on refusal.  The barrier is merged into the
-/// one the board already carries (per-writer maximum), so a later, narrower
-/// barrier can never withdraw protection an earlier compaction established.
+/// The trusted primitive: compacts under a barrier the host certified
+/// elsewhere.  `text` is the barrier part of an `authorized` reply; anything
+/// else is refused, and `Session::compact` keeps its own precondition (this
+/// replica must be past every entry) and leaves the session untouched on
+/// refusal.  The barrier is merged into the one the board already carries
+/// (per-writer maximum), so a later, narrower barrier can never withdraw
+/// protection an earlier compaction established.  It does not certify: a
+/// barrier an earlier `certify` showed may no longer hold for the state as it
+/// is now.  `certify_and_compact` is the default; keep this for a host that
+/// certifies elsewhere and knows the state has not moved since.
 pub fn compact(
   session : @moonbit-crdt.Session,
   text : String,
@@ -238,8 +297,9 @@ pub fn compact(
 
 ///|
 /// The barrier this replica may already assume (RFC §4.3): how far it has
-/// applied every writer it knows about.  A candidate only — a multi-device
-/// host certifies it first.
+/// applied every writer it knows about.  A candidate only — no other device
+/// has confirmed anything.  A multi-device host certifies a roster instead
+/// (`certify_and_compact`); only a single-device archive adopts it directly.
 pub fn candidate_text(session : @moonbit-crdt.Session) -> String {
   barrier_text(session.compaction_candidate())
 }

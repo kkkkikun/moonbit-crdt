@@ -17,9 +17,18 @@
 /// * per writer the barrier is the minimum progress every member reported
 ///   and this replica reached, so one stale member keeps the tombstone.
 ///
-/// A `Certification` only authorizes a barrier; the caller still hands it to
-/// `Session::compact`, which keeps its own "this replica must be past the
-/// barrier" precondition.
+/// Three things are kept apart on purpose:
+///
+/// * `compaction_candidate` is only what this replica may assume on its own —
+///   nobody else has confirmed anything;
+/// * `certify_compaction` authorizes a barrier, for the state it was computed
+///   on at that moment;
+/// * `compact` is the trusted primitive that applies a barrier without asking
+///   where it came from.
+///
+/// `certify_and_compact` is the default for a host: it certifies and, in the
+/// same call, compacts under the barrier it has just certified, so no state
+/// can change between the two and a refusal changes nothing.
 
 ///|
 /// What a host verified about one member's adapter before certifying.
@@ -211,4 +220,76 @@ pub fn Session::certify_compaction(
     }
   }
   CompactionAuthorized(barrier)
+}
+
+///|
+/// What `Session::certify_and_compact` did: either the barrier every member
+/// confirmed was applied — `barrier` is that barrier and `report` says what
+/// it removed — or nothing changed and `refusal` says why.
+pub struct CertifiedCompaction {
+  barrier : Map[String, Int64]
+  report : CompactReport
+  refusal : String
+}
+
+///|
+/// True when the compaction ran.
+pub fn CertifiedCompaction::is_compacted(self : CertifiedCompaction) -> Bool {
+  self.refusal == ""
+}
+
+///|
+/// The barrier that was certified and applied; empty when nothing ran.
+pub fn CertifiedCompaction::barrier(self : CertifiedCompaction) -> Map[String, Int64] {
+  self.barrier.copy()
+}
+
+///|
+/// What the compaction removed; both counts are zero when nothing ran.
+pub fn CertifiedCompaction::report(self : CertifiedCompaction) -> CompactReport {
+  self.report
+}
+
+///|
+/// Why nothing changed — the certification's reason, or the engine's own
+/// precondition; empty when the compaction ran.
+pub fn CertifiedCompaction::refusal_reason(self : CertifiedCompaction) -> String {
+  self.refusal
+}
+
+///|
+/// The safe default: certify `members` and, when every one of them confirmed,
+/// compact under the barrier that was just certified — in the same call, on
+/// the state as it is now.  Nothing is written before the certification
+/// succeeds, so a refusal (a missing member, an unknown or v1 adapter, an
+/// invalid report) leaves the session exactly as it was.  The barrier is
+/// computed here rather than handed over from an earlier
+/// `certify_compaction`, so it cannot be stale: a writer this replica has
+/// learned about since, or progress it has lost, is judged as things are now.
+pub fn Session::certify_and_compact(
+  self : Session,
+  members : Array[MemberConfirmation],
+) -> CertifiedCompaction {
+  let barrier = match self.certify_compaction(members) {
+    CompactionAuthorized(barrier) => barrier
+    CompactionRefused(reason) =>
+      return CertifiedCompaction::{
+        barrier: Map([]),
+        report: CompactReport::{ tombstones: 0, log_entries: 0 },
+        refusal: reason,
+      }
+  }
+  match self.compact(barrier) {
+    CompactResult::Compacted(report) =>
+      CertifiedCompaction::{ barrier: barrier, report: report, refusal: "" }
+    // Out of reach in practice — every entry of a certified barrier sits at
+    // or below this replica's own progress — and harmless when it is not:
+    // `compact` tests its precondition before it changes anything.
+    CompactResult::Refused(reason) =>
+      CertifiedCompaction::{
+        barrier: Map([]),
+        report: CompactReport::{ tombstones: 0, log_entries: 0 },
+        refusal: reason,
+      }
+  }
 }

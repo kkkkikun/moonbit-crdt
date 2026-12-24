@@ -106,7 +106,7 @@ DECLARED = load_gate().EXPECTED_TESTS
 
 # README 分解锚点句里的三个类别数（必须与 README 那一句逐字一致，见
 # `BREAKDOWN_LINE`）。`main()` 先核对三者之和等于声明数。
-BREAKDOWN = (43, 10, 61)
+BREAKDOWN = (46, 10, 61)
 
 BREAKDOWN_LINE = ("Concrete semantics of every operation, pinned down one by one — "
                   f"**{DECLARED} tests in\ntotal** ({BREAKDOWN[0]} unit, "

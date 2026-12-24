@@ -16,7 +16,9 @@
 //     `deleteCard` only, so `Session.deleteCard` threw) and the G04 names;
 //   * the G04 compaction example page runs its whole flow in the browser:
 //     refusal without a confirmation, reclamation with one, and an old
-//     backup that recovers without resurrecting the deleted card;
+//     backup that recovers without resurrecting the deleted card; the same
+//     call refuses when a device joined since a certification was shown
+//     (G04-A: `certifyAndCompact`, a preview is never applied as shown);
 //   * the same page runs G04-B's flow: writer names a plain object cannot
 //     hold (`__proto__`, `constructor`, …) keep their key, and a sequence
 //     number beyond `Number.MAX_SAFE_INTEGER` throws instead of rounding.
@@ -73,7 +75,7 @@ const executablePath =
       afterDelete: sdk.render(dLines.slice(dAt + 1).join("\n")),
       names: [
         "snapshotV2", "diagnostics", "compactionCandidate", "deviceReport",
-        "certify", "compact", "trimHistory", "importSnapshot",
+        "certify", "certifyAndCompact", "compact", "trimHistory", "importSnapshot",
         "syncAnswerFor", "syncApplyReport",
       ].map((name) => `${name}:${typeof sdk[name]}`),
     };
@@ -110,6 +112,21 @@ const executablePath =
   assert.ok(compactOut.includes("tombstones=0"), `stale confirmation keeps the tombstone: ${compactOut}`);
   assert.ok(compactOut.includes("tombstones=1"), `complete confirmation reclaims: ${compactOut}`);
   assert.ok(compactOut.includes("regressed=true dropped=1"), `dropped-edit diagnostic: ${compactOut}`);
+
+  // G04-A: certify and compact in one call.  A preview is never applied as
+  // shown — a device that joined since makes the same call refuse.
+  assert.ok(
+    compactOut.includes(
+      "stale preview: refused (no confirmation from writer sam: the confirmed writer set is not closed)",
+    ),
+    `a device that joined since the preview must be refused: ${compactOut}`,
+  );
+  assert.ok(
+    compactOut.includes(
+      "certify and compact in one call: a preview is never applied as shown — a device that joined since makes the same call refuse and change nothing",
+    ),
+    `certify-and-compact flow must finish: ${compactOut}`,
+  );
 
   // G04-B: the same page runs the writer names a plain object cannot hold
   // and the sequence numbers at the edge of a JS Number.

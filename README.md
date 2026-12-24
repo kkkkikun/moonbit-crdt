@@ -54,14 +54,27 @@ The 0.2.0 cycle layers three more pieces on top of the board:
 * **Host certification** (F01): `certify_compaction` turns per-device
   progress and adapter-capability reports into a barrier, or refuses with a
   reason — a missing writer, a stale report, or an unknown/v1 adapter never
-  reclaims a tombstone.  `moon run cmd/certify` walks the certified room, the
-  stale-report contrast and an old-backup restore on a new device.
+  reclaims a tombstone.  `certify_and_compact` is the default for a host
+  (G04-A): it certifies and, in the same call, compacts under the barrier it
+  has just certified, so nothing can change in between and a refusal changes
+  nothing.  `moon run cmd/certify` walks the certified room, the stale-report
+  contrast, an unknown adapter, an old-backup restore on a new device, and a
+  device that joined after a certification was shown.
 * **Certification in the SDK and the browser host** (G04): the same contract
-  reaches JavaScript.  `Session.certifyCompaction` takes an explicit roster of
-  device reports and is refused when a known writer is missing or an adapter
-  is unknown or v1; `compact`, `trimHistory`, `importSnapshot`,
-  `diagnostics` and `applySyncReport` (fallback / regressed / dropped-edit
-  count) complete the path.  The browser host answers a peer that announced
+  reaches JavaScript.  `Session.certifyAndCompact(reports)` takes an explicit
+  roster of device reports, certifies and compacts in one operation on the
+  state as it is at that call, and returns the reason instead of compacting
+  when a known writer is missing or an adapter is unknown or v1 — the stored
+  state stays as it was.  `certifyCompaction` only previews a barrier,
+  `compactionCandidate` is what this device alone may assume, and `compact`
+  is the trusted primitive that applies a barrier without asking where it
+  came from; the three are kept apart because a barrier is good only for the
+  state it was computed on, and a device that joined since the preview makes
+  the same call refuse.  The browser panel's Compact and Trim certify again
+  inside the transaction that writes, on the stored state and the roster as
+  they are at the click.  `trimHistory`, `importSnapshot`, `diagnostics` and
+  `applySyncReport` (fallback / regressed / dropped-edit count) complete the
+  path.  The browser host answers a peer that announced
   v2 with the v2 reply and anyone else with the v1 reply, and never builds a
   roster from who is online.  `node sdk/examples/compact.mjs` and
   `?compact=1` on the board page walk the whole story; the contract itself is
@@ -150,7 +163,7 @@ bash tools/ecosystem_compare.sh
 moon test --target js cmd/web/entry
 moon test --target js cmd/sdk/core
 
-# 3. run the test suite (114 tests: 43 unit + 10 property + 61 regression)
+# 3. run the test suite (117 tests: 46 unit + 10 property + 61 regression)
 moon test
 
 # 3c. the relay suite (S2-2, native target; gated by tools/check_relay_tests.py)
@@ -340,7 +353,7 @@ Total tests: 33, passed: 33, failed: 0.
 ```
 
 (That run predates the three regression tests added by the fourth review —
-**33 was the count at that time**; the current suite has **114**, and the number
+**33 was the count at that time**; the current suite has **117**, and the number
 in `evidence/moon_test.log` is the one that describes the current tree.)
 
 The last two lines matter more than the first one: the coverage report and the
@@ -360,8 +373,8 @@ drift from this document.
 
 ### 4.1 Unit tests — `crdt_test.mbt`
 
-Concrete semantics of every operation, pinned down one by one — **114 tests in
-total** (43 unit, 10 property, 61 regression).  `crdt_test.mbt` covers the four
+Concrete semantics of every operation, pinned down one by one — **117 tests in
+total** (46 unit, 10 property, 61 regression).  `crdt_test.mbt` covers the four
 primitives; `board_test.mbt` covers the v0.2 session, card merge, tags,
 deletion, snapshot v1, restart and clone paths (A02–A06) plus the B04
 application trace replay; `sync_test.mbt` covers C02 incremental sync
@@ -868,8 +881,8 @@ A triple whose category names are **outside** the whitelist
 sentence it happens to sit in:
 
 * **sum == the declared count → it is a compliant statement, not an error.**
-  "The 114 tests are organised as 43 unit suites, 10 property suites and 61
-  regression suites." adds up to 114, so the gate leaves it alone even though
+  "The 117 tests are organised as 46 unit suites, 10 property suites and 61
+  regression suites." adds up to 117, so the gate leaves it alone even though
   the category names are not on the whitelist;
 * **sum ≠ the declared count → it is a contradicting breakdown, and it is
   reported.** The scope of that rule is stated exactly, because it is bounded:
@@ -1032,10 +1045,10 @@ application, because a merge happens on every sync.
 
 | Benchmark | Time (mean ± σ) |
 |---|---|
-| `gcounter merge` (1000 entries) | **85.38 µs ± 6.73 µs** |
-| `orset merge` (1000 elements) | **230.44 µs ± 26.34 µs** |
-| `orset add` (1000 sequential adds) | **9.11 ms ± 1.29 ms** |
-| `lwwregister merge` (1000 keys) | **98.45 µs ± 4.73 µs** |
+| `gcounter merge` (1000 entries) | **81.96 µs ± 2.82 µs** |
+| `orset merge` (1000 elements) | **220.33 µs ± 18.96 µs** |
+| `orset add` (1000 sequential adds) | **8.86 ms ± 1.12 ms** |
+| `lwwregister merge` (1000 keys) | **94.22 µs ± 5.55 µs** |
 
 The benchmark names above are the ones `moon bench` prints. "1000 entries" means 1000
 distinct replica keys (one increment each) — a counter with a single key would make the

@@ -12,11 +12,31 @@
 // deleted card offline: when it reconnects it gets one full snapshot, the
 // edit on the deleted card is dropped and counted, the edits on live cards
 // survive, and the next exchange is incremental again.
+//
+// Three barriers are kept apart (G04-A):
+//   * `compactionCandidate()` — what this device alone may assume.  Nobody
+//     else confirmed anything; it is never applied in a room of several
+//     devices.
+//   * `certifyCompaction(reports)` — a preview of the barrier the reports
+//     authorize, good for the state at that call only.
+//   * `certifyAndCompact(reports)` — the default: certify and compact in the
+//     same operation, so nothing can change in between and a refusal changes
+//     nothing.
+// `compact(barrier)` stays as the trusted primitive that applies a barrier
+// without asking where it came from.
 
 /** Both sides pull once; `answerSync` without a capability answers v2. */
 function pair(a, b) {
   a.applySync(b.answerSync(a.syncRequest()));
   b.applySync(a.answerSync(b.syncRequest()));
+}
+
+/** `{ writer: seq }` entries sorted by writer, as `writer=seq; …` text. */
+function show(barrier) {
+  return Object.keys(barrier)
+    .sort()
+    .map((writer) => `${writer}=${barrier[writer]}`)
+    .join("; ");
 }
 
 /**
@@ -61,16 +81,20 @@ export function runCompactionExample(Session, check, equal) {
 
   // --- 2. a missing confirmation is refused, nothing changes -----------------
   const before = alice.snapshotV2();
-  const missing = alice.certifyCompaction([reports(() => "v2")[0], reports(() => "v2")[2]]);
-  check(!missing.authorized && /bob/.test(missing.reason), `a roster without bob must be refused: ${missing.reason}`);
-  check(alice.snapshotV2() === before, "a refusal must not change the state");
+  const beforeStored = JSON.stringify(alice.toJSON());
+  const missing = alice.certifyAndCompact([reports(() => "v2")[0], reports(() => "v2")[2]]);
+  check(!missing.compacted && /bob/.test(missing.reason), `a roster without bob must be refused: ${missing.reason}`);
+  check(
+    alice.snapshotV2() === before && JSON.stringify(alice.toJSON()) === beforeStored,
+    "a refusal must not change the state",
+  );
   log(`missing confirmation: refused (${missing.reason})`);
 
   // --- 3. an unknown or v1 adapter is refused and gets the v1 reply ----------
-  const unknown = alice.certifyCompaction(reports((d) => (d === bob ? "unknown" : "v2")));
-  check(!unknown.authorized && /unknown/.test(unknown.reason), `unknown capability must be refused: ${unknown.reason}`);
-  const legacy = alice.certifyCompaction(reports((d) => (d === bob ? "v1" : "v2")));
-  check(!legacy.authorized && /v1/.test(legacy.reason), `a v1 adapter must be refused: ${legacy.reason}`);
+  const unknown = alice.certifyAndCompact(reports((d) => (d === bob ? "unknown" : "v2")));
+  check(!unknown.compacted && /unknown/.test(unknown.reason), `unknown capability must be refused: ${unknown.reason}`);
+  const legacy = alice.certifyAndCompact(reports((d) => (d === bob ? "v1" : "v2")));
+  check(!legacy.compacted && /v1/.test(legacy.reason), `a v1 adapter must be refused: ${legacy.reason}`);
   check(alice.snapshotV2() === before && alice.diagnostics().tombstones === 1, "refusals keep the tombstone");
   const request = bob.syncRequest();
   const v1 = alice.answerSync(request, "v1");
@@ -83,28 +107,86 @@ export function runCompactionExample(Session, check, equal) {
   log(`v1 adapter: refused (${legacy.reason}); v1 reply header=${v1.split("\n")[0]}`);
 
   // --- a stale confirmation keeps the tombstone -----------------------------
-  const stale = alice.certifyCompaction([reports(() => "v2")[0], staleBob, reports(() => "v2")[2]]);
-  check(stale.authorized && stale.barrier.alice === 1, `a stale report lowers the barrier: ${stale.barrierText}`);
-  const kept = alice.compact(stale.barrier);
-  equal(kept.tombstones, 0, "a delete outside the barrier is not reclaimed");
+  const stale = alice.certifyAndCompact([reports(() => "v2")[0], staleBob, reports(() => "v2")[2]]);
+  check(stale.compacted && stale.barrier.alice === 1, `a stale report lowers the barrier: ${stale.barrierText}`);
+  equal(stale.tombstones, 0, "a delete outside the barrier is not reclaimed");
   check(alice.diagnostics().tombstones === 1 && !alice.render().includes(x), "the tombstone stays and X stays hidden");
-  const show = (text) => text.replace(/barrier /g, "").replace(/\n/g, "; ");
-  log(`stale confirmation: barrier ${show(stale.barrierText)} -> tombstones=${kept.tombstones}`);
+  log(`stale confirmation: barrier ${show(stale.barrier)} -> tombstones=${stale.tombstones}`);
 
   // --- 1. every device confirmed through a verified v2 adapter ---------------
   pair(alice, bob);
+  const candidate = alice.compactionCandidate();
+  equal(show(candidate), "alice=4; bob=2; carol=3", "what this device alone may assume happens to equal the barrier here");
   const certified = alice.certifyCompaction(reports(() => "v2"));
   check(certified.authorized, `complete confirmation must authorize: ${certified.reason}`);
   equal(certified.barrier.alice, 4, "barrier covers the delete alice@4");
   equal(certified.barrier.bob, 2, "barrier covers bob@2");
   equal(certified.barrier.carol, 3, "barrier covers carol@3");
-  const compacted = alice.compact(certified.barrier);
+  equal(certified.barrierText, "barrier alice 4\nbarrier bob 2\nbarrier carol 3", "the preview's object and text agree");
+  const compacted = alice.certifyAndCompact(reports(() => "v2"));
+  check(compacted.compacted, `the same reports certify again when nothing moved: ${compacted.reason}`);
   equal(compacted.tombstones, 1, "the covered tombstone is reclaimed");
+  equal(compacted.barrierText, certified.barrierText, "the barrier applied is the one just certified, as text");
+  equal(show(compacted.barrier), "alice=4; bob=2; carol=3", "…and as an object");
   equal(alice.diagnostics().tombstones, 0, "no tombstone is left");
   check(!alice.snapshotV2().includes("del ") && alice.snapshotV2().includes("compact alice 4"), "the v2 snapshot carries the barrier, not the tombstone");
   equal(alice.render(), `todo\t${y}\tY\t\ntodo\t${w}\tW\t`, "the live cards and fields are intact");
-  log(`complete confirmation: barrier ${show(certified.barrierText)}`);
+  log(`complete confirmation: barrier ${show(certified.barrier)}`);
   log(`compact: tombstones=${compacted.tombstones} logEntries=${compacted.logEntries}`);
+
+  // --- G04-A: a barrier shown a moment ago is never applied as shown ---------
+  // Its own board, so the story above keeps its numbers.  The operator
+  // previews a certification; before Compact is clicked a third device joins
+  // the room and writes.  The previewed barrier knows nothing about that
+  // writer: applying it as shown would reclaim the tombstone while a device
+  // that confirmed nothing still holds the card.
+  const pia = new Session("sdk-stale-preview", "pia");
+  const roy = new Session("sdk-stale-preview", "roy");
+  const q = pia.createCard("Q", "todo");
+  pair(pia, roy);
+  pia.deleteCard(q);
+  pair(pia, roy);
+  const room = [pia, roy];
+  const roomReports = () =>
+    room.map((device) => ({ writer: device.writer, capability: "v2", progress: device.toJSON().progress }));
+  const shown = pia.certifyCompaction(roomReports());
+  check(shown.authorized && show(shown.barrier) === "pia=2; roy=1", `the preview covers the delete: ${shown.barrierText}`);
+  const sam = new Session("sdk-stale-preview", "sam");
+  const s = sam.createCard("S", "todo");
+  pair(pia, sam);
+  check(pia.render().includes(s), "pia learned sam's card — and sam's writer");
+  const afterJoin = JSON.stringify(pia.toJSON());
+  const staleShown = pia.certifyAndCompact(roomReports());
+  check(
+    !staleShown.compacted && /sam/.test(staleShown.reason),
+    `a writer learned since the preview must be refused: ${staleShown.reason}`,
+  );
+  equal(staleShown.tombstones, 0, "a refusal reclaims nothing");
+  check(JSON.stringify(pia.toJSON()) === afterJoin && pia.diagnostics().tombstones === 1, "the refusal changes no stored byte");
+  // The trusted primitive, on a throwaway copy, for contrast only: it
+  // applies a barrier as it is given.  This is exactly why a host compacts
+  // through `certifyAndCompact` and keeps `compact` for a barrier it
+  // certified elsewhere on state it knows has not moved.
+  const copy = Session.fromJSON(JSON.parse(afterJoin));
+  equal(copy.compact(shown.barrier).tombstones, 1, "compact() does not ask — it reclaims under the stale barrier");
+  const other = Session.fromJSON(JSON.parse(afterJoin));
+  equal(other.compact(pia.compactionCandidate()).tombstones, 1, "…nor about a candidate barrier");
+  // The same call with the new device's report certifies and reclaims.
+  const fresh = pia.certifyCompaction([
+    ...roomReports(),
+    { writer: sam.writer, capability: "v2", progress: sam.toJSON().progress },
+  ]);
+  room.push(sam);
+  const done = pia.certifyAndCompact(roomReports());
+  check(done.compacted, `with every device's report the same call compacts: ${done.reason}`);
+  equal(done.tombstones, 1, "the tombstone is reclaimed once every device confirmed");
+  equal(done.barrierText, fresh.barrierText, "object and text agree with a preview taken right before");
+  // roy has not seen sam and sam has not seen roy, so neither confirms the
+  // other's writer: the barrier holds the one entry every report agrees on.
+  equal(done.barrierText, "barrier pia 2", "the barrier holds exactly what every report confirms");
+  equal(pia.diagnostics().tombstones, 0, "no tombstone is left");
+  log(`stale preview: refused (${staleShown.reason})`);
+  log(`with the new device's report: barrier ${show(done.barrier)} -> tombstones=${done.tombstones}`);
 
   // --- 6/7. the old backup restored on a new device --------------------------
   alice.moveCard(y, "done");
@@ -172,5 +254,6 @@ export function runCompactionExample(Session, check, equal) {
   check(viaOld.render() === trimB.render(), "applySync behaves as in 0.2.0");
 
   log("[ok] certified compaction: refused when unconfirmed, reclaimed when complete, old backup recovers without resurrecting the deleted card");
+  log("[ok] certify and compact in one call: a preview is never applied as shown — a device that joined since makes the same call refuse and change nothing");
   return out;
 }

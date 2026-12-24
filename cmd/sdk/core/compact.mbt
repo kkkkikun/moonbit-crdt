@@ -12,8 +12,11 @@
 /// * `compactionCandidate` — the barrier this replica may assume (RFC §4.3);
 /// * `deviceReport` — this device's confirmation for the operator;
 /// * `certify` — `authorized` + barrier lines, or `refused <reason>`;
-/// * `compact` — a mutation envelope whose `report` line says how many
-///   tombstones and log entries were reclaimed, or `error <reason>`;
+/// * `certifyAndCompact` — the default: certify and compact in the same
+///   operation, on the triple as it is given (G04-A);
+/// * `compact` — the trusted primitive: a mutation envelope whose `report`
+///   line says how many tombstones and log entries were reclaimed, or
+///   `error <reason>`;
 /// * `trimHistory` — the same envelope for a change-log trim (RFC §4.1);
 /// * `importSnapshot` — merge an exchangeable snapshot, the way a new device
 ///   starts from a backup while keeping its own identity;
@@ -98,7 +101,8 @@ pub fn device_report(
 ///|
 /// Turns a roster of device reports into a certified barrier or a refusal.
 /// The result is `authorized` plus `barrier <writer> <seq>` lines, or one
-/// `refused <reason>` line; it never modifies the record.
+/// `refused <reason>` line; it never modifies the record.  The barrier is
+/// good for the state as it is at this moment.
 pub fn certify(record : String, progress : String, roster : String) -> String {
   match prepare(record, progress, "") {
     Some(session) => @entry.certify(session, roster)
@@ -107,8 +111,47 @@ pub fn certify(record : String, progress : String, roster : String) -> String {
 }
 
 ///|
-/// Compacts under a certified barrier (RFC §4.2).  `barrier_text` is the
-/// barrier part of an `authorized` reply.  On success the envelope is the
+/// The default for a host (G04-A): certify the roster and, when every member
+/// confirmed, compact under the certified barrier in the same operation — on
+/// the triple as it is given, never with a barrier an earlier `certify`
+/// showed.  On success the envelope is the mutation envelope with two
+/// additions after `ok`: `report tombstones <n> log_entries <m>` and the
+/// `barrier <writer> <seq>` lines the compaction ran under.  A refusal — an
+/// invalid roster, a missing member, an unknown or v1 adapter — is one
+/// `refused <reason>` line and leaves the triple untouched.
+pub fn certify_and_compact(
+  record : String,
+  progress : String,
+  history : String,
+  roster : String,
+) -> String {
+  match prepare(record, progress, history) {
+    Some(session) =>
+      match @entry.certify_and_compact(session, roster) {
+        @entry.HostCertifyCompact::HostCertifiedCompaction(barrier, tombstones, log_entries) =>
+          envelope(
+            "ok\nreport tombstones \{tombstones} log_entries \{log_entries}\n" +
+            (if barrier.length() > 0 {
+              barrier + "\n"
+            } else {
+              ""
+            }),
+            session,
+          )
+        @entry.HostCertifyCompact::HostCertifyRefused(reason) =>
+          "refused " + reason + "\n"
+      }
+    None => "refused undecodable record\n"
+  }
+}
+
+///|
+/// The trusted primitive: compacts under a barrier the caller certified
+/// elsewhere (RFC §4.2).  `barrier_text` is the barrier part of an
+/// `authorized` reply.  It does not certify — a barrier an earlier `certify`
+/// showed may no longer hold for the state as it is now — so prefer
+/// `certify_and_compact`; keep this for a host that certifies elsewhere and
+/// knows the state has not moved since.  On success the envelope is the
 /// mutation envelope with one extra line after `ok`:
 /// `report tombstones <n> log_entries <m>`.  A refusal — garbage text, or a
 /// barrier this replica has not reached — is `error <reason>` and leaves

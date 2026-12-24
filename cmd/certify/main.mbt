@@ -10,7 +10,8 @@
 ///
 /// * A, B and C each report their progress and adapter capability; the host
 ///   certifies the barrier `(A:4, B:2, C:3)` and reclaims the tombstone only
-///   after every device confirmed the delete;
+///   after every device confirmed the delete — in one call,
+///   `certify_and_compact`, the default for a host;
 /// * the contrast run with C's stale report keeps the tombstone and reclaims
 ///   nothing;
 /// * an unknown or v1 adapter is refused outright;
@@ -18,7 +19,10 @@
 ///   edited offline, restarted from the host's record + progress + change
 ///   log, and reconnected: X stays invisible, exactly one edit is reported
 ///   dropped, Y keeps both the offline title and A's column, and the next
-///   exchange is incremental again.
+///   exchange is incremental again;
+/// * a device that joined the room after a certification was shown makes the
+///   same call refuse: the barrier that is applied is always the one certified
+///   on the state as it is (G04-A).
 ///
 /// The command exits 1 on any mismatch.
 
@@ -147,22 +151,16 @@ fn main {
   for report in members.iter() {
     record_confirmation(report)
   }
-  let cert = world.a.certify_compaction(members)
-  if !cert.is_authorized() {
-    fail("complete certification was refused: " + cert.refusal_reason())
+  // Certify and compact in one call: the barrier that is applied is the one
+  // certified here, on the state as it is.
+  let outcome = world.a.certify_and_compact(members)
+  if !outcome.is_compacted() {
+    fail("complete certification was refused: " + outcome.refusal_reason())
   }
-  let barrier = cert.barrier()
-  println("barrier " + applied_text(barrier))
-  let result = world.a.compact(barrier)
-  if !result.is_ok() {
-    fail("compaction was refused: " + result.refusal_reason())
-  }
-  match result.report() {
-    Some(report) => println(
-      "compact tombstones=\{report.tombstones()} log_entries=\{report.log_entries()}",
-    )
-    None => fail("compaction produced no report")
-  }
+  println("barrier " + applied_text(outcome.barrier()))
+  println(
+    "compact tombstones=\{outcome.report().tombstones()} log_entries=\{outcome.report().log_entries()}",
+  )
   let expected = "todo\t" + world.y + "\tY\t\ntodo\t" + world.w + "\tW\t"
   if world.a.view().render() != expected {
     fail("compacted view: " + world.a.view().render())
@@ -190,27 +188,17 @@ fn main {
   for report in stale_members.iter() {
     record_confirmation(report)
   }
-  let stale_cert = stale_world.a.certify_compaction(stale_members)
-  if !stale_cert.is_authorized() {
-    fail("stale certification was refused: " + stale_cert.refusal_reason())
+  let stale_outcome = stale_world.a.certify_and_compact(stale_members)
+  if !stale_outcome.is_compacted() {
+    fail("stale certification was refused: " + stale_outcome.refusal_reason())
   }
-  let stale_barrier = stale_cert.barrier()
-  println("barrier " + applied_text(stale_barrier))
-  let stale_result = stale_world.a.compact(stale_barrier)
-  if !stale_result.is_ok() {
-    fail("stale compaction was refused: " + stale_result.refusal_reason())
+  println("barrier " + applied_text(stale_outcome.barrier()))
+  if stale_outcome.report().tombstones() != 0 {
+    fail("a stale report reclaimed a tombstone")
   }
-  match stale_result.report() {
-    Some(report) => {
-      if report.tombstones() != 0 {
-        fail("a stale report reclaimed a tombstone")
-      }
-      println(
-        "compact tombstones=\{report.tombstones()} log_entries=\{report.log_entries()}",
-      )
-    }
-    None => fail("stale compaction produced no report")
-  }
+  println(
+    "compact tombstones=\{stale_outcome.report().tombstones()} log_entries=\{stale_outcome.report().log_entries()}",
+  )
   if !stale_world.a.board().is_deleted(stale_world.x) {
     fail("the tombstone was lost under a stale report")
   }
@@ -229,31 +217,39 @@ fn main {
     @moonbit-crdt.CompactionCapabilityUnknown,
     progress_map(unknown_world.c),
   )
-  let unknown_cert = unknown_world.a.certify_compaction([
+  let unknown_outcome = unknown_world.a.certify_and_compact([
     confirmation(unknown_world.a, @moonbit-crdt.CompactionCapable),
     confirmation(unknown_world.b, @moonbit-crdt.CompactionCapable),
     unknown_c,
   ])
-  if unknown_cert.is_authorized() {
-    fail("an unknown adapter capability was authorized")
-  }
   println("[mode] unknown capability")
-  println("refused " + unknown_cert.refusal_reason())
+  if unknown_outcome.is_compacted() {
+    fail("an unknown adapter capability was compacted under")
+  }
+  println("refused " + unknown_outcome.refusal_reason())
+  if unknown_outcome.report().tombstones() != 0 {
+    fail("a refused call reported a reclaimed tombstone")
+  }
+  if !unknown_world.a.board().is_deleted(unknown_world.x) {
+    fail("a refused call reclaimed the tombstone")
+  }
   println("[ok] unknown capability refuses certification")
 
   // 4. The backup restored on a new device, restarted and reconnected.
   let restore_world = build_demo()
   assert_true(@moonbit-crdt.sync_pair(restore_world.a, restore_world.b))
   assert_true(@moonbit-crdt.sync_pair(restore_world.a, restore_world.c))
-  let restore_cert = restore_world.a.certify_compaction([
+  let restore_outcome = restore_world.a.certify_and_compact([
     confirmation(restore_world.a, @moonbit-crdt.CompactionCapable),
     confirmation(restore_world.b, @moonbit-crdt.CompactionCapable),
     confirmation(restore_world.c, @moonbit-crdt.CompactionCapable),
   ])
-  if !restore_cert.is_authorized() {
-    fail("restore scenario certification was refused")
+  if !restore_outcome.is_compacted() {
+    fail(
+      "restore scenario certification was refused: " +
+      restore_outcome.refusal_reason(),
+    )
   }
-  let _ = restore_world.a.compact(restore_cert.barrier())
   assert_true(restore_world.a.move_card(restore_world.y, "done"))
   let backup_board = match @moonbit-crdt.decode_snapshot(restore_world.backup) {
     @moonbit-crdt.SnapshotResult::Decoded(board) => board
@@ -327,4 +323,68 @@ fn main {
   }
   println("converged=true")
   println("[ok] the restored backup keeps the live edits and drops only the deleted card")
+
+  // 5. A device joined the room after a certification was shown (G04-A).
+  let joined_world = build_demo()
+  assert_true(@moonbit-crdt.sync_pair(joined_world.a, joined_world.b))
+  assert_true(@moonbit-crdt.sync_pair(joined_world.a, joined_world.c))
+  println("[mode] a device joined since the certification was shown")
+  let shown_members = [
+    confirmation(joined_world.a, @moonbit-crdt.CompactionCapable),
+    confirmation(joined_world.b, @moonbit-crdt.CompactionCapable),
+    confirmation(joined_world.c, @moonbit-crdt.CompactionCapable),
+  ]
+  let shown = joined_world.a.certify_compaction(shown_members)
+  if !shown.is_authorized() {
+    fail("the certification as shown was refused: " + shown.refusal_reason())
+  }
+  println("shown barrier " + applied_text(shown.barrier()))
+  let joined_d = @moonbit-crdt.Session::start(
+    @moonbit-crdt.Board::new("f01"),
+    @moonbit-crdt.ReplicaIdentity::new("D", 0L),
+  )
+  let z = joined_d.create_card("Z", "todo")
+  assert_true(@moonbit-crdt.sync_pair(joined_world.a, joined_d))
+  // The roster as it was shown covers the delete and knows nothing about D:
+  // applied as shown, it would reclaim the tombstone while D confirmed
+  // nothing.  The same call refuses on the state as it is.
+  let as_shown = joined_world.a.certify_and_compact(shown_members)
+  if as_shown.is_compacted() {
+    fail("the roster as shown was compacted after D joined")
+  }
+  println("refused " + as_shown.refusal_reason())
+  if as_shown.report().tombstones() != 0 {
+    fail("a refused call reported a reclaimed tombstone")
+  }
+  if !joined_world.a.board().is_deleted(joined_world.x) {
+    fail("the tombstone was reclaimed by a refused call")
+  }
+  if !joined_world.a.view().render().contains(z) {
+    fail("D's card is missing from the view")
+  }
+  // With D's confirmation the same call certifies and compacts.
+  let joined_report = @moonbit-crdt.MemberConfirmation::new(
+    "D",
+    @moonbit-crdt.CompactionCapable,
+    progress_map(joined_d),
+  )
+  record_confirmation(joined_report)
+  shown_members.push(joined_report)
+  let closed = joined_world.a.certify_and_compact(shown_members)
+  if !closed.is_compacted() {
+    fail("D's confirmation was not enough: " + closed.refusal_reason())
+  }
+  println("barrier " + applied_text(closed.barrier()))
+  println(
+    "compact tombstones=\{closed.report().tombstones()} log_entries=\{closed.report().log_entries()}",
+  )
+  if closed.report().tombstones() != 1 {
+    fail("the confirmed delete was not reclaimed")
+  }
+  if joined_world.a.board().is_deleted(joined_world.x) {
+    fail("the tombstone survived a closed roster")
+  }
+  println(
+    "[ok] a device that joined since the certification was shown makes the same call refuse and change nothing",
+  )
 }

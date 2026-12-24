@@ -34,12 +34,14 @@
 ///
 /// G04 registers the certified-compaction entry points next to them
 /// (`moonDeviceReport`, `moonSnapshotV2`, `moonDiagnostics`, `moonCandidate`,
-/// `moonCertify`, `moonCompact`, `moonTrimHistory`, `moonImportSnapshot`,
-/// `moonSyncAnswerFor`, `moonSyncApplyReport`).  They are the text contract
-/// of `cmd/web/entry/compact.mbt` over the stored triple; the 0.2.0 names
-/// keep their envelopes.  The host — never the engine — supplies the roster
-/// of device reports a certification needs, and picks the reply version by
-/// the capability it verified for the requester.
+/// `moonCertify`, `moonCertifyAndCompact`, `moonCompact`, `moonTrimHistory`,
+/// `moonImportSnapshot`, `moonSyncAnswerFor`, `moonSyncApplyReport`).  They
+/// are the text contract of `cmd/web/entry/compact.mbt` over the stored
+/// triple; the 0.2.0 names keep their envelopes.  The host — never the
+/// engine — supplies the roster of device reports a certification needs, and
+/// picks the reply version by the capability it verified for the requester.
+/// `moonCertifyAndCompact` (G04-A) is the one the panel compacts with: it
+/// certifies the roster and applies the certified barrier in the same call.
 
 const DOC_ID : String = "web-board"
 
@@ -146,18 +148,20 @@ extern "js" fn register_compaction(
   diagnostics : (String, String, String, String) -> String,
   candidate : (String, String, String) -> String,
   certify : (String, String, String, String) -> String,
+  certify_and_compact : (String, String, String, String, String) -> String,
   compact : (String, String, String, String, String) -> String,
   trim_history : (String, String, String, String, String) -> String,
   import_snapshot : (String, String, String, String, String) -> String,
   sync_answer_for : (String, String, String, String, String, Bool) -> String,
   sync_apply_report : (String, String, String, String, String) -> String,
 ) -> Unit =
-  #| function(deviceReport, snapshotV2, diagnostics, candidate, certify, compact, trimHistory, importSnapshot, syncAnswerFor, syncApplyReport) {
+  #| function(deviceReport, snapshotV2, diagnostics, candidate, certify, certifyAndCompact, compact, trimHistory, importSnapshot, syncAnswerFor, syncApplyReport) {
   #|   globalThis.moonDeviceReport = deviceReport;
   #|   globalThis.moonSnapshotV2 = snapshotV2;
   #|   globalThis.moonDiagnostics = diagnostics;
   #|   globalThis.moonCandidate = candidate;
   #|   globalThis.moonCertify = certify;
+  #|   globalThis.moonCertifyAndCompact = certifyAndCompact;
   #|   globalThis.moonCompact = compact;
   #|   globalThis.moonTrimHistory = trimHistory;
   #|   globalThis.moonImportSnapshot = importSnapshot;
@@ -420,6 +424,36 @@ fn certify_of(
 }
 
 ///|
+/// G04-A: certify the roster and compact under the certified barrier in the
+/// same operation, on the stored state as it is given.  The success envelope
+/// is the 0.2.0 mutation grammar with `report` and then the `barrier` lines
+/// right after `ok`; `refused <reason>` leaves the stored triple as it was.
+fn certify_and_compact_of(
+  record : String,
+  fallback_writer : String,
+  progress : String,
+  history : String,
+  roster : String,
+) -> String {
+  let session = session_from(record, fallback_writer)
+  @entry.seed_progress(session, progress)
+  @entry.seed_history(session, history)
+  match @entry.certify_and_compact(session, roster) {
+    @entry.HostCertifyCompact::HostCertifiedCompaction(barrier, tombstones, log_entries) =>
+      "ok\nreport tombstones \{tombstones} log_entries \{log_entries}\n" +
+      (if barrier.length() > 0 {
+        barrier + "\n"
+      } else {
+        ""
+      }) +
+      @entry.progress_text(session) +
+      "history " + @entry.history_payload(session) + "\n" +
+      "record\n" + session.save_local()
+    @entry.HostCertifyCompact::HostCertifyRefused(reason) => "refused " + reason + "\n"
+  }
+}
+
+///|
 /// The mutation envelope with a `report` line right after `ok` — the 0.2.0
 /// grammar with one addition the host's parser reads explicitly.
 fn report_envelope(
@@ -434,8 +468,10 @@ fn report_envelope(
 }
 
 ///|
-/// G04: compact under a certified barrier.  A refusal is `error <reason>`
-/// and the stored triple must stay as it was.
+/// G04: the trusted primitive — compact under a barrier the host certified
+/// elsewhere.  A refusal is `error <reason>` and the stored triple must stay
+/// as it was.  The panel compacts through `certify_and_compact_of`, which
+/// certifies again on the state as it is now.
 fn compact_of(
   record : String,
   fallback_writer : String,
@@ -655,6 +691,15 @@ fn main {
       roster : String,
     ) -> String {
       certify_of(record, fallback_writer, progress, roster)
+    },
+    fn(
+      record : String,
+      fallback_writer : String,
+      progress : String,
+      history : String,
+      roster : String,
+    ) -> String {
+      certify_and_compact_of(record, fallback_writer, progress, history, roster)
     },
     fn(
       record : String,

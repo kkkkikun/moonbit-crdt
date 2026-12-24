@@ -25,6 +25,8 @@ struct G04Envelope {
   mut dropped : Int
   mut fallback : Int
   mut regressed : Int
+  ///| The `barrier <writer> <seq>` lines a `certifyAndCompact` ran under.
+  mut barrier : String
 }
 
 ///|
@@ -46,8 +48,8 @@ fn g04_int(text : String) -> Int {
 
 ///|
 /// Parses every envelope the SDK returns: mutation envelopes (with their
-/// optional `card`, `report` and `dropped` lines), the apply report and the
-/// plain `error <reason>` line.
+/// optional `card`, `report`, `barrier` and `dropped` lines), the apply
+/// report and the plain `error <reason>` line.
 fn g04_parse(text : String) -> G04Envelope {
   let lines = []
   for line in text.split("\n").iter() {
@@ -65,14 +67,17 @@ fn g04_parse(text : String) -> G04Envelope {
     dropped: -1,
     fallback: -1,
     regressed: -1,
+    barrier: "",
   }
   let progress_lines = []
+  let barrier_lines = []
   let mut i = 1
   while i < lines.length() && lines[i] != "record" {
     let fields = fields_of(lines[i])
     if fields.length() > 0 {
       match fields[0] {
         "progress" => progress_lines.push(lines[i])
+        "barrier" => barrier_lines.push(lines[i])
         "history" => env.history = fields[1]
         "card" => env.card = fields[1]
         "report" => {
@@ -92,6 +97,7 @@ fn g04_parse(text : String) -> G04Envelope {
   } else {
     ""
   }
+  env.barrier = @moonbit-crdt.join_with(barrier_lines, "\n")
   let record_lines = []
   let mut j = i + 1
   while j < lines.length() {
@@ -696,4 +702,110 @@ test "G04: a writer named like an Object.prototype property certifies and compac
     )
     assert_true(dev_writer(device) == name)
   }
+}
+
+///|
+/// G04-A: one call certifies the roster and compacts under the barrier it
+/// certified, on the triple as it is given.  The envelope is the mutation
+/// envelope with the `report` line and then the `barrier` lines after `ok`;
+/// every refusal is one `refused <reason>` line and leaves the triple as it
+/// was.
+test "G04-A: certify_and_compact returns the barrier it ran under, and a refused line that leaves the triple untouched" {
+  let world = g04_sdk_world()
+  let before = (world.a.record, world.a.progress, world.a.history)
+  let without_b = dev_report(world.a, "v2") + dev_report(world.c, "v2")
+  let refusals = [
+    ("member A v3\nprogress A 4\n", "invalid roster: expected member <writer> <v2|v1|unknown> lines each followed by progress <writer> <seq> lines"),
+    (without_b, "no confirmation from writer B: the confirmed writer set is not closed"),
+    (
+      dev_report(world.a, "v2") + dev_report(world.b, "unknown") +
+      dev_report(world.c, "v2"),
+      "adapter capability unknown for member B",
+    ),
+    (
+      dev_report(world.a, "v2") + dev_report(world.b, "v1") +
+      dev_report(world.c, "v2"),
+      "member B runs a v1 adapter that cannot apply compaction barriers",
+    ),
+  ]
+  for i = 0; i < refusals.length(); i = i + 1 {
+    let (roster, reason) = refusals[i]
+    assert_eq(
+      @core.certify_and_compact(world.a.record, world.a.progress, world.a.history, roster),
+      "refused " + reason + "\n",
+    )
+    assert_eq((world.a.record, world.a.progress, world.a.history), before)
+  }
+  // An undecodable record is refused the same way, never compacted.
+  assert_eq(
+    @core.certify_and_compact("not a record", "", "", "member A v2\n"),
+    "refused undecodable record\n",
+  )
+  // A complete roster: the `report` line, the barrier it ran under, then the
+  // 0.2.0 envelope.
+  let reply = @core.certify_and_compact(
+    world.a.record, world.a.progress, world.a.history, g04_sdk_roster(world),
+  )
+  assert_true(
+    reply.has_prefix(
+      "ok\nreport tombstones 1 log_entries 2\nbarrier A 4\nbarrier B 2\nbarrier C 3\n" +
+      "progress A 4\nprogress B 2\nprogress C 3\nhistory ",
+    ),
+  )
+  let run = g04_parse(reply)
+  assert_true(run.ok)
+  assert_eq(run.tombstones, 1)
+  assert_eq(run.log_entries, 2)
+  assert_eq(run.barrier, "barrier A 4\nbarrier B 2\nbarrier C 3")
+  dev_take(world.a, run)
+  assert_eq(dev_view(world.a), "todo\t" + world.y + "\tY\t\ntodo\t" + world.w + "\tW\t")
+  assert_true(!@core.snapshot_v2(world.a.record).contains("del "))
+  // The caller that stored the reply keeps the barrier across a restart.
+  assert_true(world.a.record.contains("compact A 4"))
+}
+
+///|
+/// G04-A: a barrier is good only for the state it was computed on.  A learns
+/// writer D after a complete certification was shown.  The same roster, handed
+/// to `certifyAndCompact`, is refused on the triple as it is now — while the
+/// trusted `compact` still applies the barrier as it was shown.  With D's
+/// confirmation the same call compacts.
+test "G04-A: a device learned after a certification was shown is refused, and its report makes the same call compact" {
+  let world = g04_sdk_world()
+  let roster = g04_sdk_roster(world)
+  let shown = @core.certify(world.a.record, world.a.progress, roster)
+  assert_eq(shown, "authorized\nbarrier A 4\nbarrier B 2\nbarrier C 3")
+  let d = dev_new("g04", "D")
+  let z = dev_create(d, "Z")
+  dev_pair(world.a, d)
+  assert_true(dev_report(world.a, "v2").contains("progress D 1\n"))
+  let before = (world.a.record, world.a.progress, world.a.history)
+  assert_eq(
+    @core.certify_and_compact(world.a.record, world.a.progress, world.a.history, roster),
+    "refused no confirmation from writer D: the confirmed writer set is not closed\n",
+  )
+  assert_eq((world.a.record, world.a.progress, world.a.history), before)
+  // The trusted primitive applies the barrier as it was shown; only its
+  // reply is looked at here, the stored triple stays as it is.
+  let as_shown = g04_parse(
+    @core.compact(world.a.record, world.a.progress, world.a.history, barrier_of(shown)),
+  )
+  assert_true(as_shown.ok)
+  assert_eq(as_shown.tombstones, 1)
+  assert_eq((world.a.record, world.a.progress, world.a.history), before)
+  // With D's confirmation the same call certifies and compacts.
+  let run = g04_parse(
+    @core.certify_and_compact(
+      world.a.record, world.a.progress, world.a.history, roster + dev_report(d, "v2"),
+    ),
+  )
+  assert_true(run.ok)
+  assert_eq(run.tombstones, 1)
+  assert_eq(run.log_entries, 2)
+  // D confirms A through the delete and nothing of B's or C's own writes, so
+  // the barrier holds that one entry.
+  assert_eq(run.barrier, "barrier A 4")
+  dev_take(world.a, run)
+  assert_true(dev_view(world.a).contains(z))
+  assert_true(!@core.snapshot_v2(world.a.record).contains("del "))
 }

@@ -11,8 +11,9 @@
 /// record, the per-writer progress block and the retained change log.
 ///
 /// G04 adds the certified-compaction functions to the same object (see
-/// `cmd/sdk/core/compact.mbt`); the 0.2.0 names are registered exactly as
-/// before.
+/// `cmd/sdk/core/compact.mbt`), among them `certifyAndCompact`, the default
+/// that certifies and compacts in one operation (G04-A); the 0.2.0 names are
+/// registered exactly as before.
 
 ///|
 extern "js" fn register_sdk(
@@ -50,16 +51,17 @@ extern "js" fn register_sdk_compaction(
   compaction_candidate : (String, String) -> String,
   device_report : (String, String, String) -> String,
   certify : (String, String, String) -> String,
+  certify_and_compact : (String, String, String, String) -> String,
   compact : (String, String, String, String) -> String,
   trim_history : (String, String, String, String) -> String,
   import_snapshot : (String, String, String, String) -> String,
   sync_answer_for : (String, String, String, String, String) -> String,
   sync_apply_report : (String, String, String, String) -> String,
 ) -> Unit =
-  #| function(snapshotV2, diagnostics, compactionCandidate, deviceReport, certify, compact, trimHistory, importSnapshot, syncAnswerFor, syncApplyReport) {
+  #| function(snapshotV2, diagnostics, compactionCandidate, deviceReport, certify, certifyAndCompact, compact, trimHistory, importSnapshot, syncAnswerFor, syncApplyReport) {
   #|   Object.assign(globalThis.moonbitCrdtSDK, {
   #|     snapshotV2, diagnostics, compactionCandidate, deviceReport,
-  #|     certify, compact, trimHistory, importSnapshot, syncAnswerFor, syncApplyReport,
+  #|     certify, certifyAndCompact, compact, trimHistory, importSnapshot, syncAnswerFor, syncApplyReport,
   #|   });
   #| }
 
@@ -86,6 +88,7 @@ fn main {
     @sdkcore.compaction_candidate,
     @sdkcore.device_report,
     @sdkcore.certify,
+    @sdkcore.certify_and_compact,
     @sdkcore.compact,
     @sdkcore.trim_history,
     @sdkcore.import_snapshot,

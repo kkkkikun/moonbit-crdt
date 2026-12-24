@@ -12,11 +12,19 @@
 // a database).
 //
 // G04 adds certified compaction on top of the same triple (see
-// `certifyCompaction`, `compact`, `trimHistory`, `importSnapshot`,
-// `answerSync(request, peerCapability)` and `applySyncReport`).  The 0.2.0
-// names, their envelopes and `toJSON()` keep exactly their old shape; the
-// engine reclaims a tombstone only under a barrier the caller certifies with
-// an explicit roster of device reports — never from who is online.
+// `certifyAndCompact`, `certifyCompaction`, `compact`, `trimHistory`,
+// `importSnapshot`, `answerSync(request, peerCapability)` and
+// `applySyncReport`).  The 0.2.0 names, their envelopes and `toJSON()` keep
+// exactly their old shape; the engine reclaims a tombstone only under a
+// barrier the caller certifies with an explicit roster of device reports —
+// never from who is online.
+//
+// `certifyAndCompact(members)` is the default: it certifies the roster and
+// applies the barrier in one operation, on the state as it is at that call.
+// `certifyCompaction` only previews a barrier, and `compact` is the trusted
+// primitive that applies one without asking where it came from — a barrier
+// previewed a moment ago may be stale (a device was added, progress was
+// lost), so a host that shows a preview applies it by certifying again.
 //
 // A writer may be called anything the engine accepts, including
 // `__proto__` or `constructor`: every writer-keyed value this wrapper
@@ -146,11 +154,16 @@ function parseOk(text) {
   let dropped = 0;
   let fallback = 0;
   let regressed = 0;
+  const barrierLines = [];
   let i = 1;
   for (; i < lines.length && lines[i] !== "record"; i += 1) {
     const line = lines[i];
     if (line.startsWith("progress ")) {
       progress.push(line);
+    } else if (line.startsWith("barrier ")) {
+      // The barrier a `certifyAndCompact` ran under (G04-A), one line per
+      // writer.
+      barrierLines.push(line);
     } else if (line.startsWith("history ")) {
       history = line.slice("history ".length);
     } else if (line.startsWith("card ")) {
@@ -181,6 +194,7 @@ function parseOk(text) {
     dropped,
     fallback,
     regressed,
+    barrier: parseBarrier(barrierLines.join("\n")),
   };
 }
 
@@ -442,13 +456,19 @@ export class Session {
   }
 
   /**
-   * Turns device reports into a barrier, or refuses (RFC §4.2).  Every writer
+   * Previews a certification: turns device reports into the barrier they
+   * would authorize, or refuses with the reason (RFC §4.2).  Every writer
    * this replica knows about must have a report, every report must name a
    * verified v2 adapter, and the barrier is the minimum progress any report
    * shows.  Never returns `authorized` on a doubt; the state is not changed.
    * `barrier` is keyed by writer without a prototype (see `diagnostics`); the
-   * `barrierText` says the same thing as text, and either form compacts
-   * alike.
+   * `barrierText` says the same thing as text.
+   *
+   * The barrier is good for the state at this call only.  To apply it, call
+   * `certifyAndCompact` with the same reports — it certifies again on the
+   * state as it is then, so a device added or progress lost since the preview
+   * is refused instead of compacted past.  `compact` applies a barrier as it
+   * is and cannot tell.
    *
    * @returns {{ authorized: boolean, reason: string, barrier: object, barrierText: string }}
    */
@@ -461,13 +481,59 @@ export class Session {
       throw new Error(`moonbit-crdt SDK operation failed: ${reply.trim() || "(empty reply)"}`);
     }
     const text = reply.slice("authorized\n".length);
-    return { authorized: true, reason: "", barrier: parseBarrier(text), barrierText: text };
+    const barrier = parseBarrier(text);
+    return { authorized: true, reason: "", barrier, barrierText: barrierLines(barrier).join("\n") };
   }
 
   /**
-   * Compacts under a certified barrier: reclaims the tombstones it covers
-   * and trims the own change log to it.  Takes the `barrier` object or the
-   * `barrierText` of an authorized `certifyCompaction`.  Throws on a refusal
+   * The default (G04-A): certify `members` and, when every member confirmed,
+   * reclaim the tombstones the certified barrier covers and trim the own
+   * change log to it — in the same operation, on the state as it is at this
+   * call.  The barrier is computed here, never taken from an earlier
+   * `certifyCompaction`, so a writer learned since, progress lost since or an
+   * edited roster is judged as things are now.
+   *
+   * A refusal — a missing member, an unknown or v1 adapter, a stale report —
+   * is returned, not thrown, and leaves the session exactly as it was.
+   * `barrier` and `barrierText` say the same thing; both are empty when
+   * nothing ran.
+   *
+   * @param {DeviceReport[]} members every device's report
+   * @returns {{ compacted: boolean, reason: string, barrier: object, barrierText: string, tombstones: number, logEntries: number }}
+   */
+  certifyAndCompact(members) {
+    const reply = sdk.certifyAndCompact(
+      this.record, this.progress, this.history, rosterText(members),
+    );
+    if (reply.startsWith("refused ")) {
+      return {
+        compacted: false,
+        reason: reply.slice("refused ".length).trimEnd(),
+        barrier: writerMap(),
+        barrierText: "",
+        tombstones: 0,
+        logEntries: 0,
+      };
+    }
+    const parsed = parseOk(reply);
+    this._take(parsed);
+    return {
+      compacted: true,
+      reason: "",
+      barrier: parsed.barrier,
+      barrierText: barrierLines(parsed.barrier).join("\n"),
+      tombstones: parsed.tombstones,
+      logEntries: parsed.logEntries,
+    };
+  }
+
+  /**
+   * The trusted primitive: compacts under a barrier the caller certified
+   * elsewhere.  Takes the `barrier` object or the `barrierText` of an
+   * authorized `certifyCompaction`.  It does not certify — a barrier
+   * previewed a moment ago may be stale for the state as it is now — so
+   * prefer `certifyAndCompact`; keep this for a host that certifies
+   * elsewhere and knows the state has not moved since.  Throws on a refusal
    * (a barrier this replica has not reached) and leaves the state untouched.
    *
    * @returns {{ tombstones: number, logEntries: number }}

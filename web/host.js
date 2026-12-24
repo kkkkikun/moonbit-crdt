@@ -47,7 +47,11 @@
 // apply.  Old hosts ignore the unknown `hello` kind and the unknown relay
 // body, so they keep working unchanged.  The compaction panel (`?compact=1`)
 // never derives a roster from who is online: the operator pastes one device
-// report per device and the engine refuses when one is missing.
+// report per device and the engine refuses when one is missing.  Certify
+// only previews a barrier; Compact and Trim certify again inside the
+// transaction that writes — on the stored state and the roster as they are
+// at the click (G04-A) — so a barrier shown a moment ago is never applied as
+// it was shown.
 
 (function () {
   const DB_PREFIX = "moonbit-crdt-web-";
@@ -86,10 +90,11 @@
   let channel = null;
   let relay = null;
   // G04: writers this host verified as v2-capable, the barrier the operator
-  // last certified on this device, and edits on deleted cards dropped by
-  // regression resets (kept across reloads; diagnostics only).
+  // last previewed on this device (shown, and what enables Compact — never
+  // what Compact applies), and edits on deleted cards dropped by regression
+  // resets (kept across reloads; diagnostics only).
   const peerV2 = new Set();
-  let pendingBarrier = "";
+  let previewedBarrier = "";
   let droppedTotal = 0;
 
   function storeWriter(id) {
@@ -396,9 +401,12 @@
       return { ok: false, error: envelope.trim() };
     }
     const progressLines = [];
+    const barrierLines = [];
     // G04: the report lines `moonSyncApplyReport`, `moonCompact`,
     // `moonTrimHistory` and `moonImportSnapshot` add after `ok`.  A 0.2.0
-    // envelope has none of them and reports zeros.
+    // envelope has none of them and reports zeros.  `moonCertifyAndCompact`
+    // (G04-A) also names the barrier it ran under, one `barrier` line per
+    // writer.
     const report = { fallback: 0, regressed: 0, dropped: 0, tombstones: 0, logEntries: 0 };
     let history = "";
     let card = "";
@@ -407,6 +415,8 @@
       const line = lines[i];
       if (line.startsWith("progress ")) {
         progressLines.push(line);
+      } else if (line.startsWith("barrier ")) {
+        barrierLines.push(line.slice("barrier ".length));
       } else if (line.startsWith("history ")) {
         history = line.slice("history ".length);
       } else if (line.startsWith("card ")) {
@@ -429,6 +439,7 @@
     if (lines[i] !== "record") {
       return { ok: false, error: "malformed apply envelope" };
     }
+    report.barrier = barrierLines;
     return {
       ok: true,
       record: lines.slice(i + 1).join("\n"),
@@ -582,6 +593,14 @@
   // The operator drives every step: show this device's report, collect one
   // report per device, certify, compact.  Nothing here looks at `peerV2` or
   // at who is connected to build the roster.
+  //
+  // G04-A: Certify is a preview.  A barrier is good only for the state it
+  // was computed on, and the operator may click Compact a minute later —
+  // after a device joined the room, a sync moved the progress, or the roster
+  // textarea was edited.  So Compact and Trim never apply what Certify
+  // showed: inside the transaction that writes, they read the roster as it
+  // is and certify it on the stored state as it is, and a refusal leaves
+  // every stored byte untouched.
 
   function compactElement(id) {
     return document.getElementById(id);
@@ -612,23 +631,28 @@
     try { await navigator.clipboard.writeText(report); } catch (e) {}
   }
 
+  // The roster as the textarea reads it right now.  Pasting one report after
+  // another can lose the newline between them.  Writer ids contain no
+  // spaces, so a `member` that does not start its line can only be that: put
+  // the newline back.  Labels and numbers are never touched, and the engine
+  // parser stays strict.
+  function rosterText() {
+    return compactElement("roster").value.replace(/([^\n])(member )/g, "$1\n$2");
+  }
+
   async function certify() {
     const state = await readState();
-    // Pasting one report after another can lose the newline between them.
-    // Writer ids contain no spaces, so a `member` that does not start its
-    // line can only be that: put the newline back.  Labels and numbers are
-    // never touched, and the engine parser stays strict.
-    const roster = compactElement("roster").value.replace(/([^\n])(member )/g, "$1\n$2");
-    const reply = globalThis.moonCertify(state.record, fallback, state.progress, roster);
+    const reply = globalThis.moonCertify(state.record, fallback, state.progress, rosterText());
     const result = compactElement("certify-result");
     const compactButton = compactElement("compact");
     if (reply.startsWith("authorized\n")) {
-      pendingBarrier = reply.slice("authorized\n".length);
+      previewedBarrier = reply.slice("authorized\n".length);
       result.textContent =
-        "authorized — barrier:\n" + (pendingBarrier || "(empty: nothing is covered yet)");
-      compactButton.disabled = pendingBarrier === "";
+        "authorized — barrier:\n" + (previewedBarrier || "(empty: nothing is covered yet)") +
+        "\n(preview only: Compact certifies again on the state and reports as they are then)";
+      compactButton.disabled = previewedBarrier === "";
     } else {
-      pendingBarrier = "";
+      previewedBarrier = "";
       result.textContent = reply.trim();
       compactButton.disabled = true;
     }
@@ -644,8 +668,10 @@
     });
     const target = compactElement("compact-report");
     if (!outcome || !outcome.ok) {
-      target.textContent = label + " refused: " + (outcome ? outcome.error : "unknown") +
-        " (stored state unchanged)";
+      // The engine's `refused <reason>` / `error <reason>` prefix says what
+      // the label already says.
+      const reason = outcome ? String(outcome.error).replace(/^(refused|error) /, "") : "unknown";
+      target.textContent = label + " refused: " + reason + " (stored state unchanged)";
       return null;
     }
     globalThis.moonRender(result.next.record, fallback, true);
@@ -653,39 +679,70 @@
   }
 
   async function compact() {
-    if (!pendingBarrier) return;
-    const barrier = pendingBarrier;
+    if (!previewedBarrier) return;
+    // The preview enables the click and nothing more: the barrier that is
+    // applied is certified here, on the stored state as the transaction
+    // reads it and on the roster as the textarea holds it.
     const report = await runReportOperation("compact", function (previous) {
-      return globalThis.moonCompact(
-        previous.record, fallback, previous.progress, previous.history, barrier
+      return globalThis.moonCertifyAndCompact(
+        previous.record, fallback, previous.progress, previous.history, rosterText()
       );
     });
+    // A preview is spent either way: after a refusal the operator must look
+    // at the roster again, and after a compaction there is nothing left to
+    // apply.
+    previewedBarrier = "";
+    compactElement("compact").disabled = true;
     if (!report) return;
     compactElement("compact-report").textContent =
-      "compact: tombstones=" + report.tombstones + " log_entries=" + report.logEntries;
-    pendingBarrier = "";
-    compactElement("compact").disabled = true;
+      "compact: tombstones=" + report.tombstones + " log_entries=" + report.logEntries +
+      " (barrier " + (report.barrier.length > 0 ? report.barrier.join(", ") : "empty") + ")";
     await refreshDiagnostics();
   }
 
+  // The entry a barrier text carries for one writer, as digit text.
+  function floorOf(writer, barrierText) {
+    const own = new RegExp("^barrier " + writer.replace(/[.*+?^${}()|[\]\\]/g, "\\$&") +
+      " (\\d+)$", "m").exec(barrierText);
+    return own ? own[1] : "";
+  }
+
   async function trimLog() {
-    // Only what the last certification covered for this own writer.
-    const own = new RegExp("^barrier " + myWriter.replace(/[.*+?^${}()|[\]\\]/g, "\\$&") +
-      " (\\d+)$", "m").exec(pendingBarrier);
-    if (!own) {
-      compactElement("compact-report").textContent =
-        "trim: certify first; the barrier needs an entry for " + myWriter;
+    // Trim only to what a certification covers for this own writer — as of
+    // now.  The roster is certified inside the transaction, on the stored
+    // state as it is; a preview shown earlier is not consulted.
+    let outcome = null;
+    const result = await updateState(function (previous) {
+      const reply = globalThis.moonCertify(
+        previous.record, fallback, previous.progress, rosterText()
+      );
+      if (!reply.startsWith("authorized\n")) {
+        outcome = { error: reply.trim() };
+        return null;
+      }
+      const floor = floorOf(myWriter, reply.slice("authorized\n".length));
+      if (floor === "") {
+        outcome = { error: "the certified barrier has no entry for " + myWriter +
+          " (nothing of this writer's log is covered)" };
+        return null;
+      }
+      const parsed = parseApplyEnvelope(globalThis.moonTrimHistory(
+        previous.record, fallback, previous.progress, previous.history, floor
+      ));
+      outcome = parsed.ok ? { report: parsed.report, floor: floor } : { error: parsed.error };
+      if (!parsed.ok) return null;
+      return { record: parsed.record, progress: parsed.progress, history: parsed.history };
+    });
+    const target = compactElement("compact-report");
+    if (!outcome.report) {
+      target.textContent = "trim refused: " +
+        String(outcome.error).replace(/^(refused|error) /, "") + " (stored state unchanged)";
       return;
     }
-    const floor = own[1];
-    const report = await runReportOperation("trim", function (previous) {
-      return globalThis.moonTrimHistory(
-        previous.record, fallback, previous.progress, previous.history, floor
-      );
-    });
-    if (!report) return;
-    compactElement("compact-report").textContent =
-      "trim to " + myWriter + "@" + floor + ": log_entries=" + report.logEntries +
+    const report = outcome.report;
+    globalThis.moonRender(result.next.record, fallback, true);
+    target.textContent =
+      "trim to " + myWriter + "@" + outcome.floor + ": log_entries=" + report.logEntries +
       " tombstones=" + report.tombstones;
     await refreshDiagnostics();
   }

@@ -13,7 +13,7 @@ moon run cmd/board   # 离线看板：编辑 -> 保存 -> 重启 -> 交换 -> �
 moon run cmd/sync    # 增量 -> 全量回退 -> 恢复增量（C02/C04）
 ```
 
-`moon test` 应输出 `Total tests: 114, passed: 114, failed: 0.`（43 unit + 10 property + 61 regression）。四个验收故事对应以下测试，测试名可以在 `board_test.mbt` 中直接搜索：
+`moon test` 应输出 `Total tests: 117, passed: 117, failed: 0.`（46 unit + 10 property + 61 regression）。四个验收故事对应以下测试，测试名可以在 `board_test.mbt` 中直接搜索：
 
 | 故事 | 测试名 | 要看到的具体数据 |
 |---|---|---|
@@ -352,10 +352,10 @@ node sdk/examples/compact.mjs          # sdk/examples/compact.html 在浏览器�
                                        # 末尾还跑 special_names_flow.js：特殊写者名与数值边界（G04-B）
 
 # 2. 契约本身：浏览器入口包与 SDK 核心包（js 目标，数量由 CI 断言）
-moon test --target js cmd/web/entry    # 17
-moon test --target js cmd/sdk/core     # 15
+moon test --target js cmd/web/entry    # 19
+moon test --target js cmd/sdk/core     # 17
 
-# 3. 浏览器：压缩面板与认证冒烟（原五段 + certify smoke）、SDK 两页冒烟
+# 3. 浏览器：压缩面板与认证冒烟（原五段 + certify smoke，含 G04-A 的“预览后加入设备”回归）、SDK 两页冒烟
 bash tools/build_web.sh
 python3 -m http.server 8765 --bind 127.0.0.1 --directory web &
 python3 -m http.server 8766 --bind 127.0.0.1 --directory sdk &
@@ -366,22 +366,33 @@ NODE_PATH=<playwright-core-node_modules> node tools/sdk_smoke.cjs http://127.0.0
 手动走一遍（标签 A：`http://localhost:8765/?writer=a&sync=1&compact=1`，标签 B 换成 `writer=b`）：
 
 1. A 点 **Add card**，B 同步后出现同一张卡。A 点 **Delete first card**，B 同步后卡消失，A 的诊断显示 `tombstones 1`。
-2. 两边各点 **Show this device's report**，把两份报告粘进 A 的名册框。只粘 A 自己 → **Certify** 显示 `refused no confirmation from writer b: …`，**Compact** 保持禁用；把 B 的 `v2` 改成 `unknown` 或 `v1` → 同样拒绝，状态字节不变。
-3. 两份都是 `v2` → `authorized`，**Compact** 可用。点下去：`tombstones=1`，诊断变为 `tombstones 0` 并出现 `barrier` 行。把 B 报告里的 `progress a 2` 改成 `progress a 1`（过期确认）再认证，压缩会得到 `tombstones=0`。
-4. 新标签 D：`?writer=d&compact=1`（先不带 `sync=1`），把第 1 步后导出的旧快照粘进导入框 → **Import snapshot**。D 改名首张卡（对已删卡的编辑）并再加一张卡，然后带 `&sync=1` 重开：同步报告显示 `fallback=1 regressed=1 dropped=1`，已删卡不回来、新卡保留；D 再加一张卡，A 收到的是一条 `change`（回到增量）。
+2. 两边各点 **Show this device's report**，把两份报告粘进 A 的名册框。只粘 A 自己 → **Certify (preview)** 显示 `refused no confirmation from writer b: …`，**Compact** 保持禁用；把 B 的 `v2` 改成 `unknown` 或 `v1` → 同样拒绝，状态字节不变。
+3. 两份都是 `v2` → `authorized`，下面注明这只是预览，**Compact** 可用。点下去：`tombstones=1`，诊断变为 `tombstones 0` 并出现 `barrier` 行。把 B 报告里的 `progress a 2` 改成 `progress a 1`（过期确认）再认证，压缩会得到 `tombstones=0`。
+4. **预览不是压缩时套用的屏障（G04-A）**：接着第 3 步（已删卡的墓碑还在），新标签 C：`?writer=c&sync=1&compact=1`，C 点 **Add card** 再点 **Delete first card**（C 自己的一张卡与墓碑）。回到 A，重新 **Certify (preview)**——名册还是只有 A、B 两份——显示 `authorized`；直接点 **Compact**：得到 `compact refused: no confirmation from writer c: the confirmed writer set is not closed (stored state unchanged)`，诊断里的 `tombstones` 不变，存储字节不变。在名册里补上 C 的报告再 **Certify (preview)** → **Compact**，两枚墓碑才一起回收。预览之后把名册里 C 的报告删掉再点 **Compact** 或 **Trim**，同样拒绝。
+5. 新标签 D：`?writer=d&compact=1`（先不带 `sync=1`），把第 1 步后导出的旧快照粘进导入框 → **Import snapshot**。D 改名首张卡（对已删卡的编辑）并再加一张卡，然后带 `&sync=1` 重开：同步报告显示 `fallback=1 regressed=1 dropped=1`，已删卡不回来、新卡保留；D 再加一张卡，A 收到的是一条 `change`（回到增量）。
 
 JavaScript 调用：
 
 ```js
 import { Session } from "@moonbit-crdt/sdk";
 
-const certified = alice.certifyCompaction([
+const reports = () => [
   { writer: "alice", capability: "v2", progress: alice.toJSON().progress },
   { writer: "bob", capability: "v2", progress: bob.toJSON().progress },
-]);
-if (certified.authorized) {
-  console.log(alice.compact(certified.barrier)); // { tombstones: 1, logEntries: 2 }
+];
+// 默认入口：认证与压缩在同一次调用里完成；拒绝时返回原因，状态一个字节都不变
+const done = alice.certifyAndCompact(reports());
+if (!done.compacted) {
+  console.log(done.reason); // "no confirmation from writer bob: the confirmed writer set is not closed"
+} else {
+  console.log(done.tombstones, done.logEntries, done.barrierText); // 例如 1 2 "barrier alice 4\nbarrier bob 2"
 }
+// 只要预览：certifyCompaction 只计算、不改动。certifyAndCompact 每次都在当时的状态与名册上
+// 重新认证——预览之后加入的设备、丢掉的进度或被改过的名册，会让同一次调用拒绝，
+// 而不是把预览过的屏障原样套上去
+const preview = alice.certifyCompaction(reports());
+// compact(barrier) 保留为受信任的底层原语：给什么屏障就按什么压缩，不问来路；
+// compactionCandidate() 只是本机自己可以假设的候选，多设备房间里从不直接套用
 // 能力未经核实的对端拿 v1 应答；省略第二个参数保持 0.2.0 的 v2 行为
 const legacyReply = alice.answerSync(bob.syncRequest(), "unknown");
 // applySyncReport 与 applySync 做同样的事，并报告这次应答做了什么
@@ -389,7 +400,7 @@ const applied = dana.applySyncReport(alice.answerSync(dana.syncRequest()));
 // → { fallback: true, regressed: true, droppedEdits: 1 }
 ```
 
-写者名与数值边界（G04-B）：引擎接受的任何写者名都可用，`__proto__`、`constructor`、`toString`、`hasOwnProperty` 也一样——SDK 返回的 `progress`、`barrier`、`compactionCandidate()` 都是没有原型的对象，这类名字是普通键，缺席的写者读出来是 `undefined`；用 `Object.keys`、`Object.entries` 或 `Object.hasOwn` 读，它们没有 `hasOwnProperty` 方法。要把这样的名字*传进去*，用 `Object.fromEntries([["__proto__", 2]])` 或 `JSON.parse('{"__proto__": 2}')` 构造对象，对象字面量放不下 `__proto__` 键。序列号与时钟在引擎里是 Int64，SDK 只在它们是安全整数（不超过 `Number.MAX_SAFE_INTEGER`，2^53 − 1）时给出 JS Number，再大就抛 `RangeError` 而不是舍入；这样的值从 `raw.diagnostics` / `raw.certify` 的文本读，以 `bigint` 或数字字符串传回去。输入方向同理：`trimHistory(9007199254740993n)` 精确，`trimHistory(2 ** 53)` 抛错。
+写者名与数值边界（G04-B）：引擎接受的任何写者名都可用，`__proto__`、`constructor`、`toString`、`hasOwnProperty` 也一样——SDK 返回的 `progress`、`barrier`、`compactionCandidate()` 都是没有原型的对象，这类名字是普通键，缺席的写者读出来是 `undefined`；用 `Object.keys`、`Object.entries` 或 `Object.hasOwn` 读，它们没有 `hasOwnProperty` 方法。要把这样的名字*传进去*，用 `Object.fromEntries([["__proto__", 2]])` 或 `JSON.parse('{"__proto__": 2}')` 构造对象，对象字面量放不下 `__proto__` 键。序列号与时钟在引擎里是 Int64，SDK 只在它们是安全整数（不超过 `Number.MAX_SAFE_INTEGER`，2^53 − 1）时给出 JS Number，再大就抛 `RangeError` 而不是舍入；这样的值从 `raw.diagnostics` / `raw.certify` / `raw.certifyAndCompact` 的文本读，以 `bigint` 或数字字符串传回去。输入方向同理：`trimHistory(9007199254740993n)` 精确，`trimHistory(2 ** 53)` 抛错。
 
 ## 12. 多副本联合故障压力测试（G05）
 
