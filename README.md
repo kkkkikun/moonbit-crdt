@@ -966,10 +966,10 @@ trajectories, and `tools/joint_growth.sh` shows what the tombstones a fleet
 carries cost. A seed gives the same trace in any process: nothing in the
 generator may depend on the order Python happens to walk a set of names in.
 `tools/joint_hash_order.py` (run by CI) generates the fast layer and a short
-campaign-schedule trace under five `PYTHONHASHSEED` values, compares the
-texts, and checks that the comparison catches the old way of taking the
-devices waiting for a resync in set order; with `--layers` it does the same
-for every medium and long trajectory, by digest. Everything under
+campaign-schedule trace with 3 and with 10 replicas under five `PYTHONHASHSEED`
+values, compares the texts, and checks that the comparison catches the old way
+of taking the devices waiting for a resync in set order; with `--layers` it
+does the same for every medium and long trajectory, by digest. Everything under
 `evidence/g05/` is written by `tools/regenerate_g05_evidence.sh` (about two
 hours; `PROVENANCE.txt` carries the code fingerprint, `SHA256SUMS` covers
 every file), and the consistency gate refuses G05 evidence that is stale,

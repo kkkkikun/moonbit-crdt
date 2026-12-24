@@ -9,10 +9,10 @@
 | 任务 | 仓库与分支 | 提交 |
 |---|---|---|
 | G04 浏览器与 SDK 接入认证与回收 | `moonbit-crdt` `feat/g04-g05-certify-stress`（基线 `main@23c3c29`） | `33ab48f` entry 契约 · `96c30bf` SDK · `04786ad` 宿主 · `e6b2235` CI · `cb6e144` 文档与证据 · `bab7732` 干净副本复核 |
-| G05 联合故障压力测试 | 同上 | 修复 `b8ee4e6`、`59538b3`、`b977c6f`、`7a0b478`、`7395fde`；`483755f` CI 工作流步骤名修正；`1222aa0` 压力工具与三层矩阵；`9c91648` 种子可复现核对；`9242155` 设计、结果、证据与任务队列记录；`ba990fc` 阶段报告（本文件）；`e53b9e4` 压缩故障注入跟上创建覆盖规则；`2121a53`、`720add2` 干净副本复核日志与样本文件模式；`f90f40f` 两条回滚边界的最小轨迹；`8334b27` 证据一键重生成、门禁核对与整轮重生成的证据；验收记录见 TASKS，新 tip 的干净副本复核见 §9 |
+| G05 联合故障压力测试 | 同上 | 修复 `b8ee4e6`、`59538b3`、`b977c6f`、`7a0b478`、`7395fde`；`483755f` CI 工作流步骤名修正；`1222aa0` 压力工具与三层矩阵；`9c91648` 种子可复现核对；`9242155` 设计、结果、证据与任务队列记录；`ba990fc` 阶段报告（本文件）；`e53b9e4` 压缩故障注入跟上创建覆盖规则；`2121a53`、`720add2` 干净副本复核日志与样本文件模式；`f90f40f` 两条回滚边界的最小轨迹；`8334b27` 证据一键重生成、门禁核对与整轮重生成的证据；`9e94453` 验收记录与本文件的修订；两次干净副本复核的日志见 §9 |
 | R06 巡记首次体验与离线就绪 | `moonbit-rounds` `feat/r06-first-run-offline`（基线 `main@d7b5be0`） | `5a867b5` 页面与测试 · `1365190` 验收记录、截图与日志 · `f6f54a2` 干净副本复核 |
 
-环境：WSL2 Ubuntu 22.04，`moon 0.1.20261126`，Python 3.10.12，AMD Ryzen 7 8845H 16 核；浏览器实测用 Windows 11、Node v22.21.0、Google Chrome 159.0.8154.108、playwright-core 1.65.2。
+环境：WSL2 Ubuntu 22.04，`moon 0.1.20261126`，Python 3.10.12，AMD Ryzen 7 8845H 16 核；浏览器实测用 Windows 11、Node v22.21.0、Google Chrome 159.0.8154.108（12-24 的干净副本复核时为 159.0.8154.113）、playwright-core 1.65.2。
 
 ## 2. 交付的能力
 
@@ -101,7 +101,7 @@ node tools/browser_test.cjs --screenshots docs/screenshots
 
 ## 9. 干净副本复核
 
-G04：`git archive cb6e144` 的干净副本上按 CI 逐步执行 36 步，加候选包两步与浏览器两步，共 40 步全部 rc=0（`docs/G04_CLEAN_CI.log`）。R06：`git archive 1365190` 的干净副本重建后字节一致、`moon test` 7/7、浏览器六组通过（`moonbit-rounds/docs/evidence/r06_clean_ci.log`）。G05：`git archive e53b9e4` 的干净副本上按 CI 逐步执行 42 步（比 G04 的 36 步多出联合故障引擎套件、引擎构建、固定样本、快速层、种子可复现核对、联合故障注入六步），加候选包两步（`candidate_repro_test.sh e53b9e4`：384 个文件、两次打包 SHA-256 相同；`candidate_install_smoke.sh e53b9e4`：空目录安装、独立合并、包内 `cmd/trace` 回放）与干净副本静态服务上的浏览器两步（`web_smoke.cjs` 六段、`sdk_smoke.cjs` 两段），共 46 步全部 rc=0（`docs/G05_CLEAN_CI.log`）。第一次复核在 `ba990fc` 上查出上面那处压缩故障注入的变异体过期，修正后重跑通过。交回后的自查找出并修正 §7 的多处缺口，证据整轮重生成；`8334b27` 之后的新 tip 另做一次干净副本复核，结果见 TASKS 的 G05 条目与紧随其后的提交。
+G04：`git archive cb6e144` 的干净副本上按 CI 逐步执行 36 步，加候选包两步与浏览器两步，共 40 步全部 rc=0（`docs/G04_CLEAN_CI.log`）。R06：`git archive 1365190` 的干净副本重建后字节一致、`moon test` 7/7、浏览器六组通过（`moonbit-rounds/docs/evidence/r06_clean_ci.log`）。G05：`git archive e53b9e4` 的干净副本上按 CI 逐步执行 42 步（比 G04 的 36 步多出联合故障引擎套件、引擎构建、固定样本、快速层、种子可复现核对、联合故障注入六步），加候选包两步（`candidate_repro_test.sh e53b9e4`：384 个文件、两次打包 SHA-256 相同；`candidate_install_smoke.sh e53b9e4`：空目录安装、独立合并、包内 `cmd/trace` 回放）与干净副本静态服务上的浏览器两步（`web_smoke.cjs` 六段、`sdk_smoke.cjs` 两段），共 46 步全部 rc=0（`docs/G05_CLEAN_CI.log`）。第一次复核在 `ba990fc` 上查出上面那处压缩故障注入的变异体过期，修正后重跑通过。交回后的自查找出并修正 §7 的多处缺口，证据整轮重生成；`git archive 9e94453` 的干净副本上再做一次，同样 42 步（联合套件一步回放 11 份固定样本，一致性门禁与自检已含 G05 证据判据），加候选包两步（`candidate_repro_test.sh 9e94453`：394 个文件、两次打包 SHA-256 相同；`candidate_install_smoke.sh 9e94453`）与浏览器两步，共 46 步全部 rc=0（`docs/G05_CLEAN_CI.log`，12-24）。
 
 ## 10. 下阶段建议
 

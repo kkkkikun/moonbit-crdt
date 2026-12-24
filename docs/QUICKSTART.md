@@ -439,6 +439,8 @@ bash tools/regenerate_g05_evidence.sh
 
 在本机提交（仓库在 WSL 文件系统里，经 `W:` 盘访问）：在 WSL 里运行 git。经 `W:` 盘的 Windows git 看不到可执行位，会把 `tools/` 下七个 100755 的脚本报告为已修改，这不是内容差异；从 Windows 一侧写入的文件则可能带上可执行位，样本、文档与 Python 工具应是 644——暂存后用 `git diff --cached --summary` 确认没有 `mode change`。
 
+从 Windows 运行浏览器冒烟（`tools/web_smoke.cjs`、`tools/sdk_smoke.cjs`，Chrome 装在 Windows 一侧）时同理：`web_smoke.cjs` 会把下载下来的轨迹交给 WSL 里的 `tools/b04_browser_check.sh` 回放，它只认普通盘符（译成 `/mnt/<盘符>/…`）和 `\\wsl.localhost\<发行版>\…` 的 UNC 路径；经映射的 `W:` 盘启动会被译成不存在的 `/mnt/w/…`，这一段以退出码 127 失败。用 UNC 路径启动检出（或干净副本）里的脚本，并让当前目录落在 Windows 本地盘上，例如 `node '\\wsl.localhost\Ubuntu-22.04\home\kikun\Competition\moonbit-crdt\tools\web_smoke.cjs' http://127.0.0.1:8765`。
+
 长时层从 12,000 步起默认带 `--campaigns 1`：每个收敛阶段全员回来、两轮完整拉取，随后每台设备以完整名册认证并压缩（期间不发生交换），导入备份文件后也先认证压缩。快速层与中等层不带（`--campaigns 0`）。原因是各设备独立压缩时墓碑不会真正减少：墓碑按并集合并，回收过的设备与尚未回收的对端交换一次就拿回来；认证屏障取全体成员的最低报告；旧备份文件又带回旧墓碑（RFC §4.2 长轨迹补记，最小轨迹 `samples/joint_v3_tombstone_returns.txt`）。这不减损任何检查，只决定一条十万步轨迹要花多久。
 
 读一份轨迹（`samples/joint_v3_ghost_save.txt`，45 个事件）：A 删除卡 X 并保存，回滚到删除之前的存档，再同步、认证压缩，然后恢复到回滚点**之后**的那个存档；随后的全量再同步把唯一一份墓碑按屏障回收，两端都显示 X 活着且没有墓碑。`moon run --target native cmd/stress -- samples/joint_v3_ghost_save.txt` 打印引擎的事件日志与各副本最终视图（`size`、`time` 行是测量值，模型不产生），这就是宿主必须在回滚时删除其后存档的原因（RFC §5.5 第 5 条）。失败时 `joint_diff.py` 保存种子、原始轨迹与缩减后的最小轨迹，并打印复跑命令；同一种子在任何进程里给出同一条轨迹（第 3 步的 `joint_hash_order.py` 在 CI 里核对），所以复跑命令重现的就是失败的那条轨迹。

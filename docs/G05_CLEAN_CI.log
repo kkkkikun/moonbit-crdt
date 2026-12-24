@@ -1,16 +1,20 @@
 === G05 clean-copy full CI re-check ===
-commit: e53b9e499684dee6c42425b74a4c60c191512ac4 (test(verification): 压缩故障注入跟上“创建也被覆盖才回收”)
-tree:   git archive e53b9e4 extracted into /tmp/g05_clean (no .git, no _build)
+commit: 9e9445350ad66c64aa629085e8caa9e9de2edcd4 (docs(g05): 自查修正的验收记录与阶段报告修订（2026-12-24）)
+tree:   git archive 9e94453 extracted into /tmp/g05_clean (no .git, no _build)
 parts:  [1]-[42] CI-equivalent script (mirrors .github/workflows/ci.yml)
         [43]-[44] candidate package scripts, run against the committed tree
         [45]-[46] browser smokes served from the clean copy
 note:   steps [1]-[44] ran under WSL (node v18.20.8); steps [45]-[46] ran with
-        Windows node v22.21.0 + Chrome 159.0.8154.108 against 127.0.0.1:8768/8769
-        because Chrome is not installed inside WSL.
+        Windows v22.21.0 + Chrome 159.0.8154.113 against 127.0.0.1:8768/8769
+        because Chrome is not installed inside WSL.  Both steps ran the clean copy's own
+        scripts, reached as \\wsl.localhost\Ubuntu-22.04\tmp\g05_clean\tools\*.cjs:
+        web_smoke.cjs hands a helper to WSL and translates UNC paths, not a
+        mapped drive letter (a first attempt through W: failed with rc=127 for
+        that reason; the clean copy was not at fault).
 
 === g05: full CI-equivalent on a clean archive ===
-source: /tmp/g05_e53b9e4.tar
-date(UTC): 2026-12-22 13:39:02
+source: /tmp/g05_9e94453.tar
+date(UTC): 2026-12-24 10:48:44
 moon 0.1.20261126 (ccd306a 2026-11-26) ~/.moon/bin/moon
 moonc v1.0.0-rc1+3c0520448 (2026-11-26) ~/.moon/bin/moonc
 moonrun 0.1.20261126 (ccd306a 2026-11-26) ~/.moon/bin/moonrun
@@ -128,12 +132,12 @@ $ python3 tools/check_consistency.py
 
 ##### [16] consistency gate negative regression
 $ python3 tools/consistency_selftest.py
-  S5 波浪号分隔的矛盾分解（unit suites）（和 = 50） → 分解问题 1 条（期望≥1 条，且由规则「category-sum」报出） → PASS
-        └ [category-sum] the README states a three-way breakdown of the test suite whose counts [28, 10, 12] sum to 50, but the project declares 114 tests (the 
-  文案探针（结构化改写：每条诊断的消息整段替换，判据不动） → PASS
-  注释探针（结构化改写：注释全部抹掉，判据不动） → PASS
-  对照探针（判据级改动：声明的测试数 +1，矩阵必须变化） → PASS
-        └ 对照探针（判据级改动：声明的测试数 +1，矩阵必须变化）：判据级改动被探针看见（矩阵结论确实变了）
+  删去 PROVENANCE.txt → 1 条，机器码 ['g05-missing']（期望含「g05-missing」）→ PASS
+  删去 long_n5.json → 3 条，机器码 ['g05-doc-table', 'g05-manifest', 'g05-missing']（期望含「g05-missing」）→ PASS
+  源码改一行（tools/joint_diff.py 追加注释） → 1 条，机器码 ['g05-stale']（期望含「g05-stale」）→ PASS
+  新增一个固定样本但没有接入 CI → 2 条，机器码 ['g05-sample']（期望含「g05-sample」）→ PASS
+  文档结果表改一个格 → 1 条，机器码 ['g05-doc-table']（期望含「g05-doc-table」）→ PASS
+合计（G05）：全部符合预期
 合计：全部符合预期
 鉴别力：本自测要求每只缺陷型变异体由**指定的机器码**报出，且每只合规型变异体**零问题**；在缺少相应判据的旧门禁上，这些用例必然 FAIL（退出码 1）。三只探针的锚点是**结构**（调用位置 / 注释 token / 模块级常量），不是任何一句可编辑的文案 —— 改文案与改注释都不会让自测变红。
 ##### rc=0  [16] consistency gate negative regression
@@ -159,7 +163,7 @@ $ python3 tools/compaction_fault_injection.py
 
 ##### [19] code fingerprint selftest
 $ python3 tools/provenance.py --selftest
-[ok] provenance selftest: 76 files, fingerprint a1b831196f6931910b8a2dbefc740adee9ad5bbcf1ab8c7912ad0fdf7dd6f9a4
+[ok] provenance selftest: 80 files, fingerprint 09f529391b2c7308ceaedf2b223f4ef71b5fb44b1e7005bcb53bf9f33249797c
      - stable across two computations
      - nothing from a dependency cache or build directory
      - every file is inside the allowed set
@@ -169,22 +173,22 @@ $ python3 tools/provenance.py --selftest
 $ moon bench
 [kkkkikun/moonbit-crdt] bench crdt_bench_test.mbt:35 ("bench gcounter merge (1000 entries)") ok
 time (mean ± σ)         range (min … max) 
-  87.00 µs ±   8.17 µs    78.42 µs … 102.29 µs  in 10 ×   1130 runs
+  79.47 µs ±   4.66 µs    72.92 µs …  85.58 µs  in 10 ×   1257 runs
 [kkkkikun/moonbit-crdt] bench crdt_bench_test.mbt:45 ("bench orset merge (1000 elements)") ok
 time (mean ± σ)         range (min … max) 
- 224.73 µs ±  12.30 µs   206.87 µs … 240.76 µs  in 10 ×    427 runs
+ 212.84 µs ±  16.52 µs   194.17 µs … 239.82 µs  in 10 ×    437 runs
 [kkkkikun/moonbit-crdt] bench crdt_bench_test.mbt:55 ("bench orset add (1000 sequential adds)") ok
 time (mean ± σ)         range (min … max) 
-  10.53 ms ± 693.59 µs     9.60 ms …  11.47 ms  in 10 ×      9 runs
+   8.68 ms ± 765.29 µs     7.89 ms …  10.44 ms  in 10 ×     11 runs
 [kkkkikun/moonbit-crdt] bench crdt_bench_test.mbt:63 ("bench lwwregister merge (1000 keys)") ok
 time (mean ± σ)         range (min … max) 
- 103.94 µs ±   6.60 µs    96.14 µs … 116.46 µs  in 10 ×    972 runs
+  91.41 µs ±   7.16 µs    82.35 µs …  99.81 µs  in 10 ×   1097 runs
 Total tests: 4, passed: 4, failed: 0.
 ##### rc=0  [20] moon bench
 
 ##### [21] differential harness (300 cases)
 $ python3 tools/fuzz_diff.py --cases 300 --seed 20261124 --max-ops 12 --moon-cmd moon run cmd/replay --
-# code fingerprint: a1b831196f6931910b8a2dbefc740adee9ad5bbcf1ab8c7912ad0fdf7dd6f9a4
+# code fingerprint: 09f529391b2c7308ceaedf2b223f4ef71b5fb44b1e7005bcb53bf9f33249797c
 [ok] gcounter: 300 cases — MoonBit and the reference agree
 [ok] pncounter: 300 cases — MoonBit and the reference agree
 [ok] orset: 300 cases — MoonBit and the reference agree
@@ -223,12 +227,12 @@ $ python3 tools/v2_diff.py --moon-cmd moon run cmd/trace -- --cases 12 --seed 20
 
 ##### [27] v2 fault injection
 $ python3 tools/v2_fault_injection.py
-    [minimal] /tmp/moonbit-v2-fault.0rhh5mak/artifacts/v2_trace_min_trace_v2_g01_metadata.txt reproduces compact:tombstones on the mutated tree
+    [minimal] /tmp/moonbit-v2-fault.8dtrjrll/artifacts/v2_trace_min_trace_v2_g01_metadata.txt reproduces compact:tombstones on the mutated tree
 [restored] delete-metadata-loss: correct implementation passes again
 [ok] valid-edit-loss: detected (the regression reset discards post-barrier edits on live cards) class=error:expect-card-mismatch
-    raw    : /tmp/moonbit-v2-fault.0rhh5mak/artifacts/v2_trace_raw_trace_recovery_v2.txt
-    minimal: /tmp/moonbit-v2-fault.0rhh5mak/artifacts/v2_trace_min_trace_recovery_v2.txt
-    [minimal] /tmp/moonbit-v2-fault.0rhh5mak/artifacts/v2_trace_min_trace_recovery_v2.txt reproduces error:expect-card-mismatch on the mutated tree
+    raw    : /tmp/moonbit-v2-fault.8dtrjrll/artifacts/v2_trace_raw_trace_recovery_v2.txt
+    minimal: /tmp/moonbit-v2-fault.8dtrjrll/artifacts/v2_trace_min_trace_recovery_v2.txt
+    [minimal] /tmp/moonbit-v2-fault.8dtrjrll/artifacts/v2_trace_min_trace_recovery_v2.txt reproduces error:expect-card-mismatch on the mutated tree
 [restored] valid-edit-loss: correct implementation passes again
 [verdict] 3/3 injected v2 faults detected and restored
 ##### rc=0  [27] v2 fault injection
@@ -241,7 +245,7 @@ Artifacts:
 ##### rc=0  [28] stress engine build (native, release)
 
 ##### [29] joint-fault stress harness (fixed samples + fast layer)
-$ python3 tools/joint_diff.py --no-build --trace samples/joint_v3_recovery.txt --trace samples/joint_v3_rollback_reacquire.txt --trace samples/joint_v3_reclaim_import.txt --trace samples/joint_v3_rollback_stale_backup.txt --trace samples/joint_v3_roster_after_crash.txt --trace samples/joint_v3_ghost_save.txt --trace samples/joint_v3_ghost_save_diverged.txt --trace samples/joint_v3_tombstone_returns.txt --trace samples/joint_v3_rollback_progress.txt
+$ python3 tools/joint_diff.py --no-build --trace samples/joint_v3_recovery.txt --trace samples/joint_v3_rollback_reacquire.txt --trace samples/joint_v3_reclaim_import.txt --trace samples/joint_v3_rollback_stale_backup.txt --trace samples/joint_v3_roster_after_crash.txt --trace samples/joint_v3_ghost_save.txt --trace samples/joint_v3_ghost_save_diverged.txt --trace samples/joint_v3_tombstone_returns.txt --trace samples/joint_v3_rollback_progress.txt --trace samples/joint_v3_rollback_reuse_seq.txt --trace samples/joint_v3_rollback_pull_only.txt
 engine: /tmp/g05_clean/_build/native/release/build/cmd/stress/stress.exe
 [ok] samples/joint_v3_recovery.txt: MoonBit and the Python joint model agree (118 lines)
 [ok] samples/joint_v3_rollback_reacquire.txt: MoonBit and the Python joint model agree (35 lines)
@@ -252,33 +256,37 @@ engine: /tmp/g05_clean/_build/native/release/build/cmd/stress/stress.exe
 [ok] samples/joint_v3_ghost_save_diverged.txt: MoonBit and the Python joint model agree (52 lines)
 [ok] samples/joint_v3_tombstone_returns.txt: MoonBit and the Python joint model agree (29 lines)
 [ok] samples/joint_v3_rollback_progress.txt: MoonBit and the Python joint model agree (50 lines)
+[ok] samples/joint_v3_rollback_reuse_seq.txt: MoonBit and the Python joint model agree (23 lines)
+[ok] samples/joint_v3_rollback_pull_only.txt: MoonBit and the Python joint model agree (29 lines)
 ##### rc=0  [29] joint-fault stress harness (fixed samples + fast layer)
 
 ##### [30] joint-fault stress harness (fast layer)
 $ python3 tools/joint_diff.py --no-build --layer ci
 engine: /tmp/g05_clean/_build/native/release/build/cmd/stress/stress.exe
 compaction campaigns: none
-[ok] nodes=3 seed=20264221 steps=611 engine=0.04s/10.5MB model=0.14s exchanges=54 fallback=33 incremental=48 snapshot_bytes=20765 reply_bytes=11937 fallback_bytes=67488 regressed=8 restarts=21 crashes=9 rollbacks=2 compactions=20 campaigns=0 max_tombstones=17 phases=3 imports=1 trims=12 history=28 tombstones=27 [backup=96us crash=229us import=149us restart=444us rollback=168us save=241us]
-[ok] nodes=3 seed=20264222 steps=571 engine=0.03s/10.7MB model=0.08s exchanges=53 fallback=24 incremental=29 snapshot_bytes=27752 reply_bytes=18647 fallback_bytes=39684 regressed=3 restarts=9 crashes=7 rollbacks=3 compactions=21 campaigns=0 max_tombstones=20 phases=1 imports=1 trims=10 history=28 tombstones=26 [backup=74us crash=155us import=87us restart=391us rollback=270us save=293us]
-[ok] nodes=3 seed=20264223 steps=597 engine=0.03s/10.7MB model=0.06s exchanges=56 fallback=31 incremental=39 snapshot_bytes=18326 reply_bytes=23991 fallback_bytes=48218 regressed=6 restarts=12 crashes=4 rollbacks=3 compactions=28 campaigns=0 max_tombstones=17 phases=2 imports=1 trims=4 history=16 tombstones=15 [backup=62us crash=166us import=101us restart=246us rollback=137us save=151us]
-[ok] nodes=3 seed=20264224 steps=598 engine=0.03s/10.6MB model=0.08s exchanges=39 fallback=29 incremental=24 snapshot_bytes=31629 reply_bytes=10629 fallback_bytes=43661 regressed=4 restarts=18 crashes=4 rollbacks=6 compactions=23 campaigns=0 max_tombstones=22 phases=1 imports=1 trims=9 history=58 tombstones=66 [backup=48us crash=150us import=59us restart=268us rollback=80us save=109us]
-[ok] nodes=3 seed=20264225 steps=539 engine=0.04s/10.6MB model=0.10s exchanges=31 fallback=20 incremental=21 snapshot_bytes=22738 reply_bytes=16993 fallback_bytes=51226 regressed=2 restarts=12 crashes=5 rollbacks=1 compactions=33 campaigns=0 max_tombstones=34 phases=1 imports=1 trims=6 history=36 tombstones=102 [backup=99us crash=239us import=90us restart=619us rollback=204us save=290us]
-[ok] nodes=3 seed=20264226 steps=567 engine=0.02s/10.6MB model=0.06s exchanges=32 fallback=31 incremental=23 snapshot_bytes=11441 reply_bytes=5596 fallback_bytes=46642 regressed=1 restarts=10 crashes=7 rollbacks=3 compactions=28 campaigns=0 max_tombstones=12 phases=2 imports=1 trims=10 history=45 tombstones=27 [backup=89us crash=110us import=66us restart=273us rollback=70us save=103us]
-[ok] nodes=5 seed=20266221 steps=797 engine=0.05s/10.6MB model=0.08s exchanges=64 fallback=59 incremental=88 snapshot_bytes=12162 reply_bytes=21575 fallback_bytes=125343 regressed=3 restarts=15 crashes=7 rollbacks=1 compactions=23 campaigns=0 max_tombstones=15 phases=2 imports=1 trims=9 history=34 tombstones=74 [backup=39us crash=208us import=42us restart=264us rollback=98us save=205us]
-[ok] nodes=5 seed=20266222 steps=905 engine=0.05s/10.6MB model=0.10s exchanges=52 fallback=56 incremental=116 snapshot_bytes=32056 reply_bytes=27415 fallback_bytes=119575 regressed=2 restarts=14 crashes=8 rollbacks=2 compactions=27 campaigns=0 max_tombstones=22 phases=3 imports=1 trims=11 history=31 tombstones=110 [backup=34us crash=164us import=68us restart=382us rollback=151us save=142us]
-[ok] nodes=5 seed=20266223 steps=791 engine=0.06s/10.5MB model=0.20s exchanges=53 fallback=55 incremental=56 snapshot_bytes=59410 reply_bytes=10293 fallback_bytes=139212 regressed=0 restarts=16 crashes=7 rollbacks=4 compactions=28 campaigns=0 max_tombstones=18 phases=1 imports=1 trims=11 history=23 tombstones=90 [backup=218us crash=240us import=148us restart=361us rollback=72us save=214us]
-[ok] nodes=5 seed=20266224 steps=765 engine=0.06s/10.6MB model=0.17s exchanges=63 fallback=54 incremental=58 snapshot_bytes=73675 reply_bytes=8861 fallback_bytes=125081 regressed=0 restarts=7 crashes=13 rollbacks=3 compactions=25 campaigns=0 max_tombstones=16 phases=1 imports=1 trims=5 history=28 tombstones=80 [backup=82us crash=249us import=152us restart=356us rollback=58us save=180us]
-[ok] nodes=10 seed=20271221 steps=2179 engine=0.18s/10.7MB model=0.44s exchanges=78 fallback=150 incremental=382 snapshot_bytes=215376 reply_bytes=56614 fallback_bytes=382952 regressed=0 restarts=17 crashes=10 rollbacks=5 compactions=30 campaigns=0 max_tombstones=16 phases=2 imports=1 trims=3 history=74 tombstones=160 [backup=82us crash=270us import=139us restart=330us rollback=254us save=208us]
-[ok] nodes=10 seed=20271222 steps=1923 engine=0.16s/10.6MB model=0.24s exchanges=66 fallback=173 incremental=329 snapshot_bytes=66874 reply_bytes=81015 fallback_bytes=404763 regressed=5 restarts=15 crashes=9 rollbacks=1 compactions=25 campaigns=0 max_tombstones=18 phases=2 imports=1 trims=2 history=59 tombstones=180 [backup=27us crash=182us import=75us restart=278us rollback=151us save=167us]
+[ok] nodes=3 seed=20264221 steps=611 engine=0.04s/10.6MB model=0.11s exchanges=54 fallback=33 incremental=48 snapshot_bytes=20765 reply_bytes=11937 fallback_bytes=67488 regressed=8 restarts=21 crashes=9 rollbacks=2 compactions=20 campaigns=0 max_tombstones=17 phases=3 imports=1 trims=12 history=28 tombstones=27 [backup=92us crash=208us import=140us restart=397us rollback=142us save=216us]
+[ok] nodes=3 seed=20264222 steps=571 engine=0.03s/10.5MB model=0.07s exchanges=53 fallback=24 incremental=29 snapshot_bytes=27752 reply_bytes=18647 fallback_bytes=39684 regressed=3 restarts=9 crashes=7 rollbacks=3 compactions=21 campaigns=0 max_tombstones=20 phases=1 imports=1 trims=10 history=28 tombstones=26 [backup=75us crash=163us import=84us restart=370us rollback=299us save=280us]
+[ok] nodes=3 seed=20264223 steps=597 engine=0.03s/10.6MB model=0.06s exchanges=56 fallback=31 incremental=39 snapshot_bytes=18326 reply_bytes=23991 fallback_bytes=48218 regressed=6 restarts=12 crashes=4 rollbacks=3 compactions=28 campaigns=0 max_tombstones=17 phases=2 imports=1 trims=4 history=16 tombstones=15 [backup=63us crash=190us import=100us restart=267us rollback=139us save=177us]
+[ok] nodes=3 seed=20264224 steps=598 engine=0.03s/10.6MB model=0.06s exchanges=39 fallback=29 incremental=24 snapshot_bytes=31629 reply_bytes=10629 fallback_bytes=43661 regressed=4 restarts=18 crashes=4 rollbacks=6 compactions=23 campaigns=0 max_tombstones=22 phases=1 imports=1 trims=9 history=58 tombstones=66 [backup=49us crash=151us import=61us restart=259us rollback=96us save=117us]
+[ok] nodes=3 seed=20264225 steps=539 engine=0.03s/10.6MB model=0.08s exchanges=31 fallback=20 incremental=21 snapshot_bytes=22738 reply_bytes=16993 fallback_bytes=51226 regressed=2 restarts=12 crashes=5 rollbacks=1 compactions=33 campaigns=0 max_tombstones=34 phases=1 imports=1 trims=6 history=36 tombstones=102 [backup=97us crash=225us import=84us restart=481us rollback=174us save=237us]
+[ok] nodes=3 seed=20264226 steps=567 engine=0.02s/10.6MB model=0.05s exchanges=32 fallback=31 incremental=23 snapshot_bytes=11441 reply_bytes=5596 fallback_bytes=46642 regressed=1 restarts=10 crashes=7 rollbacks=3 compactions=28 campaigns=0 max_tombstones=12 phases=2 imports=1 trims=10 history=45 tombstones=27 [backup=80us crash=101us import=82us restart=260us rollback=59us save=96us]
+[ok] nodes=5 seed=20266221 steps=797 engine=0.05s/10.6MB model=0.08s exchanges=64 fallback=59 incremental=88 snapshot_bytes=12162 reply_bytes=21575 fallback_bytes=125343 regressed=3 restarts=15 crashes=7 rollbacks=1 compactions=23 campaigns=0 max_tombstones=15 phases=2 imports=1 trims=9 history=34 tombstones=74 [backup=35us crash=174us import=39us restart=261us rollback=92us save=241us]
+[ok] nodes=5 seed=20266222 steps=905 engine=0.05s/10.6MB model=0.11s exchanges=52 fallback=56 incremental=116 snapshot_bytes=32056 reply_bytes=27415 fallback_bytes=119575 regressed=2 restarts=14 crashes=8 rollbacks=2 compactions=27 campaigns=0 max_tombstones=22 phases=3 imports=1 trims=11 history=31 tombstones=110 [backup=30us crash=144us import=33us restart=305us rollback=136us save=139us]
+[ok] nodes=5 seed=20266223 steps=791 engine=0.06s/10.6MB model=0.15s exchanges=53 fallback=55 incremental=56 snapshot_bytes=59410 reply_bytes=10293 fallback_bytes=139212 regressed=0 restarts=16 crashes=7 rollbacks=4 compactions=28 campaigns=0 max_tombstones=18 phases=1 imports=1 trims=11 history=23 tombstones=90 [backup=91us crash=194us import=130us restart=314us rollback=82us save=183us]
+[ok] nodes=5 seed=20266224 steps=765 engine=0.05s/10.5MB model=0.14s exchanges=63 fallback=54 incremental=58 snapshot_bytes=73675 reply_bytes=8861 fallback_bytes=125081 regressed=0 restarts=7 crashes=13 rollbacks=3 compactions=25 campaigns=0 max_tombstones=16 phases=1 imports=1 trims=5 history=28 tombstones=80 [backup=56us crash=203us import=106us restart=310us rollback=53us save=146us]
+[ok] nodes=10 seed=20271221 steps=2179 engine=0.16s/10.6MB model=0.36s exchanges=78 fallback=150 incremental=382 snapshot_bytes=215376 reply_bytes=56614 fallback_bytes=382952 regressed=0 restarts=17 crashes=10 rollbacks=5 compactions=30 campaigns=0 max_tombstones=16 phases=2 imports=1 trims=3 history=74 tombstones=160 [backup=57us crash=244us import=110us restart=280us rollback=209us save=198us]
+[ok] nodes=10 seed=20271222 steps=1923 engine=0.13s/10.6MB model=0.17s exchanges=66 fallback=173 incremental=329 snapshot_bytes=66874 reply_bytes=81015 fallback_bytes=404763 regressed=5 restarts=15 crashes=9 rollbacks=1 compactions=25 campaigns=0 max_tombstones=18 phases=2 imports=1 trims=2 history=59 tombstones=180 [backup=27us crash=173us import=63us restart=249us rollback=143us save=156us]
 [summary] 12 joint traces, 10843 steps in all: MoonBit and the Python joint model agree
 ##### rc=0  [30] joint-fault stress harness (fast layer)
 
 ##### [31] joint generator gives one trace per seed in any process
 $ python3 tools/joint_hash_order.py
-[ok] current generator: 12 traces, 10869 lines, identical under PYTHONHASHSEED=0, 1, 2, 3, 4
-[ok] reverted: waiting-devices: caught — 2 of 4 comparisons with PYTHONHASHSEED=0 differ; line 2010: 'push\tA\tm32' vs 'push\tB\tm32'
-[ok] restored: waiting-devices: 12 traces, 10869 lines, identical under PYTHONHASHSEED=0, 1, 2, 3, 4
-[verdict] 1/1 hash-order regressions caught; the generator gives one trace per seed under 5 hash seeds
+[ok] current generator: fast layer: 12 traces, 10869 lines, identical under PYTHONHASHSEED=0, 1, 2, 3, 4
+[ok] current generator: campaigns, 3 replicas: 1 trace, 3201 lines, identical under PYTHONHASHSEED=0, 1, 2, 3, 4
+[ok] current generator: campaigns, 10 replicas: 1 trace, 8821 lines, identical under PYTHONHASHSEED=0, 1, 2, 3, 4
+[ok] fast layer, reverted: waiting-devices: caught — 2 of 4 comparisons with PYTHONHASHSEED=0 differ; line 2010: 'push\tA\tm32' vs 'push\tB\tm32'
+[ok] fast layer, restored: waiting-devices: 12 traces, 10869 lines, identical under PYTHONHASHSEED=0, 1, 2, 3, 4
+[verdict] 1/1 hash-order regressions caught; the generator gives one trace per seed under 5 hash seeds (3 inputs)
 ##### rc=0  [31] joint generator gives one trace per seed in any process
 
 ##### [32] joint fault injection (the joint harness must catch known defects)
@@ -403,27 +411,27 @@ $ python3 tools/check_site_links.py
 [ok] doc site links: 7 pages, every local href/src and anchor resolves
 ##### rc=0  [42] doc site links
 
-=== finished 2026-12-22 13:43:11; steps: 42 ===
+=== finished 2026-12-24 10:52:46; steps: 42 ===
 ALL STEPS PASSED
 
 
 ##### [43] candidate packaging negative regression (fixed commit, reproducible SHA)
-$ bash tools/candidate_repro_test.sh e53b9e4
-metadata/tar/manifest checked: 384 files, mtime=315532800, gzip_mtime=0
-[ok] candidate reproducible packaging: commit=e53b9e499684dee6c42425b74a4c60c191512ac4 version=0.2.0 sha256=22b46217305988d72204ae05547d96df71056deaf3bb19bd0f0a9353ae2fb1db files=384
+$ bash tools/candidate_repro_test.sh 9e94453
+metadata/tar/manifest checked: 394 files, mtime=315532800, gzip_mtime=0
+[ok] candidate reproducible packaging: commit=9e9445350ad66c64aa629085e8caa9e9de2edcd4 version=0.2.0 sha256=fc5b7129d636b9ac13f2856e7535c3ae223c1e1d2c6527633bf59985ce242f93 files=394
 [ok] negative fixture review-untracked.txt and dirty README excluded; two clean directories identical
 ##### rc=0  [43] candidate_repro_test.sh
 
 
 ##### [44] candidate archive smoke (release reproduction)
-$ bash tools/candidate_install_smoke.sh e53b9e4
+$ bash tools/candidate_install_smoke.sh 9e94453
 candidate version: 0.2.0
-candidate commit: e53b9e499684dee6c42425b74a4c60c191512ac4
+candidate commit: 9e9445350ad66c64aa629085e8caa9e9de2edcd4
 candidate archive: /home/kikun/Competition/moonbit-crdt/dist/moonbit-crdt-0.2.0-candidate.tar.gz
-candidate sha256: 22b46217305988d72204ae05547d96df71056deaf3bb19bd0f0a9353ae2fb1db
+candidate sha256: fc5b7129d636b9ac13f2856e7535c3ae223c1e1d2c6527633bf59985ce242f93
 candidate manifest: /home/kikun/Competition/moonbit-crdt/dist/moonbit-crdt-0.2.0-candidate.manifest.txt
-candidate files: 384
-reproduce: bash tools/make_candidate.sh --commit e53b9e499684dee6c42425b74a4c60c191512ac4 --output-dir /home/kikun/Competition/moonbit-crdt/dist
+candidate files: 394
+reproduce: bash tools/make_candidate.sh --commit 9e9445350ad66c64aa629085e8caa9e9de2edcd4 --output-dir /home/kikun/Competition/moonbit-crdt/dist
 todo	A@1	Candidate v2	trial
 todo	A@1	Candidate v2	trial
 snapshots equal: true
@@ -431,7 +439,7 @@ snapshots equal: true
 ##### rc=0  [44] candidate_install_smoke.sh
 
 ##### [45] browser web smoke on the clean copy
-$ node tools/web_smoke.cjs http://127.0.0.1:8768 <chrome>
+$ node \\wsl.localhost\Ubuntu-22.04\tmp\g05_clean\tools\web_smoke.cjs http://127.0.0.1:8768 <chrome>
 [ok] web smoke: isolated writers; atomic two-tab times; failed tx rolled back; offline add
 [ok] transport smoke: disconnect / restart / reconnect / duplicate sync / stale re-delivery converged
 [ok] trace smoke: browser download, CLI and Python reference agree
@@ -443,7 +451,7 @@ $ node tools/web_smoke.cjs http://127.0.0.1:8768 <chrome>
 ##### rc=0  [45] web_smoke
 
 ##### [46] SDK browser smoke on the clean copy
-$ node tools/sdk_smoke.cjs http://127.0.0.1:8769 <chrome>
+$ node \\wsl.localhost\Ubuntu-22.04\tmp\g05_clean\tools\sdk_smoke.cjs http://127.0.0.1:8769 <chrome>
 [ok] sdk browser smoke: example page converges, no page errors, raw API works
      board: todo	alice@1	Seen in the browser	
 [ok] sdk compaction smoke: browser example refuses, reclaims and recovers the old backup
