@@ -398,33 +398,46 @@ moon build --release --target native cmd/stress
 moon test --target native cmd/stress/core
 python3 tools/check_relay_tests.py --suite stress
 
-# 2. 九份固定轨迹：每条规则与每条边界各一份，引擎与模型必须一致
+# 2. 十一份固定轨迹：每条规则与每条边界各一份，引擎与模型必须一致
 for t in samples/joint_v3_*.txt; do python3 tools/joint_diff.py --no-build --trace "$t" | tail -n 1; done
 
 # 3. 快速层（CI 跑的就是它）与中等层；汇总表由 JSON 生成
 python3 tools/joint_diff.py --no-build --layer ci
 python3 tools/joint_diff.py --no-build --layer medium --keep-going --json medium.json
 python3 tools/joint_summary.py medium.json --by-nodes
-#    一个种子在任何进程里给出同一条轨迹：快速层在 5 种 PYTHONHASHSEED 下生成并逐字节比对（CI 也跑这一步）
+#    一个种子在任何进程里给出同一条轨迹：快速层与两条短的全集群压缩轨迹在 5 种 PYTHONHASHSEED 下
+#    生成并逐字节比对，已知的回归必须被比对抓住（CI 也跑这一步）
 python3 tools/joint_hash_order.py
+#    中等层与长时层的每条轨迹在另外两种哈希种子下重新生成、按 sha256 核对，并与证据 JSON 的 trace_sha256 对账
+python3 tools/joint_hash_order.py --layers medium long --recorded evidence/g05
+#    可靠性文档的七张结果表等于证据里的 JSON（一致性门禁也核对这一条）
+python3 tools/joint_fill_doc.py --check
 
 # 4. 故障注入：过早回收、删除元数据丢失、有效编辑丢失都必须被检出，恢复后必须再通过
+#    （另有 v2_fault_injection.py、sync_fault_injection.py、compaction_fault_injection.py，CI 各跑一步）
 python3 tools/joint_fault_injection.py
 
 # 5. 长时层（本地实验，不进 CI）：每个副本数一条轨迹，三条可以并行。步数按资源消耗定——
 #    墓碑数量随累计删除增长，每次全量同步的成本随之增长（见第 6 步）
 python3 tools/joint_diff.py --no-build --layer long --keep-going --json long.json
-#    等价于：
-python3 tools/joint_diff.py --no-build --nodes 3 --steps 120000 --cases 1 --seed 20264221 --json long_n3.json
-python3 tools/joint_diff.py --no-build --nodes 5 --steps 48000 --cases 1 --seed 20266221 --json long_n5.json
-python3 tools/joint_diff.py --no-build --nodes 10 --steps 24000 --cases 1 --seed 20271221 --json long_n10.json
+#    等价于（种子都是 20261221 + 副本数 × 1000，不要另给 --seed）：
+python3 tools/joint_diff.py --no-build --nodes 3 --steps 120000 --cases 1 --campaigns 1 --json long_n3.json
+python3 tools/joint_diff.py --no-build --nodes 5 --steps 48000 --cases 1 --campaigns 1 --json long_n5.json
+python3 tools/joint_diff.py --no-build --nodes 10 --steps 24000 --cases 1 --campaigns 1 --json long_n10.json
 
 # 6. 墓碑为什么决定长时层的步数：同一种子、同一长度下，各设备独立压缩对比每个收敛阶段后的全集群压缩
 bash tools/joint_growth.sh /tmp/g05_growth
 
 # 7. 一条轨迹在生成过程中做了什么（写入、回滚、每台设备持有的墓碑数），排查“轨迹是不是死了”
 python3 tools/joint_progress.py 3 24000 20267221 0 2000
+
+# 8. 重新生成 evidence/g05/ 的全部证据（约两小时；分阶段，-h 列出各阶段）。
+#    任何对引擎、库或 tools/ 的改动都会让门禁判 G05 证据过期，改完要整轮重跑；
+#    PROVENANCE.txt 记录指纹，SHA256SUMS 覆盖每个文件，收尾时重填可靠性文档的七张表
+bash tools/regenerate_g05_evidence.sh
 ```
+
+在本机提交（仓库在 WSL 文件系统里，经 `W:` 盘访问）：在 WSL 里运行 git。经 `W:` 盘的 Windows git 看不到可执行位，会把 `tools/` 下七个 100755 的脚本报告为已修改，这不是内容差异；从 Windows 一侧写入的文件则可能带上可执行位，样本、文档与 Python 工具应是 644——暂存后用 `git diff --cached --summary` 确认没有 `mode change`。
 
 长时层从 12,000 步起默认带 `--campaigns 1`：每个收敛阶段全员回来、两轮完整拉取，随后每台设备以完整名册认证并压缩（期间不发生交换），导入备份文件后也先认证压缩。快速层与中等层不带（`--campaigns 0`）。原因是各设备独立压缩时墓碑不会真正减少：墓碑按并集合并，回收过的设备与尚未回收的对端交换一次就拿回来；认证屏障取全体成员的最低报告；旧备份文件又带回旧墓碑（RFC §4.2 长轨迹补记，最小轨迹 `samples/joint_v3_tombstone_returns.txt`）。这不减损任何检查，只决定一条十万步轨迹要花多久。
 

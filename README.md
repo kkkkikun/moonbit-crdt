@@ -746,6 +746,18 @@ load-dependent (see below) and therefore cannot be re-derived offline. What
 the manifest does guarantee is that a log is bound to the tree state it was
 committed with.
 
+The G05 evidence under `evidence/g05/` is held to the same three standards,
+with one file each: `PROVENANCE.txt` carries the code fingerprint (the gate
+refuses a stale set), `SHA256SUMS` covers every file (the gate refuses an
+edited or unlisted one), and the seven result tables of
+[docs/G05_JOINT_RELIABILITY.md](docs/G05_JOINT_RELIABILITY.md) are generated
+from the JSON by `tools/joint_fill_doc.py` (the gate refuses a document that
+was not refilled). The gate also requires every `samples/joint_v3_*.txt` to
+be replayed by the CI harness step and to appear as `[ok]` in
+`evidence/g05/fixed_samples.log`. `tools/regenerate_g05_evidence.sh` writes
+all of it in one run (about two hours) and stamps each stage with the
+fingerprint it ran on, so a partial run can never mix two trees.
+
 Two runs on the same tree produce the same digest, and any change to any
 participating file changes it. The file list is enumerated explicitly on
 purpose: a broad glob such as `**/moon.pkg` would also pick up the dependency
@@ -937,21 +949,31 @@ trace while printing the seed and the rerun command.
 Three layers, fixed seeds (`seed = 20261221 + replicas × 1000 + case`): the
 fast subset that CI runs on every push (`--layer ci`), the medium regression
 set for a candidate (`--layer medium`), and the local long experiment
-(`--layer long`, three trajectories in parallel) whose lengths follow what a
-trajectory costs: 120,000 steps at 3 replicas, 48,000 at 5 and 24,000 at 10.
-Nine fixed traces under `samples/joint_v3_*.txt` pin each rule and each
+(`--layer long`; for a measurement the same three trajectories are run as
+three parallel processes) whose lengths follow what a trajectory costs:
+120,000 steps at 3 replicas, 48,000 at 5 and 24,000 at 10.
+Eleven fixed traces under `samples/joint_v3_*.txt` pin each rule and each
 boundary; `tools/joint_fault_injection.py` proves the harness catches a
 premature reclaim, lost delete metadata and a reset that discards valid
-edits; `tools/joint_summary.py` turns a layer's JSON into the tables of
-[docs/G05_JOINT_RELIABILITY.md](docs/G05_JOINT_RELIABILITY.md), together
-with wall time, peak memory, message bytes and recovery times;
+edits; `tools/joint_summary.py` turns a layer's JSON into the full
+measurement tables, and `tools/joint_fill_doc.py` writes the seven result
+tables of [docs/G05_JOINT_RELIABILITY.md](docs/G05_JOINT_RELIABILITY.md)
+from the same JSON (wall time, peak memory, message bytes and recovery
+times; the consistency gate checks that they are current);
 `tools/joint_progress.py` shows what a trajectory does while it is being
-generated, and `tools/joint_growth.sh` what the tombstones a fleet carries
-cost. A seed gives the same trace in any process: nothing in the generator
-may depend on the order Python happens to walk a set of names in, and
-`tools/joint_hash_order.py` (run by CI) generates the fast layer under five
-`PYTHONHASHSEED` values, compares the texts, and checks that the comparison
-catches the old way of taking the devices waiting for a resync in set order.
+generated, `tools/joint_sweep.py` runs the generator alone over 58
+trajectories, and `tools/joint_growth.sh` shows what the tombstones a fleet
+carries cost. A seed gives the same trace in any process: nothing in the
+generator may depend on the order Python happens to walk a set of names in.
+`tools/joint_hash_order.py` (run by CI) generates the fast layer and a short
+campaign-schedule trace under five `PYTHONHASHSEED` values, compares the
+texts, and checks that the comparison catches the old way of taking the
+devices waiting for a resync in set order; with `--layers` it does the same
+for every medium and long trajectory, by digest. Everything under
+`evidence/g05/` is written by `tools/regenerate_g05_evidence.sh` (about two
+hours; `PROVENANCE.txt` carries the code fingerprint, `SHA256SUMS` covers
+every file), and the consistency gate refuses G05 evidence that is stale,
+edited, missing a fixed sample, or out of step with the document.
 
 | # | Defect found by the joint traces | Trigger | Fix | Pinned by |
 |---|---|---|---|---|
@@ -963,8 +985,11 @@ catches the old way of taking the devices waiting for a resync in set order.
 
 What the traces showed the protocol does **not** cover by itself is written
 down as host rules with a minimal trace each (RFC §5.5, §9): writing right
-after a rollback reuses sequence numbers, a stale backup brings a discarded
-delete back, a pull-only host cannot recover its own lost edits, a roster
+after a rollback reuses sequence numbers (`samples/joint_v3_rollback_reuse_seq.txt`:
+both replicas show a different card under `A@2`), a stale backup brings a
+discarded delete back, a pull-only host cannot recover its own lost edits
+(`samples/joint_v3_rollback_pull_only.txt`: one incremental pull brings
+nothing back, a pushed snapshot does), a roster
 that omits a writer forgotten after a crash cannot be refused, and restoring
 a save made **after** an earlier rollback point brings discarded operations
 back — the host deletes those saves and backups with the rollback. And a
@@ -998,10 +1023,10 @@ application, because a merge happens on every sync.
 
 | Benchmark | Time (mean ± σ) |
 |---|---|
-| `gcounter merge` (1000 entries) | **83.71 µs ± 4.63 µs** |
-| `orset merge` (1000 elements) | **242.42 µs ± 19.38 µs** |
-| `orset add` (1000 sequential adds) | **8.94 ms ± 880.18 µs** |
-| `lwwregister merge` (1000 keys) | **97.49 µs ± 4.79 µs** |
+| `gcounter merge` (1000 entries) | **85.38 µs ± 6.73 µs** |
+| `orset merge` (1000 elements) | **230.44 µs ± 26.34 µs** |
+| `orset add` (1000 sequential adds) | **9.11 ms ± 1.29 ms** |
+| `lwwregister merge` (1000 keys) | **98.45 µs ± 4.73 µs** |
 
 The benchmark names above are the ones `moon bench` prints. "1000 entries" means 1000
 distinct replica keys (one increment each) — a counter with a single key would make the
@@ -1183,7 +1208,7 @@ moonbit-crdt/
 ├── samples/local_v1.txt         fixed v1 local recovery record (upgrade matrix)
 ├── samples/trace_v1.txt         fixed board-trace-v1 sample downloaded by the demo
 ├── samples/trace_recovery_v2.txt  fixed F02 recovery trace with field checkpoints
-├── samples/joint_v3_*.txt        fixed G05 joint-fault traces: recovery, re-acquire, stale backup, roster after crash, reclaim, ghost saves, tombstones returning, rollback progress
+├── samples/joint_v3_*.txt        fixed G05 joint-fault traces: recovery, re-acquire, stale backup, roster after crash, reclaim, ghost saves, tombstones returning, rollback progress, reused sequence after a rollback, pull-only resync
 ├── samples/releases/0.1.0/      snapshot produced by the real published 0.1.0 (D01)
 ├── .github/ISSUE_TEMPLATE/trial-report.md  trial report template for external testers (B06)
 ├── .github/workflows/ci.yml     CI: check / build / test / bench / differential / coverage / fault injection
@@ -1216,6 +1241,8 @@ moonbit-crdt/
 │   ├── joint_progress.py         G05: writes, rollbacks and tombstones along a trajectory being generated
 │   ├── joint_growth.sh           G05: what the tombstones a fleet carries cost, two compaction schedules
 │   ├── joint_hash_order.py       G05: one trace per seed in any process (hash-order check and its regression)
+│   ├── joint_sweep.py            G05: the generator alone over 58 trajectories, invariants only
+│   ├── joint_fill_doc.py         G05: the seven result tables of the G05 document, filled from the JSON
 │   ├── relay_manual_smoke.mjs   real-process relay smoke: auth/broadcast/replace/restart (S2-2)
 │   ├── web_relay_smoke.cjs      browser ↔ relay convergence smoke (S2-3)
 │   ├── web_cli_interop_smoke.cjs  browser ↔ CLI through one relay (S2-3)
@@ -1224,7 +1251,8 @@ moonbit-crdt/
 │   ├── b04_browser_check.sh     replays a downloaded v1 trace with the CLI + Python reference
 │   ├── ecosystem_compare.sh     F03: builds/runs the two same-task consumers and asserts fields
 │   ├── growth_bench.sh          F04 growth matrix (wall, peak memory, catch-up) + independent model check
-│   └── regenerate_evidence.sh   regenerates this round's raw logs in evidence/
+│   ├── regenerate_evidence.sh   regenerates this round's raw logs in evidence/
+│   └── regenerate_g05_evidence.sh  regenerates everything under evidence/g05/ (about two hours)
 └── evidence/                    raw logs of the runs quoted above (+ growth/, the dated F04 matrix)
     ├── bench.log
     ├── coverage_report.log
@@ -1239,6 +1267,9 @@ moonbit-crdt/
     ├── moon_check.log
     ├── moon_test.log
     ├── MANIFEST.sha256          SHA-256 of every log above; the gate checks it
+    ├── g05/                     G05 joint-fault evidence: layers, sweep, fault injections, tombstone cost
+    │   ├── PROVENANCE.txt       code fingerprint, engine and tool digests, stage exit codes; the gate checks it
+    │   └── SHA256SUMS           SHA-256 of every file here; the gate checks it
     └── archive/                 superseded runs, kept as audit history only
         ├── pre-round4-20261124/
         └── pre-fix-20261124/

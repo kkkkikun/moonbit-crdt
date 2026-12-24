@@ -1,7 +1,8 @@
 # /usr/bin/time -f "long n<N> wall %e s, maxrss %M KB" of the three long-layer generator
-# processes (python3 tools/joint_diff.py --no-build --nodes N --steps S --cases 1 --seed SEED
+# processes (python3 tools/joint_diff.py --no-build --nodes N --steps S --cases 1 --campaigns 1
 # --keep-going): generation, the engine child and the model replay.  The three ran in
-# parallel on one 16-core machine, together with the model sweep and the medium layer.
-long n3 wall 1345.68 s, maxrss 112212 KB
-long n5 wall 973.13 s, maxrss 116212 KB
-long n10 wall 2070.66 s, maxrss 145764 KB
+# parallel on one 16-core machine, together with the model sweep, the medium layer,
+# the hash-seed check and the four fault injections.
+long n3 wall 1396.04 s, maxrss 117548 KB
+long n5 wall 955.16 s, maxrss 98892 KB
+long n10 wall 3684.71 s, maxrss 263760 KB

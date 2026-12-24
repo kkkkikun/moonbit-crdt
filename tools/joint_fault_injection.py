@@ -50,6 +50,8 @@ FIXED = [
     "samples/joint_v3_ghost_save_diverged.txt",
     "samples/joint_v3_tombstone_returns.txt",
     "samples/joint_v3_rollback_progress.txt",
+    "samples/joint_v3_rollback_reuse_seq.txt",
+    "samples/joint_v3_rollback_pull_only.txt",
 ]
 
 TOMBSTONE_CLASSES = ["compact:tombstones", "error:expect-tombstones-mismatch"]

@@ -1,0 +1,13 @@
+[ok] current generator: fast layer: 12 traces, 10869 lines, identical under PYTHONHASHSEED=0, 1, 2, 3, 4
+[ok] current generator: campaigns, 3 replicas: 1 trace, 3201 lines, identical under PYTHONHASHSEED=0, 1, 2, 3, 4
+[ok] current generator: campaigns, 10 replicas: 1 trace, 8821 lines, identical under PYTHONHASHSEED=0, 1, 2, 3, 4
+[ok] fast layer, reverted: waiting-devices: caught — 2 of 4 comparisons with PYTHONHASHSEED=0 differ; line 2010: 'push\tA\tm32' vs 'push\tB\tm32'
+[ok] fast layer, restored: waiting-devices: 12 traces, 10869 lines, identical under PYTHONHASHSEED=0, 1, 2, 3, 4
+[verdict] 1/1 hash-order regressions caught; the generator gives one trace per seed under 5 hash seeds (3 inputs)
+[ok] medium layer, 3 replicas: 8 traces, 41539 lines, identical under PYTHONHASHSEED=0, 7, and the recorded trace_sha256
+[ok] medium layer, 5 replicas: 8 traces, 48436 lines, identical under PYTHONHASHSEED=0, 7, and the recorded trace_sha256
+[ok] medium layer, 10 replicas: 8 traces, 71350 lines, identical under PYTHONHASHSEED=0, 7, and the recorded trace_sha256
+[ok] long layer, 3 replicas: 1 traces, 160876 lines, identical under PYTHONHASHSEED=0, 7, and the recorded trace_sha256
+[ok] long layer, 5 replicas: 1 traces, 72829 lines, identical under PYTHONHASHSEED=0, 7, and the recorded trace_sha256
+[ok] long layer, 10 replicas: 1 traces, 60661 lines, identical under PYTHONHASHSEED=0, 7, and the recorded trace_sha256
+[verdict] every trace of the medium, long layer(s) is the same in another process and in the recorded runs

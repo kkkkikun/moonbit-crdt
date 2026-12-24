@@ -315,9 +315,10 @@ jobs:
 
       # G05: a seed must give the same trace in any process.  Python walks a
       # set of names in an order that changes from process to process; the
-      # fast layer's traces are generated under five hash seeds and compared,
+      # fast layer's traces and a short campaign-schedule trace with 3 and
+      # with 10 replicas are generated under five hash seeds and compared,
       # and a known regression — devices waiting for their resync taken in
-      # set order — must make them differ.
+      # set order — must make them differ.  About a minute.
       - name: Joint generator gives one trace per seed in any process
         run: |
           python3 tools/joint_hash_order.py

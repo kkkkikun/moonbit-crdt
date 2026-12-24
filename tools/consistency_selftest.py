@@ -69,11 +69,15 @@
 用法：
     python3 tools/consistency_selftest.py
 退出码：0 = 全部符合预期；1 = 有用例不符合预期（**在没修的树上也会是 1**）。
+
+G05 证据判据（`check_g05_evidence`）的负向回归在文件后半（`g05_selftest`）：
+在一棵临时副本上先造出完全一致的基线，再逐个施加缺陷型变异体。
 """
 from __future__ import annotations
 
 import argparse
 import ast
+import contextlib
 import importlib.util
 import io
 import os
@@ -495,6 +499,141 @@ def structural_probe(gate, all_cases, ev_dir: Path, mutator, label: str,
     return "PASS", ""
 
 
+# --------------------------------------------------------------------------
+# G05 证据判据（evidence/g05）：完整、指纹是当前树的、清单对得上、每个固定
+# 样本都被 CI 回放且在记录里一致、文档的七张结果表等于证据。
+#
+# 做法与 README 判据相同，但**不依赖当前树是否一致**：先把判据用到的文件
+# 复制进一棵临时副本，并在副本里造出「完全一致」的基线（PROVENANCE.txt 写
+# 入副本自己的指纹、SHA256SUMS 重算、文档表格按副本的 JSON 重填）。基线
+# 必须**零问题**；然后逐个施加缺陷型变异体，断言「至少一条问题，且含指定
+# 的机器码」，每个变异体之后恢复原状。
+# --------------------------------------------------------------------------
+
+def _sha256(path: Path) -> str:
+    import hashlib
+    return hashlib.sha256(path.read_bytes()).hexdigest()
+
+
+def _refresh_sums(directory: Path) -> None:
+    names = sorted(p.name for p in directory.iterdir()
+                   if p.is_file() and p.name != "SHA256SUMS")
+    directory.joinpath("SHA256SUMS").write_text(
+        "".join(f"{_sha256(directory / name)}  {name}\n" for name in names),
+        encoding="utf-8")
+
+
+def g05_copy(gate, tmp: Path) -> Path:
+    """一棵 G05 证据完全一致的临时副本（见上面的说明）。"""
+    import shutil
+    import provenance
+    import joint_fill_doc
+
+    root = Path(ROOT)
+    copy = tmp / "g05-root"
+    copy.mkdir()
+    # 指纹覆盖的全部文件，加上判据读的其余几样。
+    names = list(provenance.file_hashes(root)) + [
+        ".github/workflows/ci.yml", "docs/G05_JOINT_RELIABILITY.md"]
+    names += [f"evidence/g05/{p.name}" for p in (root / "evidence" / "g05").iterdir()
+              if p.is_file()]
+    names += [f"samples/{p.name}" for p in (root / "samples").glob("joint_v3_*.txt")]
+    for name in names:
+        target = copy / name
+        target.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copy2(root / name, target)
+    evidence = copy / "evidence" / "g05"
+    fingerprint = gate.current_fingerprint(copy)
+    assert fingerprint, "the temporary copy has no fingerprint"
+    evidence.joinpath("PROVENANCE.txt").write_text(
+        f"# written by the selftest\ncode-fp     : {fingerprint}\n", encoding="utf-8")
+    with contextlib.redirect_stdout(io.StringIO()):
+        refilled = joint_fill_doc.refill(copy)
+    assert refilled == 0, "the temporary copy's tables cannot be refilled"
+    _refresh_sums(evidence)
+    return copy
+
+
+def g05_selftest(gate) -> bool:
+    ok = True
+    print("=== G05 证据判据 · 负向回归（临时副本先做成完全一致）===")
+    with tempfile.TemporaryDirectory() as tmp:
+        copy = g05_copy(gate, Path(tmp))
+        evidence = copy / "evidence" / "g05"
+        problems = gate.check_g05_evidence(copy)
+        if problems:
+            ok = False
+            print(f"  基线（一致的副本）→ {len(problems)} 条问题（期望 0 条）→ FAIL")
+            for p in problems[:3]:
+                print("        └ " + str(p)[:150])
+        else:
+            print("  基线（一致的副本）→ 0 条问题 → PASS")
+
+        def mutate(code: str, what: str, change, restore) -> None:
+            nonlocal ok
+            change()
+            try:
+                found = gate.check_g05_evidence(copy)
+            finally:
+                restore()
+            codes = sorted({getattr(p, "code", None) for p in found} - {None})
+            good = bool(found) and code in codes
+            print(f"  {what} → {len(found)} 条，机器码 {codes or ['<none>']}"
+                  f"（期望含「{code}」）→ {'PASS' if good else 'FAIL'}")
+            if not good:
+                ok = False
+                for p in found[:3]:
+                    print("        └ " + str(p)[:150])
+
+        # 每个变异体：改动 → 判定 → 恢复。
+        log = evidence / "ci.log"
+        original = log.read_bytes()
+        mutate("g05-manifest", "改 ci.log 一个字节",
+               lambda: log.write_bytes(original + b"x"),
+               lambda: log.write_bytes(original))
+
+        sums = evidence / "SHA256SUMS"
+        lines = sums.read_text(encoding="utf-8").splitlines(keepends=True)
+        mutate("g05-manifest", "SHA256SUMS 漏列一个文件",
+               lambda: sums.write_text("".join(lines[1:]), encoding="utf-8"),
+               lambda: sums.write_text("".join(lines), encoding="utf-8"))
+
+        prov = evidence / "PROVENANCE.txt"
+        text = prov.read_text(encoding="utf-8")
+        mutate("g05-missing", "删去 PROVENANCE.txt",
+               lambda: prov.unlink(), lambda: prov.write_text(text, encoding="utf-8"))
+
+        missing = evidence / "long_n5.json"
+        data = missing.read_bytes()
+        mutate("g05-missing", "删去 long_n5.json",
+               lambda: missing.unlink(), lambda: missing.write_bytes(data))
+
+        source = copy / "tools" / "joint_diff.py"
+        code = source.read_text(encoding="utf-8")
+        mutate("g05-stale", "源码改一行（tools/joint_diff.py 追加注释）",
+               lambda: source.write_text(code + "\n# one more line\n", encoding="utf-8"),
+               lambda: source.write_text(code, encoding="utf-8"))
+
+        sample = copy / "samples" / "joint_v3_zz_selftest.txt"
+        mutate("g05-sample", "新增一个固定样本但没有接入 CI",
+               lambda: sample.write_text("moonboard-trace-v3\n", encoding="utf-8"),
+               lambda: sample.unlink())
+
+        doc = copy / "docs" / "G05_JOINT_RELIABILITY.md"
+        table = doc.read_text(encoding="utf-8")
+
+        def bend(text: str) -> str:
+            rows = [line for line in text.split("\n") if line.startswith("| ci.json 3 replicas |")]
+            assert rows, "the fast layer's row is missing from the document"
+            return text.replace(rows[0], rows[0][:-1] + "0 |", 1)
+
+        mutate("g05-doc-table", "文档结果表改一个格",
+               lambda: doc.write_text(bend(table), encoding="utf-8"),
+               lambda: doc.write_text(table, encoding="utf-8"))
+    print("合计（G05）：%s" % ("全部符合预期" if ok else "有用例不符合预期"))
+    return ok
+
+
 def main() -> int:
     ap = argparse.ArgumentParser()
     ap.parse_args()
@@ -548,6 +687,10 @@ def main() -> int:
             ok = False
         elif reason:
             print(f"        └ {reason}")
+
+    # --- G05 证据判据（evidence/g05）：完整、指纹、清单、样本、文档表格 ---
+    if not g05_selftest(gate):
+        ok = False
 
     print("合计：%s" % ("全部符合预期" if ok else "有用例不符合预期"))
     if ok:

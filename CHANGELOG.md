@@ -69,8 +69,8 @@ Install with `moon add kkkkikun/moonbit-crdt@0.1.0`.
 
 ### Added
 
-- 多副本联合故障压力测试（G05）：原生引擎 `cmd/stress` 回放 `moonboard-trace-v3` 轨迹——多副本、不同离线时长、延迟/乱序/重复/丢失的消息、保存后退出与进程重启、旧备份恢复与独立设备导入、裁剪与认证墓碑回收、增量与快照回退交替；独立模型 `tools/reference_v2.py`（`JointMachine`）回放同一文本并逐字节比较。`tools/joint_diff.py` 用固定种子生成轨迹，每个检查点的期望取自模型状态而不是引擎输出，并在模型上断言三条业务不变量；快速（CI）、中等、长时三层矩阵，失败保留种子、原始与缩减轨迹。九份固定样本 `samples/joint_v3_*.txt` 各钉住一条规则或边界。`tools/joint_summary.py` 汇总各层的运行时间、峰值内存、历史长度、墓碑数量、快照字节与恢复时间；`tools/joint_fault_injection.py` 证明过早回收、删除元数据丢失、有效编辑丢失会被检出；`tools/joint_progress.py` 看一条轨迹在生成过程中的写入、回滚与每台设备持有的墓碑数；`tools/joint_growth.sh` 对照两种压缩进度表的成本；`tools/joint_hash_order.py` 证明一个种子在任何进程里给出同一条轨迹（快速层 12 条轨迹在 5 种 `PYTHONHASHSEED` 下逐字节比对，并确认比对能抓住“按集合顺序取等待设备”的旧写法）。CI 新增引擎套件计数断言、固定样本与快速层、种子可复现核对、联合故障注入四步；代码指纹纳入 `cmd/stress`。
-- 文档：`docs/G05_JOINT_RELIABILITY.md`；`docs/HISTORY_COMPACTION_RFC.md` §5.5 新增第 4 条（回滚丢弃的删除经备份回流）、第 5 条（恢复回滚点之后的存档带回已丢弃的操作）与第 6 条（回滚副本的快照抬高了对端对它的进度，再同步后永久分歧）三条边界、第 2 条补充“全部设备同时等待则永不再写入”、§4.2 实测补记（崩溃后名册遗漏写者）与长轨迹补记（墓碑数量不因压缩而自然有界：并集合并、最低报告、备份回流）、§9 新增六个待决决策点。
+- 多副本联合故障压力测试（G05）：原生引擎 `cmd/stress` 回放 `moonboard-trace-v3` 轨迹——多副本、不同离线时长、延迟/乱序/重复/丢失的消息、保存后退出与进程重启、旧备份恢复与独立设备导入、裁剪与认证墓碑回收、增量与快照回退交替；独立模型 `tools/reference_v2.py`（`JointMachine`）回放同一文本并逐字节比较。`tools/joint_diff.py` 用固定种子生成轨迹，每个检查点的期望取自模型状态而不是引擎输出，并在模型上断言三条业务不变量；快速（CI）、中等、长时三层矩阵，失败保留种子、原始与缩减轨迹。十一份固定样本 `samples/joint_v3_*.txt` 各钉住一条规则或边界。`tools/joint_summary.py` 汇总各层的运行时间、峰值内存、历史长度、墓碑数量、快照字节与恢复时间，`tools/joint_fill_doc.py` 据此生成可靠性文档的七张结果表（一致性门禁核对它们与证据一致）；`tools/joint_fault_injection.py` 证明过早回收、删除元数据丢失、有效编辑丢失会被检出；`tools/joint_progress.py` 看一条轨迹在生成过程中的写入、回滚与每台设备持有的墓碑数；`tools/joint_sweep.py` 只在模型上跑 58 条轨迹；`tools/joint_growth.sh` 对照两种压缩进度表的成本；`tools/joint_hash_order.py` 证明一个种子在任何进程里给出同一条轨迹（CI：快速层 12 条轨迹与 3、10 副本各一条 2,000 步的全集群压缩轨迹在 5 种 `PYTHONHASHSEED` 下逐字节比对，并确认比对能抓住“按集合顺序取等待设备”的旧写法；`--layers` 在本地把中等层与长时层的每条轨迹在另两种哈希种子下重新生成，按 sha256 与 JSON 里记下的 `trace_sha256` 对账）；`tools/regenerate_g05_evidence.sh` 一键重生成 `evidence/g05/`（整轮约两小时；`PROVENANCE.txt` 记代码指纹、引擎二进制与各阶段退出码，`SHA256SUMS` 覆盖每个文件）。CI 新增引擎套件计数断言、固定样本与快速层、种子可复现核对、联合故障注入四步；代码指纹纳入 `cmd/stress` 与两个 G05 脚本。一致性门禁新增对 `evidence/g05` 的五项核对（完整、清单、指纹、固定样本都在 CI 与记录里、文档表格等于证据），自测各有负向用例。
+- 文档：`docs/G05_JOINT_RELIABILITY.md`；`docs/HISTORY_COMPACTION_RFC.md` §5.5 新增第 4 条（回滚丢弃的删除经备份回流）、第 5 条（恢复回滚点之后的存档带回已丢弃的操作）与第 6 条（回滚副本的快照抬高了对端对它的进度，再同步后永久分歧）三条边界、第 2 条补充“全部设备同时等待则永不再写入”、§4.2 实测补记（崩溃后名册遗漏写者）与长轨迹补记（墓碑数量不因压缩而自然有界：并集合并、最低报告、备份回流）、§9 新增九个待决决策点。
 
 ### Fixed
 
@@ -81,6 +81,7 @@ Install with `moon add kkkkikun/moonbit-crdt@0.1.0`.
 - 认证压缩回收了“卡的创建不被屏障覆盖”的墓碑，之后一份删除之前的旧备份能把卡复活。压缩感知合并只按“来访活卡的创建时间是否不高于屏障里创建者的条目”判定它是否过期，而经快照推送或导入拿到卡的成员对创建者没有进度，屏障里就没有它的条目或条目偏低；墓碑一旦回收，合并再也认不出这份过期状态。联合故障中等层找出（种子 20264223，3 副本 × 4,000 步），最小轨迹 `samples/joint_v3_reclaim_import.txt`（39 个事件：三副本各自认证压缩后导入旧备份，已删除的卡在三端全部复活）。现在 `Board::reclaim_tombstones` 只在屏障同时覆盖删除与卡的创建时回收；回归测试 `reclaim_test.mbt` 两例（创建不被覆盖时保留且旧备份无法复活；创建被覆盖时照旧回收且过期状态被丢弃），去掉这段修复后第一例失败。压缩报告里的 `tombstones` 在这类情形下会比之前少。
 - 联合故障生成器（`tools/joint_diff.py`，未随版本发布）按 Python 的进程级哈希顺序遍历“等待再同步的设备”这个集合，同一种子在另一个进程里可能给出另一条轨迹：两台设备同时等待时，谁先收齐、谁先把自己的状态发回由进程决定——事件数不变，快照字节不同（提交前重跑快速层，12 条里 2 条的 `snapshot_bytes` 与记录不同）。固定种子因此只在一个进程内成立，失败种子本身不能重现失败。现在等待的设备按集群顺序处理，`tools/joint_hash_order.py` 在 CI 里用 5 种 `PYTHONHASHSEED` 生成快速层并逐字节比对；修复前记录的各层结果已作废并全部重跑。
 - `tools/compaction_fault_injection.py` 的“回收过早”变异体还在找 `7395fde` 之前的回收条件，`7395fde` 把条件改成“删除与创建都被屏障覆盖”之后它找不到修改点，CI 的“压缩故障注入”一步会以 rc=2 失败（干净副本复核找出）。变异体改为去掉“删除被覆盖”这个条件，并新增“创建未被覆盖仍然回收”的变异体，由 `reclaim_test.mbt` 的 G05 用例抓住；三个变异体 3/3 被检出。
+- 未随版本发布的文档与工具里的三处错（交回后的自查找出）：① `docs/G05_JOINT_RELIABILITY.md` 自 `9242155` 起丢失三张测量表——填表脚本靠表头里有没有 `restart` 区分测量表与恢复时间表，而测量表的表头有 `restarts / crashes`，六张表都成了恢复时间表；现在七张表由 `tools/joint_fill_doc.py` 生成并经门禁核对。② `evidence/g05/` 里长时层记录的轨迹不是 `--layer long` 生成的那三条：显式命令给的 `--seed` 已含“副本数 × 1000”，`joint_diff.py` 又加了一次；现在记录的就是 `--layer long` 的三条（种子 20264221、20266221、20271221）。③ `evidence/g05/` 此前由仓库之外的临时脚本产生、门禁不看它；现在由 `tools/regenerate_g05_evidence.sh` 写出并经门禁核对（见 Added）。另删去 `tools/joint_diff.py` 里重复定义的 `expect_tombstones`（两份内容相同）。
 
 ### Changed
 
@@ -89,8 +90,8 @@ Install with `moon add kkkkikun/moonbit-crdt@0.1.0`.
 ### Verification
 
 - `moon check` 通过；根套件 `moon test` 114/114；`moon test --target native cmd/stress/core` 10/10，`python3 tools/check_relay_tests.py --suite stress` 通过；一致性门禁与自检通过。
-- 固定样本 9/9 引擎与模型一致。快速层 12 条 10,843 行、中等层 24 条 161,325 行、长时层 3 条 292,762 行（3 副本 120,000 步、5 副本 48,000 步、10 副本 24,000 步）全部逐字节一致，模型的三条不变量零违反；模型扫描 58 条全部保持不变量。`tools/joint_fault_injection.py` 3/3、`tools/v2_fault_injection.py` 3/3、`tools/sync_fault_injection.py` 4/4；`tools/joint_hash_order.py`：快速层 12 条轨迹在 5 种 `PYTHONHASHSEED` 下逐字节相同，旧写法被比对抓住。
-- 长时层资源（WSL2，AMD Ryzen 7 8845H，三条并行）：引擎 125.6 s / 峰值 55.7 MB、84.2 s / 40.8 MB、171.6 s / 46.8 MB；进程墙钟 1,346、973、2,071 s，Python 模型决定节奏；每次事件引擎平均 0.78、1.13、3.06 ms。原始日志、JSON 与校验和在 `evidence/g05/`。
+- 固定样本 11/11 引擎与模型一致（含回滚后复用序号 `joint_v3_rollback_reuse_seq.txt` 与只拉取找不回自己编辑 `joint_v3_rollback_pull_only.txt` 两份补上的边界轨迹）。快速层 12 条 10,843 行、中等层 24 条 161,325 行、长时层 3 条 294,366 行（3 副本 120,000 步、5 副本 48,000 步、10 副本 24,000 步）全部逐字节一致，模型的三条不变量零违反；模型扫描 58 条全部保持不变量。`tools/joint_fault_injection.py` 3/3、`tools/v2_fault_injection.py` 3/3、`tools/sync_fault_injection.py` 4/4、`tools/compaction_fault_injection.py` 3/3；`tools/joint_hash_order.py`：快速层与两条全集群压缩轨迹在 5 种 `PYTHONHASHSEED` 下逐字节相同，旧写法被比对抓住；中等层与长时层 27 条轨迹在另两种哈希种子下重新生成，sha256 与记录一致。全部证据由 `tools/regenerate_g05_evidence.sh` 写出（2026-12-24），`evidence/g05/PROVENANCE.txt` 记这一批的代码指纹。
+- 长时层资源（WSL2，AMD Ryzen 7 8845H，三条并行）：引擎 131.1 s / 峰值 52.4 MB、87.7 s / 35.1 MB、329.6 s / 55.8 MB；模型生成加重放 1,264、867、3,355 s，Python 模型决定节奏；进程墙钟 1,396、955、3,685 s；每次事件引擎平均 0.81、1.20、5.43 ms。原始日志、JSON 与校验和在 `evidence/g05/`。
 - 长时层的两处结论：第一次“3 副本 × 120,000 步”通过但第 13,000 步后无写入（全部设备同时等待），已作废并修正生成器（`evidence/g05/generator_stall.txt`）；墓碑数量不因压缩而自然有界，长时层因此带全集群压缩并把 5、10 副本的步数定为 48,000 与 24,000（`evidence/g05/tombstone_growth.txt`，RFC §4.2 长轨迹补记）。
 
 ## 0.2.0 — 离线恢复、跨设备同步与历史压缩 (2026-12-21)

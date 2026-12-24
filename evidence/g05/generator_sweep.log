@@ -1,6 +1,7 @@
-[sweep] nodes=10 steps=20000 campaigns=1 seeds 20271221..20271223: 3/3 kept the invariants, local writes per trajectory min 7792 max 8457, 2406 s
-[sweep] nodes=10 steps=4000 campaigns=0 seeds 20271221..20271236: 16/16 kept the invariants, local writes per trajectory min 1320 max 2290, 823 s
-[sweep] nodes=3 steps=20000 campaigns=1 seeds 20264221..20264224: 4/4 kept the invariants, local writes per trajectory min 8197 max 9102, 385 s
-[sweep] nodes=3 steps=4000 campaigns=0 seeds 20264221..20264236: 16/16 kept the invariants, local writes per trajectory min 1501 max 2044, 238 s
-[sweep] nodes=5 steps=20000 campaigns=1 seeds 20266221..20266223: 3/3 kept the invariants, local writes per trajectory min 8212 max 8898, 543 s
-[sweep] nodes=5 steps=4000 campaigns=0 seeds 20266221..20266236: 16/16 kept the invariants, local writes per trajectory min 1501 max 1874, 449 s
+[sweep] nodes=3 steps=4000 campaigns=0 seeds 20264221..20264236: 16/16 kept the invariants, local writes per trajectory min 1501 max 2044, 212 s
+[sweep] nodes=5 steps=4000 campaigns=0 seeds 20266221..20266236: 16/16 kept the invariants, local writes per trajectory min 1501 max 1874, 393 s
+[sweep] nodes=10 steps=4000 campaigns=0 seeds 20271221..20271236: 16/16 kept the invariants, local writes per trajectory min 1320 max 2290, 752 s
+[sweep] nodes=3 steps=20000 campaigns=1 seeds 20264221..20264224: 4/4 kept the invariants, local writes per trajectory min 8197 max 9102, 325 s
+[sweep] nodes=5 steps=20000 campaigns=1 seeds 20266221..20266223: 3/3 kept the invariants, local writes per trajectory min 8212 max 8898, 493 s
+[sweep] nodes=10 steps=20000 campaigns=1 seeds 20271221..20271223: 3/3 kept the invariants, local writes per trajectory min 7792 max 8457, 2356 s
+[verdict] 58/58 trajectories kept the invariants

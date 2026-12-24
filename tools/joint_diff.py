@@ -89,13 +89,15 @@ A seed gives the same trace in any process.  Python walks a set of names in
 an order that changes from process to process, so nothing in the generator
 may depend on it: the devices waiting for their resync are taken in fleet
 order.  `--dump-traces` prints the generated traces instead of running the
-engine; `tools/joint_hash_order.py` generates the fast layer under several
-`PYTHONHASHSEED` values and compares the texts (CI runs it).
+engine; `tools/joint_hash_order.py` generates the fast layer and a short
+campaign trace under several `PYTHONHASHSEED` values and compares the texts
+(CI runs it).
 """
 
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
 import os
 import random
@@ -741,12 +743,6 @@ class Generator:
                   f"{len(self.session(node).board.deleted)}")
         self.stats["expect_tombstones"] += 1
 
-    def expect_tombstones(self, node: str) -> None:
-        # What a compaction left behind is part of its result.
-        self.emit(f"expect-tombstones\t{node}\t"
-                  f"{len(self.session(node).board.deleted)}")
-        self.stats["expect_tombstones"] += 1
-
     # --- checkpoints ------------------------------------------------------
     def checkpoint(self) -> None:
         roll = self.rng.random()
@@ -1092,6 +1088,11 @@ def run_case(cmd: list, seed: int, nodes: int, steps: int, save_dir: Path,
     stats["steps"] = len([line for line in text.split("\n") if line]) - 2
     stats["nodes"] = nodes
     stats["seed"] = seed
+    # The identity of the generated text.  Another process must produce the
+    # same text for the seed (`tools/joint_hash_order.py --layers` compares
+    # these digests across hash seeds); `--trace-digests` prints them without
+    # running the engine.
+    stats["trace_sha256"] = hashlib.sha256(text.encode("utf-8")).hexdigest()
     moon, ref, equal, measured, sizes = compare(text, cmd, work)
     for key, value in measured.items():
         stats[key] = value
@@ -1180,6 +1181,9 @@ def main() -> int:
     ap.add_argument("--keep-going", action="store_true")
     ap.add_argument("--dump-traces", action="store_true",
                     help="print every generated trace and do not run the engine")
+    ap.add_argument("--trace-digests", action="store_true",
+                    help="print nodes, steps, seed, lines and the sha256 of every "
+                         "generated trace instead of running the engine")
     ap.add_argument("--campaigns", type=int, default=None,
                     help="after every N convergence phases, a full phase "
                          "(everyone back, two pull rounds) followed by a "
@@ -1216,9 +1220,15 @@ def main() -> int:
     for nodes, steps, cases in plan:
         for case in range(cases):
             seed = args.seed + nodes * 1000 + case
-            if args.dump_traces:
+            if args.dump_traces or args.trace_digests:
                 text, _stats = generate(seed, nodes, steps, campaign_every)
-                sys.stdout.write(text)
+                if args.dump_traces:
+                    sys.stdout.write(text)
+                else:
+                    print(f"trace\t{nodes}\t{steps}\t{seed}\t"
+                          f"{len([line for line in text.split(chr(10)) if line]) - 2}\t"
+                          f"{hashlib.sha256(text.encode('utf-8')).hexdigest()}",
+                          flush=True)
                 continue
             try:
                 stats = run_case(cmd, seed, nodes, steps, save_dir, work,
@@ -1248,7 +1258,7 @@ def main() -> int:
                     break
         if failures and not args.keep_going:
             break
-    if args.dump_traces:
+    if args.dump_traces or args.trace_digests:
         return 0
     if args.json:
         Path(args.json).write_text(json.dumps(results, indent=1, sort_keys=True),
