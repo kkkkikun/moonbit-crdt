@@ -1,0 +1,50 @@
+# G04-C — the public JS path Session.fromJSON(saved).createCard("test") on a record whose clock line
+# was replaced, 2026-12-25 09:20:27 +0800.  Probe: g04c_probe.mjs (prints what happens, asserts nothing).
+# before: sdk/ exported from 5b20de0 with its SDK bundle rebuilt there; after: the working tree with
+# bash tools/build_sdk.sh.  Node v22.21.0.
+# bundle sha256 before: 6046dcd128877d26d2dd3fd5a2cc4058b0f4b7abd8a5014d89be56f67fc12130
+# bundle sha256 after : 8deab40317bad42a9e2efb570e8f922c2d3623a2acbd02202a0520231b87f279
+
+===== BEFORE (5b20de0) =====
+clock 9223372036854775807
+  createCard("test") -> "alice@-9223372036854775808"
+  record unchanged: false; clock line now: clock -9223372036854775808
+  render: "todo\talice@-9223372036854775808\ttest\t\ntodo\talice@1\tCard\t"
+clock 9223372036854775808
+  createCard("test") -> "alice@2"
+  record unchanged: false; clock line now: clock 2
+  render: "todo\talice@1\tCard\t\ntodo\talice@2\ttest\t"
+clock 18446744073709551617
+  createCard("test") -> "alice@2"
+  record unchanged: false; clock line now: clock 2
+  render: "todo\talice@1\tCard\t\ntodo\talice@2\ttest\t"
+clock -1
+  createCard("test") -> "alice@2"
+  record unchanged: false; clock line now: clock 2
+  render: "todo\talice@1\tCard\t\ntodo\talice@2\ttest\t"
+clock 1234567890123456789012345678901234567890
+  createCard("test") -> "alice@2"
+  record unchanged: false; clock line now: clock 2
+  render: "todo\talice@1\tCard\t\ntodo\talice@2\ttest\t"
+
+===== AFTER (working tree) =====
+clock 9223372036854775807
+  createCard("test") throws Error: moonbit-crdt SDK operation failed: error clock exhausted: the logical clock is at the largest Int64 and this writer has no later time
+  record unchanged: true; clock line now: clock 9223372036854775807
+  render: "todo\talice@1\tCard\t"
+clock 9223372036854775808
+  createCard("test") throws Error: moonbit-crdt SDK operation failed: error undecodable record
+  record unchanged: true; clock line now: clock 9223372036854775808
+  render: ""
+clock 18446744073709551617
+  createCard("test") throws Error: moonbit-crdt SDK operation failed: error undecodable record
+  record unchanged: true; clock line now: clock 18446744073709551617
+  render: ""
+clock -1
+  createCard("test") throws Error: moonbit-crdt SDK operation failed: error undecodable record
+  record unchanged: true; clock line now: clock -1
+  render: ""
+clock 1234567890123456789012345678901234567890
+  createCard("test") throws Error: moonbit-crdt SDK operation failed: error undecodable record
+  record unchanged: true; clock line now: clock 1234567890123456789012345678901234567890
+  render: ""

@@ -261,11 +261,12 @@ fn Session::history_has_gap(self : Session, n : Int64) -> Bool {
     return n < self.history_floor
   }
   // No floor is known: nothing was trimmed in this session, or a host
-  // restored the log.  Judge by the first retained entry, as before.
+  // restored the log.  Judge by the first retained entry, as before.  The
+  // subtraction keeps the largest watermark from wrapping `n + 1` (G04-C).
   if self.history.length() == 0 {
     return true
   }
-  self.history[0].seq > n + 1L
+  self.history[0].seq - 1L > n
 }
 
 ///|

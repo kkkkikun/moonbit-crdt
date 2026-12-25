@@ -220,7 +220,14 @@ fn joint_step(joint : Joint, index : Int, parts : Array[String]) -> String {
       None => return "unknown-node"
       Some(session) => {
         let id = session.create_card(parts[2], parts[3])
-        joint.out.push("create\t" + parts[1] + "\t" + id)
+        if id == "" {
+          // G04-C: the writer has no number left.  The write is logged as
+          // refused, like any other the engine did not make — never as a
+          // card with an empty id.
+          joint.out.push("rejected\tcreate\t" + parts[1] + "\t" + parts[2])
+        } else {
+          joint.out.push("create\t" + parts[1] + "\t" + id)
+        }
       }
     }
   } else if verb == "rename" || verb == "move" || verb == "tag" || verb == "untag" {
@@ -1066,32 +1073,29 @@ fn joint_fields(line : String) -> Array[String] {
 }
 
 ///|
+/// A non-negative decimal integer that fits an `Int64`, or `None` for
+/// anything else — a clock, a floor or a count of the joint trace, read the
+/// way the engine's own formats read one (G04-C).  This used to wrap around
+/// past the largest Int64 and to take a negative clock; such a number now
+/// stops the replay with the event's own refusal code.
 fn joint_i64(text : String) -> Int64? {
   let units = text.code_units()
   if units.length() == 0 {
     return None
   }
   let mut i = 0
-  let mut negative = false
-  if units[0] == 45 {
-    negative = true
-    i = 1
-  }
-  if i >= units.length() {
-    return None
-  }
   let mut value = 0L
   while i < units.length() {
     let d = units[i]
     if d < 48 || d > 57 {
       return None
     }
-    value = value * 10L + (d.to_int64() - 48L)
+    let add = d.to_int64() - 48L
+    if value > (9223372036854775807L - add) / 10L {
+      return None
+    }
+    value = value * 10L + add
     i = i + 1
   }
-  if negative {
-    Some(-value)
-  } else {
-    Some(value)
-  }
+  Some(value)
 }

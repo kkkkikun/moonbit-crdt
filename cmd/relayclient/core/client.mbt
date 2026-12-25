@@ -218,6 +218,9 @@ async fn run_loop(
           ExecOutcome::Render => on_output(state.val.render())
           ExecOutcome::Quit => return false
           ExecOutcome::Nothing => ()
+          // G04-C: said, and nothing saved — the stored envelope is the one
+          // the client started from.
+          ExecOutcome::Refused(reason) => on_output("not saved: " + reason)
         }
       }
       Poll::Eof => return false

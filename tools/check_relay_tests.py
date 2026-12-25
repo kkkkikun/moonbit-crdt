@@ -2,7 +2,8 @@
 # -*- coding: utf-8 -*-
 """check_relay_tests.py — the native suites' gate.
 
-The relay (S2-2) and the joint-fault trace engine (G05) are native-only
+The relay (S2-2), the joint-fault trace engine (G05) and the relay client's
+state model (S2-3, gated since G04-C) are native-only
 (``supported_targets = "-all+native"`` in their packages), so their tests
 never run under the default wasm-gc ``moon test`` and are not part of the
 count asserted by ``check_consistency.py``.  This script is their counterpart
@@ -14,8 +15,10 @@ Usage::
 
     python3 tools/check_relay_tests.py                    # relay suite itself
     python3 tools/check_relay_tests.py --suite stress     # joint-fault engine
+    python3 tools/check_relay_tests.py --suite relayclient  # relay client state
     python3 tools/check_relay_tests.py --test-log PATH    # check a saved log
     python3 tools/check_relay_tests.py --suite stress --test-log PATH
+    python3 tools/check_relay_tests.py --suite relayclient --test-log PATH
 
 Exit codes::
 
@@ -34,7 +37,8 @@ from pathlib import Path
 
 # The single source of truth for how many tests each native suite has.
 RELAY_EXPECTED_TESTS = 12
-STRESS_EXPECTED_TESTS = 10
+STRESS_EXPECTED_TESTS = 11
+RELAYCLIENT_EXPECTED_TESTS = 11
 
 # "Total tests: 12, passed: 12, failed: 0." — the way `moon test` declares one.
 SUMMARY_RE = re.compile(r"Total tests:\s*(\d+),\s*passed:\s*(\d+),\s*failed:\s*(\d+)")
@@ -51,6 +55,12 @@ SUITES = {
         "expected": STRESS_EXPECTED_TESTS,
         "package": "cmd/stress/core",
         "constant": "STRESS_EXPECTED_TESTS",
+    },
+    "relayclient": {
+        "label": "relay client",
+        "expected": RELAYCLIENT_EXPECTED_TESTS,
+        "package": "cmd/relayclient/core",
+        "constant": "RELAYCLIENT_EXPECTED_TESTS",
     },
 }
 RELAY_TEST_CMD = ["moon", "test", "--target", "native", "cmd/relay/core"]

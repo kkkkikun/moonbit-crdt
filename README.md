@@ -87,6 +87,24 @@ The 0.2.0 cycle layers three more pieces on top of the board:
   rounding, and the `raw` text API keeps every digit.
   `sdk/examples/special_names_flow.js` pins both down and runs as part of
   `compact.mjs` and `compact.html`.
+* **A writer that has run out of numbers** (G04-C): the logical clock, every
+  sequence number and every count is a non-negative `Int64`, and nothing
+  reads one with wrap-around any more — a record, snapshot, reply or trace
+  whose clock is negative or beyond `Int64` is refused as malformed.  The
+  largest clock is a legal state: it reads, exports and still receives, and
+  every own write is refused.  The checked writes say why —
+  `try_create_card`, `try_rename_card`, `try_move_card`, `try_add_tag`,
+  `try_remove_tag` and `try_delete_card` return
+  `Result[_, WriteRefusal]` (`ClockExhausted`, `ClockInvalid`,
+  `CounterExhausted`, `MissingCard`, `DeletedCard`) — and the 0.2.0 writes
+  keep their signatures and answer `""` or `false`.  Nothing is reset,
+  renamed or dropped to keep a device writing: the browser host and the
+  relay client leave a stored record they cannot read exactly as it is and
+  say so, and the JS SDK throws
+  `moonbit-crdt SDK operation failed: error clock exhausted: …` with the
+  stored state untouched.  `sdk/examples/clock_flow.js` walks the public
+  path and runs as part of `compact.mjs` and `compact.html`;
+  `moon run cmd/certify` shows the MoonBit side.
 * **Recovery trace replay** (F02): `moonboard-trace-v2` adds `certify`,
   `compact`, `sync` and field/count checkpoints; the replay records the trace
   version, the certified barrier, why a peer fell back (`no-progress`,
@@ -137,6 +155,7 @@ bash tools/build_sdk.sh
 node sdk/examples/minimal.mjs   # Node example; sdk/examples/minimal.html runs in a browser
 node sdk/examples/compact.mjs   # G04: refused without a confirmation, reclaimed with one, old-backup recovery;
                                 # G04-B: writer names a plain object cannot hold, sequence numbers beyond 2^53
+                                # G04-C: a writer out of numbers refuses by name; a saved clock outside Int64 is not read
                                 # sdk/examples/compact.html runs the same flows in a browser
 
 # 2c. the three proposal scenarios as one executable (S4-2, quoted on the doc site)
@@ -163,11 +182,13 @@ bash tools/ecosystem_compare.sh
 moon test --target js cmd/web/entry
 moon test --target js cmd/sdk/core
 
-# 3. run the test suite (117 tests: 46 unit + 10 property + 61 regression)
+# 3. run the test suite (132 tests: 46 unit + 10 property + 76 regression)
 moon test
 
-# 3c. the relay suite (S2-2, native target; gated by tools/check_relay_tests.py)
-python3 tools/check_relay_tests.py
+# 3c. the native suites (gated by tools/check_relay_tests.py, count asserted)
+python3 tools/check_relay_tests.py                    # relay (S2-2)
+python3 tools/check_relay_tests.py --suite stress     # joint-fault trace engine (G05)
+python3 tools/check_relay_tests.py --suite relayclient  # relay client state model (S2-3, G04-C)
 
 # 3b. candidate source archive + empty-directory install check (B05/H10)
 bash tools/make_candidate.sh --commit HEAD   # explicit commit; fixed metadata + manifest + .sha256
@@ -353,7 +374,7 @@ Total tests: 33, passed: 33, failed: 0.
 ```
 
 (That run predates the three regression tests added by the fourth review —
-**33 was the count at that time**; the current suite has **117**, and the number
+**33 was the count at that time**; the current suite has **132**, and the number
 in `evidence/moon_test.log` is the one that describes the current tree.)
 
 The last two lines matter more than the first one: the coverage report and the
@@ -373,8 +394,8 @@ drift from this document.
 
 ### 4.1 Unit tests — `crdt_test.mbt`
 
-Concrete semantics of every operation, pinned down one by one — **117 tests in
-total** (46 unit, 10 property, 61 regression).  `crdt_test.mbt` covers the four
+Concrete semantics of every operation, pinned down one by one — **132 tests in
+total** (46 unit, 10 property, 76 regression).  `crdt_test.mbt` covers the four
 primitives; `board_test.mbt` covers the v0.2 session, card merge, tags,
 deletion, snapshot v1, restart and clone paths (A02–A06) plus the B04
 application trace replay; `sync_test.mbt` covers C02 incremental sync
@@ -405,6 +426,18 @@ it does not (a member that received the card by a pushed snapshot has no
 progress for its creator) is kept, so a backup taken before the deletion
 cannot resurrect the card after the compaction, while a tombstone whose
 creation is covered is reclaimed and the stale pre-barrier copy is dropped;
+`integer_safety_test.mbt` covers G04-C: every number the engine reads is a
+non-negative `Int64` (a local record's clock from 0 to the largest, anything
+else refused as malformed; a sync request with an out-of-range watermark is a
+bad request; a reply, a v2 snapshot or a change log carrying a negative or
+wrapped number is refused or ignored; a negative barrier entry or confirmed
+progress is refused by name; a tag counter at the largest `Int64` refuses one
+more tag), the largest clock reads and exports while every write fails and
+every stored artifact stays as it was, one below it issues the largest time
+exactly once, legal clocks around 2^53 save and restart without losing a
+digit, the checked writes name their refusal while the 0.2.0 ones answer `""`
+or `false`, and the replay engine refuses a negative or out-of-range start
+clock;
 `certify_test.mbt` covers F01 host certification: a fully confirmed room
 authorizes a barrier that reclaims the observed delete, a stale member report
 keeps the tombstone, a missing member or an unknown/legacy adapter refuses
@@ -881,8 +914,8 @@ A triple whose category names are **outside** the whitelist
 sentence it happens to sit in:
 
 * **sum == the declared count → it is a compliant statement, not an error.**
-  "The 117 tests are organised as 46 unit suites, 10 property suites and 61
-  regression suites." adds up to 117, so the gate leaves it alone even though
+  "The 132 tests are organised as 46 unit suites, 10 property suites and 76
+  regression suites." adds up to 132, so the gate leaves it alone even though
   the category names are not on the whitelist;
 * **sum ≠ the declared count → it is a contradicting breakdown, and it is
   reported.** The scope of that rule is stated exactly, because it is bounded:
@@ -1186,6 +1219,7 @@ moonbit-crdt/
 ├── history_floor_test.mbt       F04 history floor: trimmed logs are judged by their floor; G05 lost log
 ├── reacquire_test.mbt           G05 re-acquired own operations raise the watermark and the floor
 ├── reclaim_test.mbt             G05 a tombstone is reclaimed only when the barrier covers the card's creation too
+├── integer_safety_test.mbt      G04-C non-negative Int64 everywhere, the largest clock, checked writes
 ├── growth_test.mbt              F04 log-only trimming and the tombstone metric
 ├── upgrade_test.mbt             D01 upgrade matrix incl. the real published 0.1.0 snapshot
 ├── crdt_bench_test.mbt          benchmarks
@@ -1200,7 +1234,7 @@ moonbit-crdt/
 ├── cmd/sync/                    incremental → full fallback → incremental demo (C02/C04)
 ├── cmd/certify/                 host certification + old-backup recovery demo (F01)
 ├── cmd/relay/                   forwarding-only WebSocket relay, native only (S2)
-├── cmd/relayclient/             CLI relay client with --record and render (S2-3)
+├── cmd/relayclient/             CLI relay client with --record and render (S2-3); keeps an unreadable record file (G04-C)
 ├── cmd/replay/                  replay engine used by the differential harness
 ├── cmd/trace/                   replays a trace artefact; v1 (B04) and v2 recovery (F02)
 ├── cmd/loads/                   C01 full-state baselines + S3-5 compaction benchmarks
@@ -1254,7 +1288,7 @@ moonbit-crdt/
 │   ├── sdk_smoke.cjs            browser smoke for the SDK example pages (minimal + G04 compaction; CI, headless Chrome)
 │   ├── build_web.sh             builds cmd/web into web/app.js (B01)
 │   ├── web_smoke.cjs            browser smoke for the board host (B01–B03, S1-4, G04 certify panel)
-│   ├── check_relay_tests.py     gates the relay and joint-fault engine suite test counts (S2-2, G05)
+│   ├── check_relay_tests.py     gates the relay, joint-fault engine and relay client suite test counts (S2-2, G05, G04-C)
 │   ├── reference_v2.py          independent model of the board session and of the joint-fault trace (G03, G05)
 │   ├── v2_diff.py               seeded v2 session differential + shrinking (G03)
 │   ├── joint_diff.py            G05 seeded joint-fault generator: model-stated checkpoints, invariants, layers

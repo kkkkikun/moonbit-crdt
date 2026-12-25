@@ -1,0 +1,108 @@
+# G04-C — the engine and the independent Python models on traces at the Int64 edge, 2026-12-25 09:12:48 +0800
+# v1: the engine's output (moon run cmd/trace --, size/time lines removed) is diffed against tools/reference_board.py;
+#     a refused trace makes cmd/trace exit 1, so the comparison is done directly.
+# v2 and joint: tools/v2_diff.py and tools/joint_diff.py compare the two sides themselves.
+
+--- v1_neg  (engine rc=1, model rc=0)
+trace:
+    moonboard-trace-v1
+    doc	g04c
+    start	A	-1
+    create	A	Card 1	todo
+verdict: AGREE
+engine output:
+    error	2	bad-clock
+--- v1_over  (engine rc=1, model rc=0)
+trace:
+    moonboard-trace-v1
+    doc	g04c
+    start	A	9223372036854775808
+    create	A	Card 1	todo
+verdict: AGREE
+engine output:
+    error	2	bad-clock
+--- v1_wrap  (engine rc=1, model rc=0)
+trace:
+    moonboard-trace-v1
+    doc	g04c
+    start	A	18446744073709551617
+    create	A	Card 1	todo
+verdict: AGREE
+engine output:
+    error	2	bad-clock
+--- v1_max  (engine rc=1, model rc=0)
+trace:
+    moonboard-trace-v1
+    doc	g04c
+    start	A	9223372036854775807
+    create	A	Card 1	todo
+verdict: AGREE
+engine output:
+    error	3	op-rejected
+--- v1_last  (engine rc=1, model rc=0)
+trace:
+    moonboard-trace-v1
+    doc	g04c
+    start	A	9223372036854775806
+    create	A	Card 1	todo
+    rename	A	A@9223372036854775807	Renamed
+verdict: AGREE
+engine output:
+    error	4	op-rejected
+--- v1_2p53  (engine rc=0, model rc=0)
+trace:
+    moonboard-trace-v1
+    doc	g04c
+    start	A	9007199254740992
+    start	B	0
+    create	A	Card 1	todo
+    create	B	From B	todo
+    deliver	B	A
+    deliver	A	B
+verdict: AGREE
+engine output:
+    doc	g04c
+    node	A	9007199254740993
+    view	A
+    todo	A@9007199254740993	Card 1	
+    todo	B@1	From B	
+    node	B	9007199254740993
+    view	B
+    todo	A@9007199254740993	Card 1	
+    todo	B@1	From B	
+[ok] /tmp/g04c_traces/v2_neg.txt: MoonBit and the Python v2 model agree
+[ok] /tmp/g04c_traces/v2_over.txt: MoonBit and the Python v2 model agree
+[ok] /tmp/g04c_traces/v2_wrap.txt: MoonBit and the Python v2 model agree
+[ok] /tmp/g04c_traces/v2_max.txt: MoonBit and the Python v2 model agree
+[ok] /tmp/g04c_traces/v2_last.txt: MoonBit and the Python v2 model agree
+[ok] /tmp/g04c_traces/v2_2p53.txt: MoonBit and the Python v2 model agree
+[ok] 6 fixed trace(s): MoonBit and the Python v2 model agree
+engine: /home/kikun/Competition/moonbit-crdt/_build/native/release/build/cmd/stress/stress.exe
+[ok] /tmp/g04c_traces/joint_bad_-1.txt: MoonBit and the Python joint model agree (1 lines)
+[ok] /tmp/g04c_traces/joint_bad_9223372036854775808.txt: MoonBit and the Python joint model agree (1 lines)
+[ok] /tmp/g04c_traces/joint_bad_18446744073709551617.txt: MoonBit and the Python joint model agree (1 lines)
+[ok] /tmp/g04c_traces/joint_trim_over.txt: MoonBit and the Python joint model agree (1 lines)
+[ok] /tmp/g04c_traces/joint_count_neg.txt: MoonBit and the Python joint model agree (1 lines)
+[ok] /tmp/g04c_traces/joint_count_wrap.txt: MoonBit and the Python joint model agree (1 lines)
+[ok] /tmp/g04c_traces/joint_max.txt: MoonBit and the Python joint model agree (20 lines)
+--- joint_max (the engine's own event lines)
+    trace	moonboard-trace-v3
+    doc	codes
+    create	A	A@9223372036854775807
+    rejected	create	A	Over
+    rejected	rename	A	A@9223372036854775807
+    rejected	move	A	A@9223372036854775807
+    rejected	tag	A	A@9223372036854775807
+    rejected	delete	A	A@9223372036854775807
+    answer	m1	B	A	v=2	fallback=1	reason=no-progress	changes=0
+    apply	m1	B	fallback=1	regressed=0	dropped=0
+    node	A	9223372036854775807
+    state	A	history=1	tombstones=0	barrier=-
+    progress	A	A:9223372036854775807
+    view	A
+    todo	A@9223372036854775807	Last	
+    node	B	9223372036854775807
+    state	B	history=0	tombstones=0	barrier=-
+    progress	B	A:9223372036854775807
+    view	B
+    todo	A@9223372036854775807	Last	

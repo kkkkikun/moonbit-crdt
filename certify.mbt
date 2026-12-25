@@ -184,6 +184,17 @@ pub fn Session::certify_compaction(
           "adapter capability unknown for member " + report.writer,
         )
     }
+    // A progress number is never negative; a report carrying one is
+    // malformed and would otherwise pass silently as "applied nothing"
+    // (G04-C).
+    for (writer, seq) in report.applied.iter() {
+      if seq < 0L {
+        return CompactionRefused(
+          "member " + report.writer + " reported a negative progress for writer " +
+          writer,
+        )
+      }
+    }
   }
   let known = self.progress_writers()
   for (writer, _) in self.board.compact_barrier().iter() {

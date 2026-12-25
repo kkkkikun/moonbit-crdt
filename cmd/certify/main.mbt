@@ -22,7 +22,11 @@
 ///   exchange is incremental again;
 /// * a device that joined the room after a certification was shown makes the
 ///   same call refuse: the barrier that is applied is always the one certified
-///   on the state as it is (G04-A).
+///   on the state as it is (G04-A);
+/// * a writer that has run out of numbers is refused by name: the checked
+///   writes return the reason, the 0.2.0 writes say the same thing their own
+///   way, the state is unchanged before and after a restart, and a stored
+///   clock outside Int64 is not read (G04-C).
 ///
 /// The command exits 1 on any mismatch.
 
@@ -30,6 +34,19 @@
 fn fail(message : String) -> Unit {
   println("error: " + message)
   @env.exit(1)
+}
+
+///|
+/// G04-C: a write refusal with its name — what a host shows the operator.
+fn refusal_text(refusal : @moonbit-crdt.WriteRefusal) -> String {
+  let name = match refusal {
+    ClockExhausted => "ClockExhausted"
+    ClockInvalid => "ClockInvalid"
+    CounterExhausted => "CounterExhausted"
+    MissingCard => "MissingCard"
+    DeletedCard => "DeletedCard"
+  }
+  name + ": " + refusal.message()
 }
 
 ///|
@@ -386,5 +403,105 @@ fn main {
   }
   println(
     "[ok] a device that joined since the certification was shown makes the same call refuse and change nothing",
+  )
+
+  // 6. A writer that has run out of numbers (G04-C).  The checked writes name
+  //    the refusal; the 0.2.0 writes keep their signatures and answer "" or
+  //    false for it; the state is exactly as it was, before and after a
+  //    restart.  Nothing is reset and no identity changes.
+  println("[mode] a writer at the largest clock")
+  let clock_world = build_demo()
+  let spent_board = match @moonbit-crdt.decode_snapshot(clock_world.a.export_snapshot()) {
+    @moonbit-crdt.SnapshotResult::Decoded(board) => board
+    @moonbit-crdt.SnapshotResult::Failed(_) => {
+      fail("the snapshot did not decode")
+      panic()
+    }
+  }
+  let spent = @moonbit-crdt.Session::start(
+    spent_board,
+    @moonbit-crdt.ReplicaIdentity::new("A", 9223372036854775807L),
+  )
+  let spent_view = spent.view().render()
+  let spent_record = spent.save_local()
+  println("clock \{spent.clock()} cards=\{spent.view().length()}")
+  match spent.try_create_card("X", "todo") {
+    Ok(id) => fail("a card was created at the largest clock: " + id)
+    Err(refusal) => println("try_create_card " + refusal_text(refusal))
+  }
+  match spent.try_rename_card(clock_world.y, "Y2") {
+    Ok(_) => fail("a card was renamed at the largest clock")
+    Err(refusal) => println("try_rename_card " + refusal_text(refusal))
+  }
+  match spent.try_delete_card(clock_world.y) {
+    Ok(_) => fail("a card was deleted at the largest clock")
+    Err(refusal) => println("try_delete_card " + refusal_text(refusal))
+  }
+  // A missing card is named too: it is not a clock problem.
+  match spent.try_rename_card("A@999", "Y") {
+    Ok(_) => fail("a missing card was renamed")
+    Err(refusal) => println("try_rename_card(missing) " + refusal_text(refusal))
+  }
+  // The 0.2.0 writes: same signatures, the same refusal in their own idiom.
+  if spent.create_card("X", "todo") != "" {
+    fail("create_card returned an id at the largest clock")
+  }
+  if spent.rename_card(clock_world.y, "Y2") || spent.delete_card(clock_world.y) {
+    fail("a 0.2.0 write went through at the largest clock")
+  }
+  println("unchecked create_card=\"\" rename_card=false delete_card=false")
+  if spent.view().render() != spent_view ||
+    spent.save_local() != spent_record ||
+    spent.clock() != 9223372036854775807L {
+    fail("a refused write changed the state")
+  }
+  println("view " + spent.view().render())
+  // Restarted from the saved record: it still reads, and is still refused.
+  let resumed_spent = match @moonbit-crdt.decode_local(spent_record).record() {
+    Some(record) => @moonbit-crdt.Session::restore(record)
+    None => {
+      fail("the record at the largest clock did not decode")
+      panic()
+    }
+  }
+  if resumed_spent.view().render() != spent_view {
+    fail("the record at the largest clock reads differently after a restart")
+  }
+  match resumed_spent.try_create_card("X", "todo") {
+    Ok(id) => fail("after a restart a card was created: " + id)
+    Err(refusal) => println("restarted try_create_card " + refusal_text(refusal))
+  }
+  // One below the largest clock: the largest time is issued exactly once.
+  let last = @moonbit-crdt.Session::start(
+    @moonbit-crdt.Board::new("f01"),
+    @moonbit-crdt.ReplicaIdentity::new("E", 9223372036854775806L),
+  )
+  match last.try_create_card("Last", "todo") {
+    Ok(id) =>
+      if id != "E@9223372036854775807" {
+        fail("the largest time was not issued: " + id)
+      }
+    Err(refusal) =>
+      fail("one below the largest clock refused a write: " + refusal.message())
+  }
+  match last.try_create_card("Over", "todo") {
+    Ok(id) => fail("a second write went through: " + id)
+    Err(refusal) =>
+      println("one below: E@9223372036854775807 issued once, then " + refusal_text(refusal))
+  }
+  // A stored clock outside Int64 is not a clock: the record does not decode.
+  let beyond = spent_record.replace(
+    old="clock 9223372036854775807",
+    new="clock 9223372036854775808",
+  )
+  match @moonbit-crdt.decode_local(beyond) {
+    @moonbit-crdt.LocalResult::Restored(_) => fail("a clock beyond Int64 was read")
+    @moonbit-crdt.LocalResult::LocalFailed(e) =>
+      println(
+        "record with clock 9223372036854775808: undecodable (" + e.message() + ")",
+      )
+  }
+  println(
+    "[ok] a writer out of numbers is refused by name and the state is unchanged before and after a restart; a clock outside Int64 is not read",
   )
 }

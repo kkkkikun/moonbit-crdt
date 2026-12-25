@@ -52,6 +52,15 @@
 // transaction that writes — on the stored state and the roster as they are
 // at the click (G04-A) — so a barrier shown a moment ago is never applied as
 // it was shown.
+//
+// G04-C: a stored record that does not decode is never written over.  The
+// engine answers every operation that stores with `error <reason>` for it
+// and says so on the status line where the saved state would be; such a
+// device sends no sync request and answers no peer, so an empty board never
+// poses as its state.  A writer that has run out of numbers gets an explicit
+// `not saved: error clock exhausted: …` instead of an edit that silently
+// never happened.  Nothing here resets a clock, picks a new identity or
+// drops old data to keep a device writing.
 
 (function () {
   const DB_PREFIX = "moonbit-crdt-web-";
@@ -454,11 +463,14 @@
     if (!online) return;
     try {
       const state = await readState();
-      transportSend({
-        kind: "sync-request",
-        from: myWriter,
-        request: globalThis.moonSyncRequest(state.record, fallback, state.progress),
-      });
+      const request = globalThis.moonSyncRequest(state.record, fallback, state.progress);
+      // G04-C: no request from a stored record that does not decode — there
+      // is nothing to ask with.
+      if (request === "") {
+        status("not synced: the stored record cannot be read");
+        return;
+      }
+      transportSend({ kind: "sync-request", from: myWriter, request: request });
     } catch (error) {
       status("transport error: " + error);
     }
@@ -478,6 +490,12 @@
       state.record, fallback, message.request, state.progress, state.history,
       peerV2.has(message.from)
     );
+    // G04-C: a stored record that does not decode answers nothing — never
+    // the empty board a fresh session would hold.
+    if (reply === "") {
+      status("not answered: the stored record cannot be read");
+      return;
+    }
     const payload = { kind: "sync-reply", from: myWriter, to: message.from, reply: reply };
     if (withOwnRequest) {
       payload.request = globalThis.moonSyncRequest(state.record, fallback, state.progress);
@@ -557,6 +575,12 @@
     const reply = globalThis.moonSyncAnswerFor(
       state.record, fallback, request, state.progress, state.history, peerV2.has(from)
     );
+    // G04-C: as in `answerRequest` — nothing is answered from a record that
+    // does not decode.
+    if (reply === "") {
+      status("not answered: the stored record cannot be read");
+      return;
+    }
     transportSend({ kind: "sync-reply", from: myWriter, to: from, reply: reply });
     if (needsPull(request, state, myWriter)) {
       const pull = globalThis.moonSyncRequest(state.record, fallback, state.progress);
@@ -937,7 +961,12 @@
           previous.record, fallback, previous.progress, previous.history, op
         );
         const outcome = parseApplyEnvelope(envelope);
-        if (!outcome.ok) return null;
+        if (!outcome.ok) {
+          // G04-C: the engine's reason — this writer has no number left, or
+          // the stored record does not decode — is what the user has to see.
+          // Throwing abandons the transaction before anything was put.
+          throw new Error(String(outcome.error));
+        }
         return { record: outcome.record, progress: outcome.progress, history: outcome.history };
       });
       globalThis.moonRender(result.next.record, fallback, true);
@@ -946,7 +975,9 @@
     } catch (error) {
       const state = await readState().catch(function () { return { record: "" }; });
       globalThis.moonRender(state.record, fallback, false);
-      status("not saved: " + error);
+      // The engine's reason itself — "not saved: error clock exhausted: …" —
+      // rather than the Error object's "Error: " in front of it.
+      status("not saved: " + (error && error.message ? error.message : error));
     }
   }
 

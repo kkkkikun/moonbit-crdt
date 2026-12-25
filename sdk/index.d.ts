@@ -133,6 +133,13 @@ export interface Diagnostics {
  * A stateful handle on one board document.  Every mutation and sync call
  * updates the stored triple in place; persist it with `toJSON` whenever
  * you need to survive a restart.
+ *
+ * Every write (`createCard` … `removeTag`) throws when the engine refuses it
+ * for a reason this writer cannot fix by retrying (G04-C): this writer has no
+ * number left (`error clock exhausted: …`, `error tag counter exhausted: …`)
+ * or the stored record does not decode (`error undecodable record`).  The
+ * throw comes before anything is taken over, so `toJSON()` still returns
+ * what the session had.
  */
 export declare class Session {
   constructor(doc: string, writer: string);
@@ -149,16 +156,22 @@ export declare class Session {
 
   /** Creates a card and returns its stable id (`writer@time`). */
   createCard(title: string, column?: string): string;
+  /** Throws like `createCard` when this writer has no number left. */
   renameCard(id: string, title: string): void;
+  /** Throws like `createCard` when this writer has no number left. */
   deleteCard(id: string): void;
+  /** Throws like `createCard` when this writer has no number left. */
   moveCard(id: string, column: string): void;
+  /** Throws like `createCard` when the clock or this writer's tag counter is at the largest Int64. */
   addTag(id: string, tag: string): void;
+  /** Throws like `createCard` when this writer has no number left. */
   removeTag(id: string, tag: string): void;
 
-  /** One `column\tid\ttitle\ttags` line per visible card. */
+  /** One `column\tid\ttitle\ttags` line per visible card; "" for an undecodable record. */
   render(): string;
+  /** Visible cards; 0 for an undecodable record. */
   cardCount(): number;
-  /** The exchangeable snapshot (v1) another replica can merge. */
+  /** The exchangeable snapshot (v1) another replica can merge; "" for an undecodable record. */
   snapshot(): string;
   /** The v2 exchangeable snapshot: carries the barrier and tombstone writers. */
   snapshotV2(): string;
@@ -231,7 +244,15 @@ export declare class Session {
 
   /** The stored triple, for persistence across restarts. */
   toJSON(): StoredSession;
-  /** Restores a session from a previously stored triple. */
+  /**
+   * Restores a session from a previously stored triple.  The triple is taken
+   * as it is and checked when it is used: `diagnostics()` and every write
+   * throw for a record that does not decode (G04-C — a clock that is
+   * negative or beyond Int64, a truncated file), and nothing overwrites it.
+   * `render()`, `cardCount()` and `snapshot()` answer for an empty board in
+   * that case, as in 0.2.0: they are no proof that the record was read.  A
+   * record at the largest clock decodes and exports; its writes throw.
+   */
   static fromJSON(stored: StoredSession): Session;
 }
 
@@ -243,10 +264,14 @@ export declare const CAPABILITIES: readonly AdapterCapability[];
  * is pure over the record/progress/history triple and returns an envelope:
  * mutations return `ok\n[card <id>\n]<progress>history <payload>\nrecord\n<record>`,
  * `syncApply` returns `ok\n<progress>record\n<record>` or `error <reason>\n`.
- * Prefer the `Session` class unless you store the triple yourself.
+ * A write this writer has no number left for (G04-C), or any write on a
+ * record that does not decode, returns `error <reason>\n` alone: keep the
+ * triple as it is.  Prefer the `Session` class unless you store the triple
+ * yourself.
  */
 export declare const raw: {
   newSession(doc: string, writer: string): string;
+  /** `error undecodable record` or `error clock exhausted: …` alone when the write is refused (G04-C). */
   create(
     record: string,
     progress: string,
@@ -254,6 +279,7 @@ export declare const raw: {
     title: string,
     column: string,
   ): string;
+  /** Refusals as for `create`. */
   rename(
     record: string,
     progress: string,
@@ -261,7 +287,9 @@ export declare const raw: {
     id: string,
     title: string,
   ): string;
+  /** Refusals as for `create`. */
   delete(record: string, progress: string, history: string, id: string): string;
+  /** Refusals as for `create`. */
   moveCard(
     record: string,
     progress: string,
@@ -269,6 +297,7 @@ export declare const raw: {
     id: string,
     column: string,
   ): string;
+  /** Refusals as for `create`, plus `error tag counter exhausted: …`. */
   addTag(
     record: string,
     progress: string,
@@ -276,6 +305,7 @@ export declare const raw: {
     id: string,
     tag: string,
   ): string;
+  /** Refusals as for `create`. */
   removeTag(
     record: string,
     progress: string,
@@ -283,10 +313,15 @@ export declare const raw: {
     id: string,
     tag: string,
   ): string;
+  /** Visible cards, or "" for an undecodable record. */
   render(record: string): string;
+  /** Visible cards, or 0 for an undecodable record. */
   cardCount(record: string): number;
+  /** v1 exchange snapshot, or "" for an undecodable record. */
   snapshot(record: string): string;
+  /** Sync request, or "" for an undecodable record. */
   syncRequest(record: string, progress: string): string;
+  /** Sync reply, or "" for an undecodable record. */
   syncAnswer(record: string, progress: string, history: string, request: string): string;
   syncApply(record: string, progress: string, reply: string): string;
 

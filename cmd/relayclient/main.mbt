@@ -14,7 +14,11 @@
 /// buttons), `sync` (broadcast a request now), `render`, `quit`.  With
 /// `--record <file>` the state envelope is loaded at start and saved after
 /// every change, so a restarted replica keeps its change log and answers
-/// incrementally.  The run ends on stdin EOF or `quit`; with `--linger ms`
+/// incrementally.  A record file that cannot be read is left as it is and
+/// the client refuses to start (G04-C): it never saves a fresh board over a
+/// stored one, and a writer with no number left is told so on `add`,
+/// `rename` and `move` instead of being ignored.  The run ends on stdin EOF
+/// or `quit`; with `--linger ms`
 /// it also restarts after each quiet period (reconnect + rejoin + resync),
 /// which keeps a scripted client alive long enough for a peer to exchange.
 
@@ -63,8 +67,10 @@ fn parse_options(args : Array[String]) -> Options {
         }
         "--linger" => {
           match @clientcore.parse_i64(args[i + 1]) {
-            Some(v) => linger = v.to_int()
-            None => println("--linger expects milliseconds, ignored")
+            // G04-C: a duration is a non-negative count of milliseconds that
+            // fits an `Int`; anything else is ignored, not wrapped.
+            Some(v) if v >= 0L && v <= 2147483647L => linger = v.to_int()
+            _ => println("--linger expects milliseconds, ignored")
           }
           i = i + 1
         }
@@ -92,6 +98,18 @@ async fn load_record(path : String) -> String {
 async fn main {
   let opts = parse_options(@env.args())
   let record = load_record(opts.record)
+  // G04-C: a stored record that does not decode is kept as it is.  This
+  // client saves over the file after every change, so it refuses to start
+  // rather than write a fresh board over it; nothing is reset, renamed or
+  // dropped to keep the replica writing.
+  let refusal = @clientcore.record_refusal(record)
+  if refusal != "" {
+    println(
+      "relay client: the record file \{opts.record} cannot be read: \{refusal}",
+    )
+    println("relay client: it was left as it is, nothing was saved over it")
+    return
+  }
   let state = Ref(@clientcore.ClientState::from_envelope(opts.room, opts.peer, record))
   println(
     "relay client \{state.val.writer()} -> ws://\{opts.addr}/ws (room \{opts.room})",

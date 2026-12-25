@@ -13,7 +13,7 @@ moon run cmd/board   # 离线看板：编辑 -> 保存 -> 重启 -> 交换 -> �
 moon run cmd/sync    # 增量 -> 全量回退 -> 恢复增量（C02/C04）
 ```
 
-`moon test` 应输出 `Total tests: 117, passed: 117, failed: 0.`（46 unit + 10 property + 61 regression）。四个验收故事对应以下测试，测试名可以在 `board_test.mbt` 中直接搜索：
+`moon test` 应输出 `Total tests: 132, passed: 132, failed: 0.`（46 unit + 10 property + 76 regression）。四个验收故事对应以下测试，测试名可以在 `board_test.mbt` 中直接搜索：
 
 | 故事 | 测试名 | 要看到的具体数据 |
 |---|---|---|
@@ -210,6 +210,12 @@ B03 部分：`node-a`/`node-b` 断线期间各加一张卡，彼此不可见；�
 [ok] incremental smoke: incremental reply / duplicate / out-of-order / history-gap fallback / incremental again
 ```
 
+整数边界（G04-C，实测于 2026-12-25）：把某个写者已存记录里的 `clock` 行改成 Int64 最大值 `9223372036854775807` 再刷新——状态栏照常显示 `saved locally (writer g04c-spent, clock 9223372036854775807)`、卡片还在；点 **Add card** / **Rename** / **Move** 得到 `not saved: error clock exhausted: the logical clock is at the largest Int64 and this writer has no later time`，存储记录逐字节不变，写者身份不变，再刷新仍然如此。把 `clock` 行改成 `9223372036854775808`（Int64 最大值加一，修复前被回绕读成很小的时钟）再刷新——状态栏显示 `the stored record cannot be read: undecodable record (snapshot is truncated or malformed); it has been left as it is, nothing was written over it`，看板不显示成“空看板已保存”；点 **Add card** 得到 `not saved: error undecodable record (snapshot is truncated or malformed)`，记录同样逐字节不变。输出：
+
+```text
+[ok] integer smoke: the largest clock reads after a restart and refuses Add, Rename and Move by name; a stored clock beyond Int64 is reported and never written over
+```
+
 ## 4. 应用轨迹重放（B04）
 
 浏览器页面底部的 `Download operations & delivery trace` 下载一份 `moonboard-trace-v1` 文本（操作与快照投递），并在页面上显示 MoonBit 重放出的预期视图。同一轨迹可以用命令行重放：
@@ -280,12 +286,14 @@ let _ = a.apply_sync_reply(reply)  // 或直接用 sync_pair(a, b)
 
 | JS 入口 | 作用 |
 |---|---|
-| `moonSyncRequest(record, writer, progress)` | 生成 `moonboard-sync-request-v1` |
-| `moonSyncAnswer(record, writer, request, progress, history)` | 生成 `moonboard-sync-reply-v1`；`history` 是保留变更日志，重建会话后先恢复再回答，避免每次全量回退 |
+| `moonSyncRequest(record, writer, progress)` | 生成 `moonboard-sync-request-v1`；存储记录无法解码时返回空串，宿主不发送 |
+| `moonSyncAnswer(record, writer, request, progress, history)` | 生成 `moonboard-sync-reply-v1`；`history` 是保留变更日志，重建会话后先恢复再回答，避免每次全量回退；存储记录无法解码时返回空串 |
 | `moonSyncApply(record, writer, reply, progress)` | 应用回复；成功时返回 `ok`、`progress <writer> <seq>` 行、`record` 行与本机记录；失败时只返回 `error <原因>`，宿主保持原记录与进度 |
 | `moonSyncSeen(record, writer, peer, progress)` | 读取对某个 writer 已应用的序号 |
 
 `progress` 与 `history` 是宿主与记录同事务保存的进度块与保留变更日志（`progress` 每行 `progress <writer> <seq>`，`history` 单行转义载荷；日志被裁剪后载荷多一行可选的 `floor <seq>`，崩溃后只从记录恢复的会话再写一行可选的 `lost <seq>`（自身序号到此为止不在日志里，G05），旧版读取方忽略它们）。`moonMutateState` 返回与 `moonSyncApply` 相同的信封，并在进度行与 `record` 之间多一行 `history <payload>`，两个信封由同一个宿主解析器处理。入口逻辑在 `cmd/web/entry`，测试用 `moon test --target js cmd/web/entry` 运行。
+
+存储记录读不出来时（G04-C）：非空记录无法解码，引擎不再悄悄换一个新会话——`moonMutateState`、`moonSyncApply`、`moonSyncApplyReport`、`moonCompact`、`moonTrimHistory`、`moonImportSnapshot` 返回 `error undecodable record (<原因>)`，`moonCertifyAndCompact` 与 `moonCertify` 返回 `refused undecodable record (<原因>)`，只读的 `moonDiagnostics` / `moonCandidate` / `moonDeviceReport` 返回同样的 `error …` 行，`moonSyncRequest` / `moonSyncAnswer` / `moonSyncAnswerFor` / `moonSnapshot` / `moonSnapshotV2` 返回空串；`moonRender` 在状态栏写明记录无法读取、原样保留。宿主因此既不覆盖这份记录，也不拿一个空看板去应答对端。写者编号用尽时（本机时钟已是 Int64 最大值）`moonMutateState` 返回 `error clock exhausted: the logical clock is at the largest Int64 and this writer has no later time`，页面显示 `not saved: error clock exhausted: …`。
 
 ## 9. WebSocket relay（S2-2）
 
@@ -323,20 +331,24 @@ moon run --target native cmd/relayclient -- --addr ws://127.0.0.1:18090/ws \
   --room web-board --peer cli-a --token dev
 # 断线按 RFC §5 退避重连；--record <文件> 落盘信封（进度 + 变更历史 + 快照），
 # 重启后从记录恢复，增量应答而不是全量回退。
+# 记录文件读不出来时（G04-C）客户端拒绝启动并原样保留该文件，不会用新看板把它覆盖掉；
+# 写者编号用尽时 add / rename / move 输出 not saved: clock exhausted: …
 ```
 
 验收入口：
 
 ```bash
-# 1. CLI 客户端测试（7 条，native 目标）
-moon test --target native cmd/relayclient/core
-# 2. relay 门禁（12 条）与一致性门禁（61 条，默认 wasm-gc）不变
+# 1. CLI 客户端测试（11 条，native 目标；数量由 tools/check_relay_tests.py 断言）
+python3 tools/check_relay_tests.py --suite relayclient
+# 2. relay 门禁（12 条）与一致性门禁（默认 wasm-gc，数量见 README）不变
 python3 tools/check_relay_tests.py && python3 tools/check_consistency.py
-# 3. 浏览器 relay 烟测（四段 [ok]，含被动读者收敛与交换终止）
+# 3. 浏览器 relay 烟测（五段 [ok]，含被动读者收敛、交换终止与写者叫 __proto__）
 NODE_PATH=<playwright-core-node_modules> node tools/web_relay_smoke.cjs http://localhost:8765 "<chrome.exe>"
-# 4. BroadcastChannel 回归烟测（四段 [ok]）
+# 4. BroadcastChannel 回归烟测（七段 [ok]，含 G04-C 的 integer smoke）
 NODE_PATH=<playwright-core-node_modules> node tools/web_smoke.cjs http://localhost:8765 "<chrome.exe>"
 ```
+
+记录文件的恢复路径（G04-C，实测于 2026-12-25）：客户端先正常写入一份 `--record` 文件，把其中记录的 `clock` 行改成 `9223372036854775808` 后带 `add` 再次启动——输出 `relay client: the record file <文件> cannot be read: undecodable record (snapshot is truncated or malformed)` 与 `relay client: it was left as it is, nothing was saved over it`，文件逐字节不变（修复前：按 `clock 1` 启动，`add` 得到 `cli-…@2`，文件被覆盖成 `clock 2`）。
 
 `web_relay_smoke.cjs` 需要本机先起 relay（127.0.0.1:18090）与静态服务；CLI 真 relay 烟测步骤见 `docs/TASKS.md` E02 下 #12 的进展记录。
 
@@ -350,12 +362,14 @@ bash tools/build_sdk.sh
 node sdk/examples/minimal.mjs
 node sdk/examples/compact.mjs          # sdk/examples/compact.html 在浏览器里跑同一流程；
                                        # 末尾还跑 special_names_flow.js：特殊写者名与数值边界（G04-B）
+                                       # 以及 clock_flow.js：编号用尽的写者与 Int64 之外的时钟（G04-C）
 
 # 2. 契约本身：浏览器入口包与 SDK 核心包（js 目标，数量由 CI 断言）
 moon test --target js cmd/web/entry    # 19
-moon test --target js cmd/sdk/core     # 17
+moon test --target js cmd/sdk/core     # 20
 
-# 3. 浏览器：压缩面板与认证冒烟（原五段 + certify smoke，含 G04-A 的“预览后加入设备”回归）、SDK 两页冒烟
+# 3. 浏览器：压缩面板与认证冒烟（七段 [ok]：原五段 + certify smoke，含 G04-A 的“预览后加入设备”回归，
+#    + integer smoke，G04-C）、SDK 两页冒烟（compact 页以 G04-C 的 clock boundaries 行结束）
 bash tools/build_web.sh
 python3 -m http.server 8765 --bind 127.0.0.1 --directory web &
 python3 -m http.server 8766 --bind 127.0.0.1 --directory sdk &
@@ -401,6 +415,43 @@ const applied = dana.applySyncReport(alice.answerSync(dana.syncRequest()));
 ```
 
 写者名与数值边界（G04-B）：引擎接受的任何写者名都可用，`__proto__`、`constructor`、`toString`、`hasOwnProperty` 也一样——SDK 返回的 `progress`、`barrier`、`compactionCandidate()` 都是没有原型的对象，这类名字是普通键，缺席的写者读出来是 `undefined`；用 `Object.keys`、`Object.entries` 或 `Object.hasOwn` 读，它们没有 `hasOwnProperty` 方法。要把这样的名字*传进去*，用 `Object.fromEntries([["__proto__", 2]])` 或 `JSON.parse('{"__proto__": 2}')` 构造对象，对象字面量放不下 `__proto__` 键。序列号与时钟在引擎里是 Int64，SDK 只在它们是安全整数（不超过 `Number.MAX_SAFE_INTEGER`，2^53 − 1）时给出 JS Number，再大就抛 `RangeError` 而不是舍入；这样的值从 `raw.diagnostics` / `raw.certify` / `raw.certifyAndCompact` 的文本读，以 `bigint` 或数字字符串传回去。输入方向同理：`trimHistory(9007199254740993n)` 精确，`trimHistory(2 ** 53)` 抛错。
+
+整数与逻辑时钟（G04-C）：引擎读的每一个数字——时钟、序号、计数——都是非负的 Int64，再没有回绕：记录、快照、应答或 trace 里的时钟是负数或超出 Int64 时，按格式损坏拒绝。Int64 最大值 `9223372036854775807` 是合法状态：读得到、导得出、照样收到对端的卡片，但自己的每一次写入都被拒绝。公开签名保持 0.2.0 不变：`create_card` 等被拒绝时返回 `""` / `false`；新增的 checked 写入返回原因。修复前的公开 SDK 路径 `Session.fromJSON(saved).createCard("test")`：高级规划者以空看板记录复现，时钟 `9223372036854775807` / `9223372036854775808` / `18446744073709551617` 分别得到 `alice@-9223372036854775808`、`alice@1`、`alice@2`；实施者以已有一张卡 `alice@1` 的记录复现，得到 `alice@-9223372036854775808`（记录里的时钟被写成 `-9223372036854775808`）、`alice@2`、`alice@2`——都与早先发出的编号撞号。修复后三种输入都在写入处抛错，`toJSON()` 与保存前逐字节相同。
+
+MoonBit（可运行示例：`moon run cmd/certify` 末段）：
+
+```moonbit
+// 写不进去时拿到原因（G04-C）。0.2.0 的 create_card 等签名不变：被拒绝时返回 "" / false
+match session.try_create_card("标题", "todo") {
+  Ok(id) => println("created \{id}")
+  Err(refusal) =>
+    match refusal {
+      ClockExhausted => println("时钟已是 Int64 最大值：交给人决定，引擎不自动重置")
+      ClockInvalid => ()      // 以负时钟构造的会话：不写负数时间
+      CounterExhausted => ()  // try_add_tag：本写者的标签计数已是 Int64 最大值
+      MissingCard => ()       // try_rename_card / try_move_card / try_*_tag / try_delete_card：卡片不存在
+      DeletedCard => ()       // 卡片已删除
+    }
+}
+```
+
+JavaScript / TypeScript（Node 与浏览器共用的流程：`sdk/examples/clock_flow.js`）：
+
+```js
+// 写者编号用尽：本机记录的时钟已是 Int64 最大值时，看板照常读出、导出，对端的卡片照常收到，
+// 但每一次自己的写入都抛错，toJSON() 仍是原来的三段。引擎不重置时钟、不改写者身份、不丢旧数据。
+const spent = Session.fromJSON(savedAt("9223372036854775807"));
+try {
+  spent.createCard("test");
+} catch (error) {
+  console.log(error.message);
+  // "moonbit-crdt SDK operation failed: error clock exhausted: the logical clock is at the largest Int64 and this writer has no later time"
+}
+// 时钟不在 Int64 内的记录（负数、9223372036854775808、更长的数字串）无法解码：fromJSON 原样接收，
+// 第一次写入同样抛错，消息是 "moonbit-crdt SDK operation failed: error undecodable record"。
+// 此时 render() / cardCount() / snapshot() 按空看板回答（0.2.0 的行为），不能当作“记录读到了”的证据；
+// diagnostics() 抛错。这样的时钟用 raw.diagnostics(record, "", "") 读文本，每一位数字都在。
+```
 
 ## 12. 多副本联合故障压力测试（G05）
 

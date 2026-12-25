@@ -34,6 +34,10 @@ fn split_fields(line : String) -> Array[String] {
 }
 
 ///|
+/// A non-negative decimal integer that fits an `Int64`, or `None` for
+/// anything else.  A number beyond the largest Int64 used to wrap around
+/// here as it did in the engine (G04-C): a `have` or `progress` field
+/// carrying one is now ignored rather than read as a smaller number.
 pub fn parse_i64(text : String) -> Int64? {
   let units = text.code_units()
   if units.length() == 0 {
@@ -46,15 +50,43 @@ pub fn parse_i64(text : String) -> Int64? {
     if digit < 48 || digit > 57 {
       return None
     }
-    value = value * 10L + (digit.to_int64() - 48L)
+    let add = digit.to_int64() - 48L
+    if value > (9223372036854775807L - add) / 10L {
+      return None
+    }
+    value = value * 10L + add
     i = i + 1
   }
   Some(value)
 }
 
 ///|
+/// Why a stored envelope must be left as it is (G04-C): empty when there is
+/// nothing to object to — the file is blank, or its record decodes — and
+/// otherwise what is wrong with it.  A file without the `record` marker is
+/// judged as a whole, so a bare record from an older client still loads and
+/// damaged text is still named.  The executable checks this before it
+/// starts, because it saves over the file after every change.
+pub fn record_refusal(envelope : String) -> String {
+  if envelope.trim() == "" {
+    return ""
+  }
+  let (record, _, _) = parse_envelope(envelope)
+  let stored = if record == "" { envelope } else { record }
+  match @moonbit-crdt.decode_local(stored) {
+    @moonbit-crdt.LocalResult::Restored(_) => ""
+    @moonbit-crdt.LocalResult::LocalFailed(e) =>
+      "undecodable record (" + e.message() + ")"
+  }
+}
+
+///|
 /// Starts a replica.  A non-empty `record` restores the stored session and
-/// its writer wins; otherwise a fresh board starts for `peer`.
+/// its writer wins; otherwise a fresh board starts for `peer`.  A non-empty
+/// record that does not decode also starts a fresh board — the signature
+/// has no way to say otherwise — so anything that saves the state
+/// afterwards must call `record_refusal` first and stop, as the executable
+/// does (G04-C).
 pub fn ClientState::start(room : String, peer : String, record : String) -> ClientState {
   let fresh = fn() -> ClientState {
     {
@@ -258,6 +290,9 @@ pub enum ExecOutcome {
   Render
   Nothing
   Quit
+  /// G04-C: the engine refused the write by name — this writer has no
+  /// number left — and nothing changed; the reason is the engine's.
+  Refused(String)
 }
 
 ///|
@@ -268,25 +303,31 @@ pub impl Show for ExecOutcome with fn to_string(self : ExecOutcome) -> String {
     Render => "Render"
     Nothing => "Nothing"
     Quit => "Quit"
+    Refused(_) => "Refused"
   }
 }
 
 ///|
 /// Executes one command line against the state.  The session is mutated in
 /// place (its internals are shared), so the returned state is the same
-/// value.
+/// value.  The writes go through the checked API (G04-C): a writer with no
+/// number left gets `Refused` with the engine's reason and nothing changes.
 pub fn execute(state : ClientState, line : String) -> (ClientState, ExecOutcome) {
   match parse_command(line) {
     Command::Add => {
       let next = state.session.view().length() + 1
-      let _ = state.session.create_card("Card \{next}", "todo")
-      (state, ExecOutcome::Changed)
+      match state.session.try_create_card("Card \{next}", "todo") {
+        Ok(_) => (state, ExecOutcome::Changed)
+        Err(refusal) => (state, ExecOutcome::Refused(refusal.message()))
+      }
     }
     Command::Rename => {
       let cards = state.session.view().cards()
       if cards.length() > 0 {
-        let _ = state.session.rename_card(cards[0].id(), "Renamed")
-        (state, ExecOutcome::Changed)
+        match state.session.try_rename_card(cards[0].id(), "Renamed") {
+          Ok(_) => (state, ExecOutcome::Changed)
+          Err(refusal) => (state, ExecOutcome::Refused(refusal.message()))
+        }
       } else {
         (state, ExecOutcome::Nothing)
       }
@@ -299,8 +340,10 @@ pub fn execute(state : ClientState, line : String) -> (ClientState, ExecOutcome)
         } else {
           "doing"
         }
-        let _ = state.session.move_card(cards[0].id(), next_column)
-        (state, ExecOutcome::Changed)
+        match state.session.try_move_card(cards[0].id(), next_column) {
+          Ok(_) => (state, ExecOutcome::Changed)
+          Err(refusal) => (state, ExecOutcome::Refused(refusal.message()))
+        }
       } else {
         (state, ExecOutcome::Nothing)
       }

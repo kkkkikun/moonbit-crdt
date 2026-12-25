@@ -11,6 +11,7 @@
     import { Session, raw } from "../index.js";
     import { runCompactionExample } from "./compact_flow.js";
     import { runSpecialNamesExample } from "./special_names_flow.js";
+    import { runClockBoundariesExample } from "./clock_flow.js";
 
     const out = document.getElementById("out");
     const check = (condition, message) => {
@@ -25,6 +26,8 @@
         ...runCompactionExample(Session, check, equal),
         "",
         ...runSpecialNamesExample(Session, raw, check, equal),
+        "",
+        ...runClockBoundariesExample(Session, raw, check, equal),
       ].join("\n");
     } catch (error) {
       out.textContent = `error: ${error && error.message ? error.message : error}`;

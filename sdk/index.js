@@ -36,6 +36,17 @@
 // them out as JS Numbers only while they are safe integers (up to
 // `Number.MAX_SAFE_INTEGER`, 2^53 - 1); beyond that it throws a `RangeError`
 // rather than rounding, and the raw text API keeps every digit.
+//
+// A write needs a number this writer has not used yet (G04-C).  When there is
+// none — the logical clock, or for a tag this writer's tag counter, is at the
+// largest Int64 — the write throws (`… operation failed: error clock
+// exhausted: …`) and the session keeps its record, progress and history, so
+// saving `toJSON()` after the throw stores exactly what was there.  Nothing
+// is reset, renamed or dropped to make room: the operator decides.  A record
+// that does not decode — a clock that is negative or beyond Int64, a
+// truncated file — answers every write with `error undecodable record` the
+// same way; `Session.fromJSON` takes the triple as it is, so the first write
+// is where that surfaces.
 
 import "./dist/sdk.js";
 
@@ -320,6 +331,12 @@ export class Session {
     return parsed.card;
   }
 
+  // Every write below throws when the engine refuses it for a reason this
+  // writer cannot fix by retrying (G04-C): no number is left (`error clock
+  // exhausted: …`, `error tag counter exhausted: …`) or the stored record
+  // does not decode (`error undecodable record`).  The throw comes before
+  // anything is taken over, so `toJSON()` still returns what the session had.
+
   createCard(title, column = "todo") {
     return this._mutate(sdk.create(this.record, this.progress, this.history, title, column));
   }
@@ -582,7 +599,16 @@ export class Session {
     return { record: this.record, progress: this.progress, history: this.history };
   }
 
-  /** Restores a session from a previously stored triple. */
+  /**
+   * Restores a session from a previously stored triple.  The triple is taken
+   * as it is and checked when it is used: `diagnostics()` and every write
+   * throw `… operation failed: error undecodable record` for a record that
+   * does not decode (G04-C — a clock that is negative or beyond Int64, a
+   * truncated file), and nothing overwrites it.  `render()`, `cardCount()`
+   * and `snapshot()` answer for an empty board in that case, as in 0.2.0:
+   * they are no proof that the record was read.  A record at the largest
+   * clock decodes and exports; its writes throw `error clock exhausted`.
+   */
   static fromJSON(stored) {
     const session = Object.create(Session.prototype);
     session.record = stored.record;

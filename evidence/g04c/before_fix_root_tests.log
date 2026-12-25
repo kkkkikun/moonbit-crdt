@@ -1,0 +1,32 @@
+# G04-C — the new regression file against the engine BEFORE the fix, 2026-12-25.
+# Command: moon test integer_safety_test.mbt   (working tree with the test file added and the
+# engine still at 5b20de0).  The file had 12 tests at that moment; 3 more were added after the
+# fix, for API that did not exist before it.  Not edited.
+#
+[kkkkikun/moonbit-crdt] test integer_safety_test.mbt:114 ("G04-C: a local record's clock is read exactly from 0 to the Int64 maximum, and any other number is refused as malformed") failed: integer_safety_test.mbt:133:7-133:45@kkkkikun/moonbit-crdt FAILED: the clock -1 was accepted
+[kkkkikun/moonbit-crdt] test integer_safety_test.mbt:140 ("G04-C: at the largest clock a session reads and exports, and every write fails leaving every stored artifact as it was") failed: integer_safety_test.mbt:146:3-146:46@kkkkikun/moonbit-crdt FAILED: `"A@-9223372036854775808" != ""`
+diff:
+-"A@-9223372036854775808" +""
+[kkkkikun/moonbit-crdt] test integer_safety_test.mbt:164 ("G04-C: one below the largest clock allows exactly one more write, whose id carries the largest time") failed: integer_safety_test.mbt:169:3-169:47@kkkkikun/moonbit-crdt FAILED: `"A@-9223372036854775808" != ""`
+diff:
+-"A@-9223372036854775808" +""
+[kkkkikun/moonbit-crdt] test integer_safety_test.mbt:201 ("G04-C: a sync request whose watermark is negative, beyond Int64 or absurdly long is a bad request and leaves the responder alone") failed: integer_safety_test.mbt:208:5-208:91@kkkkikun/moonbit-crdt FAILED: `"moonboard-sync-reply-v1\ndoc g04c\nwriter A\nclock 2\nfallback 1\nsnapshot moonbit-crdt-board-snapshot%0Aversion%201%0Adoc%20g04c%0Aclock%202%0Acard%20A@1%0Atitle%201%200%20A%20One%0Acolumn%201%200%20A%20todo%0Acard%20A@2%0Atitle%202%200%20A%20Two%0Acolumn%202%200%20A%20todo%0Aend%0A\nend\n" != "moonboard-sync-reply-v1\nerror bad-request\nend\n"`
+diff:
+-"moonboard-sync-reply-v1\ndoc g04c\nwriter A\nclock 2\nfallback 1\nsnapshot moonbit-crdt-board-snapshot%0Aversion%201%0Adoc%20g04c%0Aclock%202%0Acard%20A@1%0Atitle%201%200%20A%20One%0Acolumn%201%200%20A%20todo%0Acard%20A@2%0Atitle%202%200%20A%20Two%0Acolumn%202%200%20A%20todo%0Aend%0A\nend\n"
++"moonboard-sync-reply-v1\nerror bad-request\nend\n"
+[kkkkikun/moonbit-crdt] test integer_safety_test.mbt:227 ("G04-C: a reply whose clock, fallback flag or barrier entry is out of range is a bad reply; the largest clock is applied and then stops local writes") failed: integer_safety_test.mbt:245:5-245:34@kkkkikun/moonbit-crdt FAILED: `true` is not false
+[kkkkikun/moonbit-crdt] test integer_safety_test.mbt:274 ("G04-C: an imported snapshot with an out-of-range clock, tombstone, barrier entry, time or tag count is rejected and changes nothing") failed: integer_safety_test.mbt:293:7-293:36@kkkkikun/moonbit-crdt FAILED: `true` is not false
+[kkkkikun/moonbit-crdt] test integer_safety_test.mbt:308 ("G04-C: change-log lines with a negative or wrapped number are ignored, and a wrapped floor does not lower the floor") failed: integer_safety_test.mbt:324:3-324:38@kkkkikun/moonbit-crdt FAILED: `"moonbit-crdt-change-log-v1\nwriter A\nchange 1 A@2 moonbit-crdt-board-snapshot%0Aversion%201%0Adoc%20g04c%0Aclock%201%0Acard%20A@2%0Atitle%202%200%20A%20Two%0Acolumn%202%200%20A%20todo%0Aend%0A\nchange 2 A@2 moonbit-crdt-board-snapshot%0Aversion%201%0Adoc%20g04c%0Aclock%202%0Acard%20A@2%0Atitle%202%200%20A%20Two%0Acolumn%202%200%20A%20todo%0Aend%0A\nend\n" != "moonbit-crdt-change-log-v1\nwriter A\nchange 1 A@1 moonbit-crdt-board-snapshot%0Aversion%201%0Adoc%20g04c%0Aclock%201%0Acard%20A@1%0Atitle%201%200%20A%20One%0Acolumn%201%200%20A%20todo%0Aend%0A\nchange 2 A@2 moonbit-crdt-board-snapshot%0Aversion%201%0Adoc%20g04c%0Aclock%202%0Acard%20A@2%0Atitle%202%200%20A%20Two%0Acolumn%202%200%20A%20todo%0Aend%0A\nend\n"`
+diff:
+-"moonbit-crdt-change-log-v1\nwriter A\nchange 1 A@2 moonbit-crdt-board-snapshot%0Aversion%201%0Adoc%20g04c%0Aclock%201%0Acard%20A@2%0Atitle%202%200%20A%20Two%0Acolumn%202%200%20A%20todo%0Aend%0A\nchange 2 A@2 moonbit-crdt-board-snapshot%0Aversion%201%0Adoc%20g04c%0Aclock%202%0Acard%20A@2%0Atitle%202%200%20A%20Two%0Acolumn%202%200%20A%20todo%0Aend%0A\nend\n"
++"moonbit-crdt-change-log-v1\nwriter A\nchange 1 A@1 moonbit-crdt-board-snapshot%0Aversion%201%0Adoc%20g04c%0Aclock%201%0Acard%20A@1%0Atitle%201%200%20A%20One%0Acolumn%201%200%20A%20todo%0Aend%0A\nchange 2 A@2 moonbit-crdt-board-snapshot%0Aversion%201%0Adoc%20g04c%0Aclock%202%0Acard%20A@2%0Atitle%202%200%20A%20Two%0Acolumn%202%200%20A%20todo%0Aend%0A\nend\n"
+[kkkkikun/moonbit-crdt] test integer_safety_test.mbt:338 ("G04-C: a negative barrier entry and a negative confirmed progress are refused; a negative progress note is ignored") failed: integer_safety_test.mbt:345:3-345:32@kkkkikun/moonbit-crdt FAILED: `true` is not false
+[kkkkikun/moonbit-crdt] test integer_safety_test.mbt:363 ("G04-C: a tag counter at the Int64 maximum refuses one more tag instead of wrapping to a negative dot") failed: integer_safety_test.mbt:370:3-370:38@kkkkikun/moonbit-crdt FAILED: `true` is not false
+[kkkkikun/moonbit-crdt] test integer_safety_test.mbt:386 ("G04-C: a session built with a negative clock does not write negative times") failed: integer_safety_test.mbt:391:3-391:51@kkkkikun/moonbit-crdt FAILED: `"N@-4" != ""`
+diff:
+-"N@-4" +""
+[kkkkikun/moonbit-crdt] test integer_safety_test.mbt:396 ("G04-C: the replay engine refuses a start clock that is negative, beyond Int64 or absurdly long") failed: integer_safety_test.mbt:401:5-401:72@kkkkikun/moonbit-crdt FAILED: `"doc\tg04c\nnode\tA\t1\nview\tA\ntodo\tA@1\tCard 1\t" != "error\t0\tbad-clock"`
+diff:
+-"doc\tg04c\nnode\tA\t1\nview\tA\ntodo\tA@1\tCard 1\t"
++"error\t0\tbad-clock"
+Total tests: 12, passed: 1, failed: 11.

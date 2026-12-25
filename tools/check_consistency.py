@@ -86,7 +86,7 @@ from pathlib import Path
 # The environment variable EXPECTED_TESTS overrides it, which is how the
 # "what if the README and the suite drifted apart?" experiments are run.
 # --------------------------------------------------------------------------
-EXPECTED_TESTS = 117
+EXPECTED_TESTS = 132
 
 # "37 tests", "37 tests." — the way the README declares a count.
 README_COUNT_RE = re.compile(r"(\d+)\s+tests")

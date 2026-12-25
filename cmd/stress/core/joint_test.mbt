@@ -157,6 +157,18 @@ test "G05: a malformed or undeliverable event stops the replay with its number a
     ("moonboard-trace-v3\nstart\tA\t0\n", "error\t1\tmissing-doc"),
     ("moonboard-trace-v3\ndoc\tx\ndoc\ty\n", "error\t2\tduplicate-doc"),
     ("moonboard-trace-v3\ndoc\tx\nstart\tA\tzero\n", "error\t2\tbad-clock"),
+    // G04-C: a clock is a non-negative Int64.  A negative one (which the
+    // engine used to start), one past the largest and 2^64 + 1 (which used
+    // to wrap to 1) all stop the replay.
+    ("moonboard-trace-v3\ndoc\tx\nstart\tA\t-1\n", "error\t2\tbad-clock"),
+    (
+      "moonboard-trace-v3\ndoc\tx\nstart\tA\t9223372036854775808\n",
+      "error\t2\tbad-clock",
+    ),
+    (
+      "moonboard-trace-v3\ndoc\tx\nstart\tA\t18446744073709551617\n",
+      "error\t2\tbad-clock",
+    ),
     ("moonboard-trace-v3\ndoc\tx\nstart\tA\t0\nstart\tB\n", "error\t3\tbad-arity"),
     (
       "moonboard-trace-v3\ndoc\tx\nstart\tA\t0\nstart\tA\t0\n",
@@ -196,6 +208,8 @@ test "G05: a malformed or undeliverable event stops the replay with its number a
     (head() + "drop-backup\tb1\textra\n", "error\t5\tbad-arity"),
     (head() + "trim\tA\tx\n", "error\t5\tbad-floor"),
     (head() + "trim\tA\t-1\n", "error\t5\tbad-floor"),
+    // G04-C: one past the largest Int64 is not a floor either.
+    (head() + "trim\tA\t9223372036854775808\n", "error\t5\tbad-floor"),
     (head() + "forget\tZ\n", "error\t5\tunknown-node"),
     (head() + "certify\tA\tB@v3\n", "error\t5\tbad-capability"),
     (head() + "certify\tA\tZ\n", "error\t5\tunknown-node"),
@@ -214,6 +228,13 @@ test "G05: a malformed or undeliverable event stops the replay with its number a
     (head() + "expect-gone\tA\tA@1\n", "error\t5\texpect-gone-visible"),
     (head() + "expect-dropped\tA\t5\n", "error\t5\texpect-dropped-mismatch"),
     (head() + "expect-dropped\tA\tx\n", "error\t5\tbad-count"),
+    // G04-C: a count is a non-negative Int64 — not negative, not one that
+    // used to wrap around.
+    (head() + "expect-dropped\tA\t-1\n", "error\t5\tbad-count"),
+    (
+      head() + "expect-dropped\tA\t18446744073709551617\n",
+      "error\t5\tbad-count",
+    ),
     (head() + "expect-clock\tA\t5\n", "error\t5\texpect-clock-mismatch"),
     (head() + "expect-history\tA\t5\n", "error\t5\texpect-history-mismatch"),
     (head() + "expect-tombstones\tA\t5\n", "error\t5\texpect-tombstones-mismatch"),
@@ -575,4 +596,49 @@ test "G05: a backup its author rolled back past is a stale replica that pulls ca
   )
   assert_false(pushed.contains("error\t"), msg=pushed)
   assert_true(pushed.contains("state\tB\thistory=1\ttombstones=1\tbarrier=-"), msg=pushed)
+}
+
+///|
+test "G04-C: a replica started one below the largest clock issues the largest time once, then every write is logged as refused" {
+  let last = "A@9223372036854775807"
+  let trace =
+    "moonboard-trace-v3\ndoc\tcodes\nstart\tA\t9223372036854775806\nstart\tB\t0\n" +
+    "create\tA\tLast\ttodo\n" +
+    "create\tA\tOver\ttodo\n" +
+    "rename\tA\t" +
+    last +
+    "\tRenamed\n" +
+    "move\tA\t" +
+    last +
+    "\tdoing\n" +
+    "tag\tA\t" +
+    last +
+    "\thot\n" +
+    "delete\tA\t" +
+    last +
+    "\n" +
+    "expect-card\tA\ttodo\t" +
+    last +
+    "\tLast\t-\n" +
+    "expect-clock\tA\t9223372036854775807\n" +
+    "pull\tB\tA\tm1\n" +
+    "answer\tm1\n" +
+    "apply\tB\tm1\n" +
+    "expect-card\tB\ttodo\t" +
+    last +
+    "\tLast\t-\n"
+  let output = plain(@core.replay_joint_trace(trace))
+  assert_false(output.contains("error\t"), msg=output)
+  assert_true(output.contains("create\tA\t" + last + "\n"), msg=output)
+  for verb in ["create", "rename", "move", "tag", "delete"].iter() {
+    let target = if verb == "create" { "Over" } else { last }
+    assert_true(
+      output.contains("rejected\t" + verb + "\tA\t" + target + "\n"),
+      msg=verb + ": " + output,
+    )
+  }
+  // The refused writes left exactly one card, titled as created.
+  assert_false(output.contains("Over\t"), msg=output)
+  assert_false(output.contains("Renamed\t"), msg=output)
+  assert_false(output.contains("hot"), msg=output)
 }

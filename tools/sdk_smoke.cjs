@@ -21,7 +21,11 @@
 //     (G04-A: `certifyAndCompact`, a preview is never applied as shown);
 //   * the same page runs G04-B's flow: writer names a plain object cannot
 //     hold (`__proto__`, `constructor`, …) keep their key, and a sequence
-//     number beyond `Number.MAX_SAFE_INTEGER` throws instead of rounding.
+//     number beyond `Number.MAX_SAFE_INTEGER` throws instead of rounding;
+//   * the same page runs G04-C's flow: a writer at the largest Int64 clock
+//     reads and exports but every write throws "clock exhausted" with the
+//     stored state untouched, and a saved clock outside Int64 makes every
+//     write throw "undecodable record".
 
 const { chromium } = require("playwright-core");
 const assert = require("assert");
@@ -131,13 +135,30 @@ const executablePath =
   // G04-B: the same page runs the writer names a plain object cannot hold
   // and the sequence numbers at the edge of a JS Number.
   assert.ok(
-    compactOut.trimEnd().endsWith(
+    compactOut.includes(
       "special names and number boundaries: every writer keeps its key, object and text agree, nothing is rounded silently",
     ),
     `special-names flow must finish: ${compactOut}`,
   );
   assert.ok(compactOut.includes("__proto__, constructor, toString, hasOwnProperty"), `writer names: ${compactOut}`);
   assert.ok(compactOut.includes("9007199254740992 and above throw instead of rounding"), `number boundary: ${compactOut}`);
+
+  // G04-C: the same page runs the clock boundaries — the page ends with
+  // that flow's line, so a failure anywhere before it cannot pass.
+  assert.ok(
+    compactOut.trimEnd().endsWith(
+      "clock boundaries: a writer out of numbers refuses by name and keeps its state; a clock outside Int64 is not a clock",
+    ),
+    `clock-boundary flow must finish: ${compactOut}`,
+  );
+  assert.ok(
+    compactOut.includes('every own write throws "clock exhausted"'),
+    `the largest clock must refuse writes by name: ${compactOut}`,
+  );
+  assert.ok(
+    compactOut.includes('every write throws "undecodable record"'),
+    `a clock outside Int64 must be refused: ${compactOut}`,
+  );
 
   await browser.close();
   console.log("[ok] sdk browser smoke: example page converges, no page errors, raw API works");

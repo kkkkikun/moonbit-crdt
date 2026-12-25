@@ -46,7 +46,7 @@ import copy
 import re
 from dataclasses import dataclass, field
 
-from reference_crdt import LWWRegister, ORSet, sort_key
+from reference_crdt import INT64_MAX, LWWRegister, ORSet, is_count, sort_key
 
 TRACE_VERSION = "moonboard-trace-v2"
 
@@ -333,8 +333,13 @@ class Session:
             self.history_floor = bound
 
     # --- local operations -------------------------------------------------
-    def reserve_time(self) -> int:
+    def reserve_time(self) -> int | None:
+        # The next time, or `None` when this writer has none left (G04-C):
+        # at the largest Int64 the engine refuses the write and nothing
+        # changes.
         base = max(self.clock, self.board.hint)
+        if base >= INT64_MAX:
+            return None
         nxt = base + 1
         self.clock = nxt
         self.board = self.board.with_hint(nxt)
@@ -351,6 +356,8 @@ class Session:
 
     def create_card(self, title: str, column: str) -> str:
         time = self.reserve_time()
+        if time is None:
+            return ""
         card_id = f"{self.writer}@{time}"
         card = Card.new(self.writer, title, column, time)
         self.board = self.board.with_card(card_id, card)
@@ -364,6 +371,8 @@ class Session:
         if card is None:
             return False
         time = self.reserve_time()
+        if time is None:
+            return False
         self.board = self.board.with_card(
             card_id, card.with_title(title, time, self.writer))
         self.record_card(card_id, time)
@@ -376,6 +385,8 @@ class Session:
         if card is None:
             return False
         time = self.reserve_time()
+        if time is None:
+            return False
         self.board = self.board.with_card(
             card_id, card.with_column(column, time, self.writer))
         self.record_card(card_id, time)
@@ -388,6 +399,8 @@ class Session:
         if card is None:
             return False
         time = self.reserve_time()
+        if time is None:
+            return False
         self.board = self.board.with_card(
             card_id, card.with_tag_added(self.writer, tag))
         self.record_card(card_id, time)
@@ -400,6 +413,8 @@ class Session:
         if card is None:
             return False
         time = self.reserve_time()
+        if time is None:
+            return False
         self.board = self.board.with_card(
             card_id, card.with_tag_removed(tag))
         self.record_card(card_id, time)
@@ -411,6 +426,8 @@ class Session:
         if self.board.card(card_id) is None:
             return False
         time = self.reserve_time()
+        if time is None:
+            return False
         self.board = self.board.with_deleted_by(card_id, self.writer, time)
         self.remember_local(card_id, time, None)
         return True
@@ -829,7 +846,7 @@ class TraceMachine:
             node = parts[1]
             if node in self.sessions:
                 return "duplicate-node"
-            if not re.fullmatch(r"-?\d+", parts[2]):
+            if not is_count(parts[2]):
                 return "bad-clock"
             self.sessions[node] = Session(self.doc, node, int(parts[2]))
             self.order.append(node)
@@ -839,7 +856,8 @@ class TraceMachine:
             session = self.sessions.get(parts[1])
             if session is None:
                 return "unknown-node"
-            session.create_card(parts[2], parts[3])
+            if session.create_card(parts[2], parts[3]) == "":
+                return "op-rejected"
         elif verb == "rename":
             if len(parts) != 4:
                 return "bad-arity"
@@ -974,7 +992,7 @@ class TraceMachine:
             session = self.sessions.get(parts[1])
             if session is None:
                 return "unknown-node"
-            if not re.fullmatch(r"-?\d+", parts[2]):
+            if not is_count(parts[2]):
                 return "bad-count"
             if session.reset_dropped != int(parts[2]):
                 return "expect-dropped-mismatch"
@@ -1079,7 +1097,7 @@ class JointMachine:
                 return "bad-arity"
             if parts[1] in self.sessions:
                 return "duplicate-node"
-            if not re.fullmatch(r"-?\d+", parts[2]):
+            if not is_count(parts[2]):
                 return "bad-clock"
             self.sessions[parts[1]] = Session(self.doc, parts[1], int(parts[2]))
             self.order.append(parts[1])
@@ -1090,7 +1108,12 @@ class JointMachine:
             if session is None:
                 return "unknown-node"
             card_id = session.create_card(parts[2], parts[3])
-            self.events.append(f"create\t{parts[1]}\t{card_id}")
+            if card_id == "":
+                # G04-C: the writer has no number left; the engine logs the
+                # write as refused, with the title where a card id would be.
+                self.events.append(f"rejected\tcreate\t{parts[1]}\t{parts[2]}")
+            else:
+                self.events.append(f"create\t{parts[1]}\t{card_id}")
         elif verb in ("rename", "move", "tag", "untag"):
             if len(parts) != 4:
                 return "bad-arity"
@@ -1290,10 +1313,8 @@ class JointMachine:
             if len(parts) != 3:
                 return "bad-arity"
             session = self.sessions.get(parts[1])
-            if session is None or not re.fullmatch(r"-?\d+", parts[2]):
+            if session is None or not is_count(parts[2]):
                 return "unknown-node" if session is None else "bad-floor"
-            if int(parts[2]) < 0:
-                return "bad-floor"
             self.events.append(
                 f"trim\t{parts[1]}\tdropped={session.trim_history(int(parts[2]))}")
         elif verb == "forget":
@@ -1387,7 +1408,7 @@ class JointMachine:
             if session is None:
                 return "unknown-node"
             expected = parts[3] if verb == "expect-progress" else parts[2]
-            if not re.fullmatch(r"-?\d+", expected):
+            if not is_count(expected):
                 return "bad-count"
             if verb == "expect-dropped":
                 actual = session.reset_dropped

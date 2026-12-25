@@ -1,0 +1,1085 @@
+# G04-C acceptance — commands run on the working tree, 2026-12-25 09:04:08 +0800
+# base commit under the working tree: 5b20de0 (uncommitted G04-C changes on top)
+# pre-fix side for the before/after comparisons: 5b20de0 (detached worktree, built there)
+# toolchain:
+moon 0.1.20261126 (ccd306a 2026-11-26) ~/.moon/bin/moon
+moonc v1.0.0-rc1+3c0520448 (2026-11-26) ~/.moon/bin/moonc
+moonrun 0.1.20261126 (ccd306a 2026-11-26) ~/.moon/bin/moonrun
+
+=== moon check
+$ moon check
+Finished. moon: ran 2 tasks, now up to date
+[rc=0]
+
+=== moon check --target js
+$ moon check --target js
+Warning: [0025]
+    ╭─[ /home/kikun/Competition/moonbit-crdt/cmd/sdk/core/core_test.mbt:78:16 ]
+    │
+ 78 │   let record = new_session("sdk-doc", "alice")
+    │                ─────┬─────  
+    │                     ╰─────── Warning (test_unqualified_package): `new_session` is implicitly imported in test. Use `@core.new_session` instead.
+────╯
+Warning: [0025]
+    ╭─[ /home/kikun/Competition/moonbit-crdt/cmd/sdk/core/core_test.mbt:79:13 ]
+    │
+ 79 │   assert_eq(render(record), "")
+    │             ───┬──  
+    │                ╰──── Warning (test_unqualified_package): `render` is implicitly imported in test. Use `@core.render` instead.
+────╯
+Warning: [0025]
+    ╭─[ /home/kikun/Competition/moonbit-crdt/cmd/sdk/core/core_test.mbt:80:13 ]
+    │
+ 80 │   assert_eq(card_count(record), 0)
+    │             ─────┬────  
+    │                  ╰────── Warning (test_unqualified_package): `card_count` is implicitly imported in test. Use `@core.card_count` instead.
+────╯
+Warning: [0025]
+    ╭─[ /home/kikun/Competition/moonbit-crdt/cmd/sdk/core/core_test.mbt:81:25 ]
+    │
+ 81 │   let parsed = parse_ok(create(record, "", "", "Hello", "todo"))
+    │                         ───┬──  
+    │                            ╰──── Warning (test_unqualified_package): `create` is implicitly imported in test. Use `@core.create` instead.
+────╯
+Warning: [0025]
+    ╭─[ /home/kikun/Competition/moonbit-crdt/cmd/sdk/core/core_test.mbt:85:15 ]
+    │
+ 85 │   assert_true(render(parsed.record).contains("Hello"))
+    │               ───┬──  
+    │                  ╰──── Warning (test_unqualified_package): `render` is implicitly imported in test. Use `@core.render` instead.
+────╯
+Warning: [0025]
+    ╭─[ /home/kikun/Competition/moonbit-crdt/cmd/sdk/core/core_test.mbt:86:13 ]
+    │
+ 86 │   assert_eq(card_count(parsed.record), 1)
+    │             ─────┬────  
+    │                  ╰────── Warning (test_unqualified_package): `card_count` is implicitly imported in test. Use `@core.card_count` instead.
+────╯
+Warning: [0025]
+    ╭─[ /home/kikun/Competition/moonbit-crdt/cmd/sdk/core/core_test.mbt:91:17 ]
+    │
+ 91 │   let record0 = new_session("sdk-doc", "alice")
+    │                 ─────┬─────  
+    │                      ╰─────── Warning (test_unqualified_package): `new_session` is implicitly imported in test. Use `@core.new_session` instead.
+────╯
+Warning: [0025]
+    ╭─[ /home/kikun/Competition/moonbit-crdt/cmd/sdk/core/core_test.mbt:92:23 ]
+    │
+ 92 │   let env1 = parse_ok(create(record0, "", "", "First", "todo"))
+    │                       ───┬──  
+    │                          ╰──── Warning (test_unqualified_package): `create` is implicitly imported in test. Use `@core.create` instead.
+────╯
+Warning: [0025]
+    ╭─[ /home/kikun/Competition/moonbit-crdt/cmd/sdk/core/core_test.mbt:93:23 ]
+    │
+ 93 │   let env2 = parse_ok(create(env1.record, env1.progress, env1.history, "Second", "todo"))
+    │                       ───┬──  
+    │                          ╰──── Warning (test_unqualified_package): `create` is implicitly imported in test. Use `@core.create` instead.
+────╯
+Warning: [0025]
+    ╭─[ /home/kikun/Competition/moonbit-crdt/cmd/sdk/core/core_test.mbt:95:23 ]
+    │
+ 95 │   let env3 = parse_ok(rename(env2.record, env2.progress, env2.history, "alice@1", "First!"))
+    │                       ───┬──  
+    │                          ╰──── Warning (test_unqualified_package): `rename` is implicitly imported in test. Use `@core.rename` instead.
+────╯
+Warning: [0025]
+    ╭─[ /home/kikun/Competition/moonbit-crdt/cmd/sdk/core/core_test.mbt:96:15 ]
+    │
+ 96 │   assert_true(render(env3.record).contains("First!"))
+    │               ───┬──  
+    │                  ╰──── Warning (test_unqualified_package): `render` is implicitly imported in test. Use `@core.render` instead.
+────╯
+Warning: [0025]
+    ╭─[ /home/kikun/Competition/moonbit-crdt/cmd/sdk/core/core_test.mbt:97:23 ]
+    │
+ 97 │   let env4 = parse_ok(move_card(env3.record, env3.progress, env3.history, "alice@1", "doing"))
+    │                       ────┬────  
+    │                           ╰────── Warning (test_unqualified_package): `move_card` is implicitly imported in test. Use `@core.move_card` instead.
+────╯
+Warning: [0025]
+    ╭─[ /home/kikun/Competition/moonbit-crdt/cmd/sdk/core/core_test.mbt:98:15 ]
+    │
+ 98 │   assert_true(render(env4.record).contains("doing\talice@1\tFirst!"))
+    │               ───┬──  
+    │                  ╰──── Warning (test_unqualified_package): `render` is implicitly imported in test. Use `@core.render` instead.
+────╯
+Warning: [0025]
+    ╭─[ /home/kikun/Competition/moonbit-crdt/cmd/sdk/core/core_test.mbt:99:23 ]
+    │
+ 99 │   let env5 = parse_ok(add_tag(env4.record, env4.progress, env4.history, "alice@1", "urgent"))
+    │                       ───┬───  
+    │                          ╰───── Warning (test_unqualified_package): `add_tag` is implicitly imported in test. Use `@core.add_tag` instead.
+────╯
+Warning: [0025]
+     ╭─[ /home/kikun/Competition/moonbit-crdt/cmd/sdk/core/core_test.mbt:100:15 ]
+     │
+ 100 │   assert_true(render(env5.record).contains("urgent"))
+     │               ───┬──  
+     │                  ╰──── Warning (test_unqualified_package): `render` is implicitly imported in test. Use `@core.render` instead.
+─────╯
+Warning: [0025]
+     ╭─[ /home/kikun/Competition/moonbit-crdt/cmd/sdk/core/core_test.mbt:101:23 ]
+     │
+ 101 │   let env6 = parse_ok(remove_tag(env5.record, env5.progress, env5.history, "alice@1", "urgent"))
+     │                       ─────┬────  
+     │                            ╰────── Warning (test_unqualified_package): `remove_tag` is implicitly imported in test. Use `@core.remove_tag` instead.
+─────╯
+Warning: [0025]
+     ╭─[ /home/kikun/Competition/moonbit-crdt/cmd/sdk/core/core_test.mbt:102:16 ]
+     │
+ 102 │   assert_false(render(env6.record).contains("urgent"))
+     │                ───┬──  
+     │                   ╰──── Warning (test_unqualified_package): `render` is implicitly imported in test. Use `@core.render` instead.
+─────╯
+Warning: [0025]
+     ╭─[ /home/kikun/Competition/moonbit-crdt/cmd/sdk/core/core_test.mbt:103:23 ]
+     │
+ 103 │   let env7 = parse_ok(delete(env6.record, env6.progress, env6.history, "alice@2"))
+     │                       ───┬──  
+     │                          ╰──── Warning (test_unqualified_package): `delete` is implicitly imported in test. Use `@core.delete` instead.
+─────╯
+Warning: [0025]
+     ╭─[ /home/kikun/Competition/moonbit-crdt/cmd/sdk/core/core_test.mbt:104:15 ]
+     │
+ 104 │   let view7 = render(env7.record)
+     │               ───┬──  
+     │                  ╰──── Warning (test_unqualified_package): `render` is implicitly imported in test. Use `@core.render` instead.
+─────╯
+Warning: [0025]
+     ╭─[ /home/kikun/Competition/moonbit-crdt/cmd/sdk/core/core_test.mbt:106:13 ]
+     │
+ 106 │   assert_eq(card_count(env7.record), 1)
+     │             ─────┬────  
+     │                  ╰────── Warning (test_unqualified_package): `card_count` is implicitly imported in test. Use `@core.card_count` instead.
+─────╯
+Warning: [0025]
+     ╭─[ /home/kikun/Competition/moonbit-crdt/cmd/sdk/core/core_test.mbt:107:23 ]
+     │
+ 107 │   let noop = parse_ok(rename(env7.record, env7.progress, env7.history, "nobody@9", "X"))
+     │                       ───┬──  
+     │                          ╰──── Warning (test_unqualified_package): `rename` is implicitly imported in test. Use `@core.rename` instead.
+─────╯
+Warning: [0025]
+     ╭─[ /home/kikun/Competition/moonbit-crdt/cmd/sdk/core/core_test.mbt:108:13 ]
+     │
+ 108 │   assert_eq(render(noop.record), view7)
+     │             ───┬──  
+     │                ╰──── Warning (test_unqualified_package): `render` is implicitly imported in test. Use `@core.render` instead.
+─────╯
+Warning: [0025]
+     ╭─[ /home/kikun/Competition/moonbit-crdt/cmd/sdk/core/core_test.mbt:113:16 ]
+     │
+ 113 │   let rec_a0 = new_session("sdk-doc", "alice")
+     │                ─────┬─────  
+     │                     ╰─────── Warning (test_unqualified_package): `new_session` is implicitly imported in test. Use `@core.new_session` instead.
+─────╯
+Warning: [0025]
+     ╭─[ /home/kikun/Competition/moonbit-crdt/cmd/sdk/core/core_test.mbt:114:21 ]
+     │
+ 114 │   let a1 = parse_ok(create(rec_a0, "", "", "Draft", "todo"))
+     │                     ───┬──  
+     │                        ╰──── Warning (test_unqualified_package): `create` is implicitly imported in test. Use `@core.create` instead.
+─────╯
+Warning: [0025]
+     ╭─[ /home/kikun/Competition/moonbit-crdt/cmd/sdk/core/core_test.mbt:115:16 ]
+     │
+ 115 │   let rec_b0 = new_session("sdk-doc", "bob")
+     │                ─────┬─────  
+     │                     ╰─────── Warning (test_unqualified_package): `new_session` is implicitly imported in test. Use `@core.new_session` instead.
+─────╯
+Warning: [0025]
+     ╭─[ /home/kikun/Competition/moonbit-crdt/cmd/sdk/core/core_test.mbt:118:20 ]
+     │
+ 118 │   let boot_reply = sync_answer(a1.record, a1.progress, a1.history, sync_request(rec_b0, ""))
+     │                    ─────┬─────  
+     │                         ╰─────── Warning (test_unqualified_package): `sync_answer` is implicitly imported in test. Use `@core.sync_answer` instead.
+─────╯
+Warning: [0025]
+     ╭─[ /home/kikun/Competition/moonbit-crdt/cmd/sdk/core/core_test.mbt:118:68 ]
+     │
+ 118 │   let boot_reply = sync_answer(a1.record, a1.progress, a1.history, sync_request(rec_b0, ""))
+     │                                                                    ──────┬─────  
+     │                                                                          ╰─────── Warning (test_unqualified_package): `sync_request` is implicitly imported in test. Use `@core.sync_request` instead.
+─────╯
+Warning: [0025]
+     ╭─[ /home/kikun/Competition/moonbit-crdt/cmd/sdk/core/core_test.mbt:121:21 ]
+     │
+ 121 │   let b1 = parse_ok(sync_apply(rec_b0, "", boot_reply))
+     │                     ─────┬────  
+     │                          ╰────── Warning (test_unqualified_package): `sync_apply` is implicitly imported in test. Use `@core.sync_apply` instead.
+─────╯
+Warning: [0025]
+     ╭─[ /home/kikun/Competition/moonbit-crdt/cmd/sdk/core/core_test.mbt:123:15 ]
+     │
+ 123 │   assert_true(render(b1.record).contains("Draft"))
+     │               ───┬──  
+     │                  ╰──── Warning (test_unqualified_package): `render` is implicitly imported in test. Use `@core.render` instead.
+─────╯
+Warning: [0025]
+     ╭─[ /home/kikun/Competition/moonbit-crdt/cmd/sdk/core/core_test.mbt:126:21 ]
+     │
+ 126 │   let a2 = parse_ok(rename(a1.record, a1.progress, a1.history, "alice@1", "Final"))
+     │                     ───┬──  
+     │                        ╰──── Warning (test_unqualified_package): `rename` is implicitly imported in test. Use `@core.rename` instead.
+─────╯
+Warning: [0025]
+     ╭─[ /home/kikun/Competition/moonbit-crdt/cmd/sdk/core/core_test.mbt:127:21 ]
+     │
+ 127 │   let b2 = parse_ok(create(b1.record, b1.progress, b1.history, "From Bob", "todo"))
+     │                     ───┬──  
+     │                        ╰──── Warning (test_unqualified_package): `create` is implicitly imported in test. Use `@core.create` instead.
+─────╯
+Warning: [0025]
+     ╭─[ /home/kikun/Competition/moonbit-crdt/cmd/sdk/core/core_test.mbt:129:14 ]
+     │
+ 129 │   let pull = sync_answer(a2.record, a2.progress, a2.history, sync_request(b2.record, b2.progress))
+     │              ─────┬─────  
+     │                   ╰─────── Warning (test_unqualified_package): `sync_answer` is implicitly imported in test. Use `@core.sync_answer` instead.
+─────╯
+Warning: [0025]
+     ╭─[ /home/kikun/Competition/moonbit-crdt/cmd/sdk/core/core_test.mbt:129:62 ]
+     │
+ 129 │   let pull = sync_answer(a2.record, a2.progress, a2.history, sync_request(b2.record, b2.progress))
+     │                                                              ──────┬─────  
+     │                                                                    ╰─────── Warning (test_unqualified_package): `sync_request` is implicitly imported in test. Use `@core.sync_request` instead.
+─────╯
+Warning: [0025]
+     ╭─[ /home/kikun/Competition/moonbit-crdt/cmd/sdk/core/core_test.mbt:132:21 ]
+     │
+ 132 │   let b3 = parse_ok(sync_apply(b2.record, b2.progress, pull))
+     │                     ─────┬────  
+     │                          ╰────── Warning (test_unqualified_package): `sync_apply` is implicitly imported in test. Use `@core.sync_apply` instead.
+─────╯
+Warning: [0025]
+     ╭─[ /home/kikun/Competition/moonbit-crdt/cmd/sdk/core/core_test.mbt:133:15 ]
+     │
+ 133 │   assert_true(render(b3.record).contains("Final"))
+     │               ───┬──  
+     │                  ╰──── Warning (test_unqualified_package): `render` is implicitly imported in test. Use `@core.render` instead.
+─────╯
+Warning: [0025]
+     ╭─[ /home/kikun/Competition/moonbit-crdt/cmd/sdk/core/core_test.mbt:136:14 ]
+     │
+ 136 │   let back = sync_answer(b3.record, b3.progress, b3.history, sync_request(a2.record, a2.progress))
+     │              ─────┬─────  
+     │                   ╰─────── Warning (test_unqualified_package): `sync_answer` is implicitly imported in test. Use `@core.sync_answer` instead.
+─────╯
+Warning: [0025]
+     ╭─[ /home/kikun/Competition/moonbit-crdt/cmd/sdk/core/core_test.mbt:136:62 ]
+     │
+ 136 │   let back = sync_answer(b3.record, b3.progress, b3.history, sync_request(a2.record, a2.progress))
+     │                                                              ──────┬─────  
+     │                                                                    ╰─────── Warning (test_unqualified_package): `sync_request` is implicitly imported in test. Use `@core.sync_request` instead.
+─────╯
+Warning: [0025]
+     ╭─[ /home/kikun/Competition/moonbit-crdt/cmd/sdk/core/core_test.mbt:138:21 ]
+     │
+ 138 │   let a3 = parse_ok(sync_apply(a2.record, a2.progress, back))
+     │                     ─────┬────  
+     │                          ╰────── Warning (test_unqualified_package): `sync_apply` is implicitly imported in test. Use `@core.sync_apply` instead.
+─────╯
+Warning: [0025]
+     ╭─[ /home/kikun/Competition/moonbit-crdt/cmd/sdk/core/core_test.mbt:140:13 ]
+     │
+ 140 │   assert_eq(render(a3.record), render(b3.record))
+     │             ───┬──  
+     │                ╰──── Warning (test_unqualified_package): `render` is implicitly imported in test. Use `@core.render` instead.
+─────╯
+Warning: [0025]
+     ╭─[ /home/kikun/Competition/moonbit-crdt/cmd/sdk/core/core_test.mbt:140:32 ]
+     │
+ 140 │   assert_eq(render(a3.record), render(b3.record))
+     │                                ───┬──  
+     │                                   ╰──── Warning (test_unqualified_package): `render` is implicitly imported in test. Use `@core.render` instead.
+─────╯
+Warning: [0025]
+     ╭─[ /home/kikun/Competition/moonbit-crdt/cmd/sdk/core/core_test.mbt:141:13 ]
+     │
+ 141 │   assert_eq(card_count(a3.record), 2)
+     │             ─────┬────  
+     │                  ╰────── Warning (test_unqualified_package): `card_count` is implicitly imported in test. Use `@core.card_count` instead.
+─────╯
+Warning: [0025]
+     ╭─[ /home/kikun/Competition/moonbit-crdt/cmd/sdk/core/core_test.mbt:142:13 ]
+     │
+ 142 │   assert_eq(card_count(b3.record), 2)
+     │             ─────┬────  
+     │                  ╰────── Warning (test_unqualified_package): `card_count` is implicitly imported in test. Use `@core.card_count` instead.
+─────╯
+Warning: [0025]
+     ╭─[ /home/kikun/Competition/moonbit-crdt/cmd/sdk/core/core_test.mbt:143:13 ]
+     │
+ 143 │   assert_eq(snapshot(a3.record), snapshot(b3.record))
+     │             ────┬───  
+     │                 ╰───── Warning (test_unqualified_package): `snapshot` is implicitly imported in test. Use `@core.snapshot` instead.
+─────╯
+Warning: [0025]
+     ╭─[ /home/kikun/Competition/moonbit-crdt/cmd/sdk/core/core_test.mbt:143:34 ]
+     │
+ 143 │   assert_eq(snapshot(a3.record), snapshot(b3.record))
+     │                                  ────┬───  
+     │                                      ╰───── Warning (test_unqualified_package): `snapshot` is implicitly imported in test. Use `@core.snapshot` instead.
+─────╯
+Warning: [0025]
+     ╭─[ /home/kikun/Competition/moonbit-crdt/cmd/sdk/core/core_test.mbt:148:14 ]
+     │
+ 148 │   let rec0 = new_session("sdk-doc", "alice")
+     │              ─────┬─────  
+     │                   ╰─────── Warning (test_unqualified_package): `new_session` is implicitly imported in test. Use `@core.new_session` instead.
+─────╯
+Warning: [0025]
+     ╭─[ /home/kikun/Competition/moonbit-crdt/cmd/sdk/core/core_test.mbt:149:21 ]
+     │
+ 149 │   let a1 = parse_ok(create(rec0, "", "", "A", "todo"))
+     │                     ───┬──  
+     │                        ╰──── Warning (test_unqualified_package): `create` is implicitly imported in test. Use `@core.create` instead.
+─────╯
+Warning: [0025]
+     ╭─[ /home/kikun/Competition/moonbit-crdt/cmd/sdk/core/core_test.mbt:151:16 ]
+     │
+ 151 │   let rec_b0 = new_session("sdk-doc", "bob")
+     │                ─────┬─────  
+     │                     ╰─────── Warning (test_unqualified_package): `new_session` is implicitly imported in test. Use `@core.new_session` instead.
+─────╯
+Warning: [0025]
+     ╭─[ /home/kikun/Competition/moonbit-crdt/cmd/sdk/core/core_test.mbt:152:14 ]
+     │
+ 152 │   let boot = sync_answer(a1.record, a1.progress, a1.history, sync_request(rec_b0, ""))
+     │              ─────┬─────  
+     │                   ╰─────── Warning (test_unqualified_package): `sync_answer` is implicitly imported in test. Use `@core.sync_answer` instead.
+─────╯
+Warning: [0025]
+     ╭─[ /home/kikun/Competition/moonbit-crdt/cmd/sdk/core/core_test.mbt:152:62 ]
+     │
+ 152 │   let boot = sync_answer(a1.record, a1.progress, a1.history, sync_request(rec_b0, ""))
+     │                                                              ──────┬─────  
+     │                                                                    ╰─────── Warning (test_unqualified_package): `sync_request` is implicitly imported in test. Use `@core.sync_request` instead.
+─────╯
+Warning: [0025]
+     ╭─[ /home/kikun/Competition/moonbit-crdt/cmd/sdk/core/core_test.mbt:153:21 ]
+     │
+ 153 │   let b1 = parse_ok(sync_apply(rec_b0, "", boot))
+     │                     ─────┬────  
+     │                          ╰────── Warning (test_unqualified_package): `sync_apply` is implicitly imported in test. Use `@core.sync_apply` instead.
+─────╯
+Warning: [0025]
+     ╭─[ /home/kikun/Competition/moonbit-crdt/cmd/sdk/core/core_test.mbt:154:21 ]
+     │
+ 154 │   let a2 = parse_ok(rename(a1.record, a1.progress, a1.history, "alice@1", "A!"))
+     │                     ───┬──  
+     │                        ╰──── Warning (test_unqualified_package): `rename` is implicitly imported in test. Use `@core.rename` instead.
+─────╯
+Warning: [0025]
+     ╭─[ /home/kikun/Competition/moonbit-crdt/cmd/sdk/core/core_test.mbt:155:17 ]
+     │
+ 155 │   let request = sync_request(b1.record, b1.progress)
+     │                 ──────┬─────  
+     │                       ╰─────── Warning (test_unqualified_package): `sync_request` is implicitly imported in test. Use `@core.sync_request` instead.
+─────╯
+Warning: [0025]
+     ╭─[ /home/kikun/Competition/moonbit-crdt/cmd/sdk/core/core_test.mbt:157:19 ]
+     │
+ 157 │   let with_hist = sync_answer(a2.record, a2.progress, a2.history, request)
+     │                   ─────┬─────  
+     │                        ╰─────── Warning (test_unqualified_package): `sync_answer` is implicitly imported in test. Use `@core.sync_answer` instead.
+─────╯
+Warning: [0025]
+     ╭─[ /home/kikun/Competition/moonbit-crdt/cmd/sdk/core/core_test.mbt:160:22 ]
+     │
+ 160 │   let without_hist = sync_answer(a2.record, a2.progress, "", request)
+     │                      ─────┬─────  
+     │                           ╰─────── Warning (test_unqualified_package): `sync_answer` is implicitly imported in test. Use `@core.sync_answer` instead.
+─────╯
+Warning: [0025]
+     ╭─[ /home/kikun/Competition/moonbit-crdt/cmd/sdk/core/core_test.mbt:166:20 ]
+     │
+ 166 │   let create_env = create("garbage", "", "", "X", "todo")
+     │                    ───┬──  
+     │                       ╰──── Warning (test_unqualified_package): `create` is implicitly imported in test. Use `@core.create` instead.
+─────╯
+Warning: [0025]
+     ╭─[ /home/kikun/Competition/moonbit-crdt/cmd/sdk/core/core_test.mbt:168:22 ]
+     │
+ 168 │   assert_eq(lines_of(sync_apply("garbage", "", "moonboard-sync-reply-v2\n"))[0], "error undecodable record")
+     │                      ─────┬────  
+     │                           ╰────── Warning (test_unqualified_package): `sync_apply` is implicitly imported in test. Use `@core.sync_apply` instead.
+─────╯
+Warning: [0025]
+     ╭─[ /home/kikun/Competition/moonbit-crdt/cmd/sdk/core/core_test.mbt:169:13 ]
+     │
+ 169 │   assert_eq(render("garbage"), "")
+     │             ───┬──  
+     │                ╰──── Warning (test_unqualified_package): `render` is implicitly imported in test. Use `@core.render` instead.
+─────╯
+Warning: [0025]
+     ╭─[ /home/kikun/Competition/moonbit-crdt/cmd/sdk/core/core_test.mbt:170:13 ]
+     │
+ 170 │   assert_eq(card_count("garbage"), 0)
+     │             ─────┬────  
+     │                  ╰────── Warning (test_unqualified_package): `card_count` is implicitly imported in test. Use `@core.card_count` instead.
+─────╯
+Warning: [0025]
+     ╭─[ /home/kikun/Competition/moonbit-crdt/cmd/sdk/core/core_test.mbt:171:13 ]
+     │
+ 171 │   assert_eq(snapshot("garbage"), "")
+     │             ────┬───  
+     │                 ╰───── Warning (test_unqualified_package): `snapshot` is implicitly imported in test. Use `@core.snapshot` instead.
+─────╯
+Warning: [0025]
+     ╭─[ /home/kikun/Competition/moonbit-crdt/cmd/sdk/core/core_test.mbt:172:13 ]
+     │
+ 172 │   assert_eq(sync_request("garbage", ""), "")
+     │             ──────┬─────  
+     │                   ╰─────── Warning (test_unqualified_package): `sync_request` is implicitly imported in test. Use `@core.sync_request` instead.
+─────╯
+Warning: [0025]
+     ╭─[ /home/kikun/Competition/moonbit-crdt/cmd/sdk/core/core_test.mbt:173:13 ]
+     │
+ 173 │   assert_eq(sync_answer("garbage", "", "", ""), "")
+     │             ─────┬─────  
+     │                  ╰─────── Warning (test_unqualified_package): `sync_answer` is implicitly imported in test. Use `@core.sync_answer` instead.
+─────╯
+Warning: [0025]
+     ╭─[ /home/kikun/Competition/moonbit-crdt/cmd/sdk/core/core_test.mbt:178:16 ]
+     │
+ 178 │   let record = new_session("sdk-doc", "alice")
+     │                ─────┬─────  
+     │                     ╰─────── Warning (test_unqualified_package): `new_session` is implicitly imported in test. Use `@core.new_session` instead.
+─────╯
+Warning: [0025]
+     ╭─[ /home/kikun/Competition/moonbit-crdt/cmd/sdk/core/core_test.mbt:179:16 ]
+     │
+ 179 │   let before = snapshot(record)
+     │                ────┬───  
+     │                    ╰───── Warning (test_unqualified_package): `snapshot` is implicitly imported in test. Use `@core.snapshot` instead.
+─────╯
+Warning: [0025]
+     ╭─[ /home/kikun/Competition/moonbit-crdt/cmd/sdk/core/core_test.mbt:180:16 ]
+     │
+ 180 │   let result = sync_apply(record, "", "not a sync reply")
+     │                ─────┬────  
+     │                     ╰────── Warning (test_unqualified_package): `sync_apply` is implicitly imported in test. Use `@core.sync_apply` instead.
+─────╯
+Warning: [0025]
+     ╭─[ /home/kikun/Competition/moonbit-crdt/cmd/sdk/core/core_test.mbt:182:13 ]
+     │
+ 182 │   assert_eq(snapshot(record), before)
+     │             ────┬───  
+     │                 ╰───── Warning (test_unqualified_package): `snapshot` is implicitly imported in test. Use `@core.snapshot` instead.
+─────╯
+Warning: [0025]
+    ╭─[ /home/kikun/Competition/moonbit-crdt/cmd/sdk/core/integer_test.mbt:25:17 ]
+    │
+ 25 │     assert_true(restore(record) is None)
+    │                 ───┬───  
+    │                    ╰───── Warning (test_unqualified_package): `restore` is implicitly imported in test. Use `@core.restore` instead.
+────╯
+Warning: [0025]
+    ╭─[ /home/kikun/Competition/moonbit-crdt/cmd/sdk/core/integer_test.mbt:26:15 ]
+    │
+ 26 │     assert_eq(create(record, "", "", "test", "todo"), undecodable)
+    │               ───┬──  
+    │                  ╰──── Warning (test_unqualified_package): `create` is implicitly imported in test. Use `@core.create` instead.
+────╯
+Warning: [0025]
+    ╭─[ /home/kikun/Competition/moonbit-crdt/cmd/sdk/core/integer_test.mbt:27:15 ]
+    │
+ 27 │     assert_eq(rename(record, "", "", "alice@1", "Renamed"), undecodable)
+    │               ───┬──  
+    │                  ╰──── Warning (test_unqualified_package): `rename` is implicitly imported in test. Use `@core.rename` instead.
+────╯
+Warning: [0025]
+    ╭─[ /home/kikun/Competition/moonbit-crdt/cmd/sdk/core/integer_test.mbt:28:15 ]
+    │
+ 28 │     assert_eq(move_card(record, "", "", "alice@1", "doing"), undecodable)
+    │               ────┬────  
+    │                   ╰────── Warning (test_unqualified_package): `move_card` is implicitly imported in test. Use `@core.move_card` instead.
+────╯
+Warning: [0025]
+    ╭─[ /home/kikun/Competition/moonbit-crdt/cmd/sdk/core/integer_test.mbt:29:15 ]
+    │
+ 29 │     assert_eq(add_tag(record, "", "", "alice@1", "n"), undecodable)
+    │               ───┬───  
+    │                  ╰───── Warning (test_unqualified_package): `add_tag` is implicitly imported in test. Use `@core.add_tag` instead.
+────╯
+Warning: [0025]
+    ╭─[ /home/kikun/Competition/moonbit-crdt/cmd/sdk/core/integer_test.mbt:30:15 ]
+    │
+ 30 │     assert_eq(remove_tag(record, "", "", "alice@1", "t"), undecodable)
+    │               ─────┬────  
+    │                    ╰────── Warning (test_unqualified_package): `remove_tag` is implicitly imported in test. Use `@core.remove_tag` instead.
+────╯
+Warning: [0025]
+    ╭─[ /home/kikun/Competition/moonbit-crdt/cmd/sdk/core/integer_test.mbt:31:15 ]
+    │
+ 31 │     assert_eq(delete(record, "", "", "alice@1"), undecodable)
+    │               ───┬──  
+    │                  ╰──── Warning (test_unqualified_package): `delete` is implicitly imported in test. Use `@core.delete` instead.
+────╯
+Warning: [0025]
+    ╭─[ /home/kikun/Competition/moonbit-crdt/cmd/sdk/core/integer_test.mbt:32:15 ]
+    │
+ 32 │     assert_eq(render(record), "")
+    │               ───┬──  
+    │                  ╰──── Warning (test_unqualified_package): `render` is implicitly imported in test. Use `@core.render` instead.
+────╯
+Warning: [0025]
+    ╭─[ /home/kikun/Competition/moonbit-crdt/cmd/sdk/core/integer_test.mbt:39:9 ]
+    │
+ 39 │   match restore(record) {
+    │         ───┬───  
+    │            ╰───── Warning (test_unqualified_package): `restore` is implicitly imported in test. Use `@core.restore` instead.
+────╯
+Warning: [0025]
+    ╭─[ /home/kikun/Competition/moonbit-crdt/cmd/sdk/core/integer_test.mbt:43:13 ]
+    │
+ 43 │   assert_eq(render(record), "todo\talice@1\tCard\tt")
+    │             ───┬──  
+    │                ╰──── Warning (test_unqualified_package): `render` is implicitly imported in test. Use `@core.render` instead.
+────╯
+Warning: [0025]
+    ╭─[ /home/kikun/Competition/moonbit-crdt/cmd/sdk/core/integer_test.mbt:47:27 ]
+    │
+ 47 │   let exported = parse_ok(rename(record, "", "", "ghost", "Renamed"))
+    │                           ───┬──  
+    │                              ╰──── Warning (test_unqualified_package): `rename` is implicitly imported in test. Use `@core.rename` instead.
+────╯
+Warning: [0025]
+    ╭─[ /home/kikun/Competition/moonbit-crdt/cmd/sdk/core/integer_test.mbt:52:13 ]
+    │
+ 52 │   assert_eq(create(record, "", "", "test", "todo"), exhausted)
+    │             ───┬──  
+    │                ╰──── Warning (test_unqualified_package): `create` is implicitly imported in test. Use `@core.create` instead.
+────╯
+Warning: [0025]
+    ╭─[ /home/kikun/Competition/moonbit-crdt/cmd/sdk/core/integer_test.mbt:53:13 ]
+    │
+ 53 │   assert_eq(rename(record, "", "", "alice@1", "Renamed"), exhausted)
+    │             ───┬──  
+    │                ╰──── Warning (test_unqualified_package): `rename` is implicitly imported in test. Use `@core.rename` instead.
+────╯
+Warning: [0025]
+    ╭─[ /home/kikun/Competition/moonbit-crdt/cmd/sdk/core/integer_test.mbt:54:13 ]
+    │
+ 54 │   assert_eq(move_card(record, "", "", "alice@1", "doing"), exhausted)
+    │             ────┬────  
+    │                 ╰────── Warning (test_unqualified_package): `move_card` is implicitly imported in test. Use `@core.move_card` instead.
+────╯
+Warning: [0025]
+    ╭─[ /home/kikun/Competition/moonbit-crdt/cmd/sdk/core/integer_test.mbt:55:13 ]
+    │
+ 55 │   assert_eq(add_tag(record, "", "", "alice@1", "n"), exhausted)
+    │             ───┬───  
+    │                ╰───── Warning (test_unqualified_package): `add_tag` is implicitly imported in test. Use `@core.add_tag` instead.
+────╯
+Warning: [0025]
+    ╭─[ /home/kikun/Competition/moonbit-crdt/cmd/sdk/core/integer_test.mbt:56:13 ]
+    │
+ 56 │   assert_eq(remove_tag(record, "", "", "alice@1", "t"), exhausted)
+    │             ─────┬────  
+    │                  ╰────── Warning (test_unqualified_package): `remove_tag` is implicitly imported in test. Use `@core.remove_tag` instead.
+────╯
+Warning: [0025]
+    ╭─[ /home/kikun/Competition/moonbit-crdt/cmd/sdk/core/integer_test.mbt:57:13 ]
+    │
+ 57 │   assert_eq(delete(record, "", "", "alice@1"), exhausted)
+    │             ───┬──  
+    │                ╰──── Warning (test_unqualified_package): `delete` is implicitly imported in test. Use `@core.delete` instead.
+────╯
+Warning: [0025]
+    ╭─[ /home/kikun/Competition/moonbit-crdt/cmd/sdk/core/integer_test.mbt:60:15 ]
+    │
+ 60 │   let first = create(g04c_sdk_record("9223372036854775806"), "", "", "Last", "todo")
+    │               ───┬──  
+    │                  ╰──── Warning (test_unqualified_package): `create` is implicitly imported in test. Use `@core.create` instead.
+────╯
+Warning: [0025]
+    ╭─[ /home/kikun/Competition/moonbit-crdt/cmd/sdk/core/integer_test.mbt:65:13 ]
+    │
+ 65 │   assert_eq(create(parsed.record, parsed.progress, parsed.history, "Over", "todo"), exhausted)
+    │             ───┬──  
+    │                ╰──── Warning (test_unqualified_package): `create` is implicitly imported in test. Use `@core.create` instead.
+────╯
+Warning: [0025]
+    ╭─[ /home/kikun/Competition/moonbit-crdt/cmd/sdk/core/integer_test.mbt:66:13 ]
+    │
+ 66 │   assert_eq(add_tag(parsed.record, parsed.progress, parsed.history, "alice@1", "n"), exhausted)
+    │             ───┬───  
+    │                ╰───── Warning (test_unqualified_package): `add_tag` is implicitly imported in test. Use `@core.add_tag` instead.
+────╯
+Warning: [0025]
+    ╭─[ /home/kikun/Competition/moonbit-crdt/cmd/sdk/core/integer_test.mbt:68:5 ]
+    │
+ 68 │     render(parsed.record),
+    │     ───┬──  
+    │        ╰──── Warning (test_unqualified_package): `render` is implicitly imported in test. Use `@core.render` instead.
+────╯
+Warning: [0025]
+    ╭─[ /home/kikun/Competition/moonbit-crdt/cmd/sdk/core/integer_test.mbt:80:5 ]
+    │
+ 80 │     add_tag(counted, "", "", "alice@1", "n"),
+    │     ───┬───  
+    │        ╰───── Warning (test_unqualified_package): `add_tag` is implicitly imported in test. Use `@core.add_tag` instead.
+────╯
+Warning: [0025]
+    ╭─[ /home/kikun/Competition/moonbit-crdt/cmd/sdk/core/integer_test.mbt:83:17 ]
+    │
+ 83 │   let renamed = rename(counted, "", "", "alice@1", "Renamed")
+    │                 ───┬──  
+    │                    ╰──── Warning (test_unqualified_package): `rename` is implicitly imported in test. Use `@core.rename` instead.
+────╯
+Warning: [0025]
+    ╭─[ /home/kikun/Competition/moonbit-crdt/cmd/sdk/core/integer_test.mbt:86:13 ]
+    │
+ 86 │   assert_eq(render(parsed.record), "todo\talice@1\tRenamed\tt")
+    │             ───┬──  
+    │                ╰──── Warning (test_unqualified_package): `render` is implicitly imported in test. Use `@core.render` instead.
+────╯
+Finished. moon: ran 3 tasks, now up to date (89 warnings, 0 errors)
+[rc=0]
+
+=== moon check --target native
+$ moon check --target native
+Finished. moon: no work to do
+[rc=0]
+
+=== moon build
+$ moon build
+Finished. moon: no work to do
+Artifacts:
+  kkkkikun/moonbit-crdt/cmd/board     wasm-gc  /home/kikun/Competition/moonbit-crdt/_build/wasm-gc/debug/build/cmd/board/board.wasm
+  kkkkikun/moonbit-crdt/cmd/certify   wasm-gc  /home/kikun/Competition/moonbit-crdt/_build/wasm-gc/debug/build/cmd/certify/certify.wasm
+  kkkkikun/moonbit-crdt/cmd/examples  wasm-gc  /home/kikun/Competition/moonbit-crdt/_build/wasm-gc/debug/build/cmd/examples/examples.wasm
+  kkkkikun/moonbit-crdt/cmd/growth    wasm-gc  /home/kikun/Competition/moonbit-crdt/_build/wasm-gc/debug/build/cmd/growth/growth.wasm
+  kkkkikun/moonbit-crdt/cmd/loads     wasm-gc  /home/kikun/Competition/moonbit-crdt/_build/wasm-gc/debug/build/cmd/loads/loads.wasm
+  kkkkikun/moonbit-crdt/cmd/main      wasm-gc  /home/kikun/Competition/moonbit-crdt/_build/wasm-gc/debug/build/cmd/main/main.wasm
+  kkkkikun/moonbit-crdt/cmd/replay    wasm-gc  /home/kikun/Competition/moonbit-crdt/_build/wasm-gc/debug/build/cmd/replay/replay.wasm
+  kkkkikun/moonbit-crdt/cmd/sync      wasm-gc  /home/kikun/Competition/moonbit-crdt/_build/wasm-gc/debug/build/cmd/sync/sync.wasm
+  kkkkikun/moonbit-crdt/cmd/trace     wasm-gc  /home/kikun/Competition/moonbit-crdt/_build/wasm-gc/debug/build/cmd/trace/trace.wasm
+[rc=0]
+
+=== moon build --target js cmd/web
+$ moon build --target js cmd/web
+Finished. moon: no work to do
+Artifacts:
+  kkkkikun/moonbit-crdt/cmd/web  js  /home/kikun/Competition/moonbit-crdt/_build/js/debug/build/cmd/web/web.js
+[rc=0]
+
+=== moon build --target js cmd/sdk
+$ moon build --target js cmd/sdk
+Finished. moon: no work to do
+Artifacts:
+  kkkkikun/moonbit-crdt/cmd/sdk  js  /home/kikun/Competition/moonbit-crdt/_build/js/debug/build/cmd/sdk/sdk.js
+[rc=0]
+
+=== moon test
+$ moon test
+Total tests: 132, passed: 132, failed: 0.
+[rc=0]
+
+=== moon test --target js cmd/web/entry
+$ moon test --target js cmd/web/entry
+Total tests: 19, passed: 19, failed: 0.
+[rc=0]
+
+=== moon test --target js cmd/sdk/core
+$ moon test --target js cmd/sdk/core
+Total tests: 20, passed: 20, failed: 0.
+[rc=0]
+
+=== moon test --target native cmd/relay/core
+$ moon test --target native cmd/relay/core
+Total tests: 12, passed: 12, failed: 0.
+[rc=0]
+
+=== moon test --target native cmd/stress/core
+$ moon test --target native cmd/stress/core
+Total tests: 11, passed: 11, failed: 0.
+[rc=0]
+
+=== moon test --target native cmd/relayclient/core
+$ moon test --target native cmd/relayclient/core
+Total tests: 11, passed: 11, failed: 0.
+[rc=0]
+
+=== bash tools/build_web.sh
+$ bash tools/build_web.sh
+Finished. moon: no work to do
+Artifacts:
+  kkkkikun/moonbit-crdt/cmd/web  js  /home/kikun/Competition/moonbit-crdt/_build/js/debug/build/cmd/web/web.js
+[ok] web/app.js written from _build/js/debug/build/cmd/web/web.js
+[rc=0]
+
+=== bash tools/build_sdk.sh
+$ bash tools/build_sdk.sh
+Finished. moon: no work to do
+Artifacts:
+  kkkkikun/moonbit-crdt/cmd/sdk  js  /home/kikun/Competition/moonbit-crdt/_build/js/debug/build/cmd/sdk/sdk.js
+[ok] sdk/dist/sdk.js written from _build/js/debug/build/cmd/sdk/sdk.js
+[rc=0]
+
+=== moon run cmd/main
+$ moon run cmd/main
+=== moonbit-crdt ===
+
+[1] G-Counter — disjoint increments merge cleanly
+  A = A=3 (value 3)
+  B = B=5 (value 5)
+  merged = A=3;B=5 (value 8)
+  -> no increment is lost, and the merge is order-independent
+
+[2] PN-Counter — increments and decrements coexist
+  state = p=A=10|n=A=4
+  value = 6 (10 increments - 4 decrements)
+
+[3] OR-Set — a concurrent add wins, but an observed removal is durable
+  canonical form = <live dots>|<tombstoned dots>|<dot counters>
+  (a) add-wins — B removed the dot it had seen; A added a dot B never saw
+      A          = lamp=A#0,A#1||A=2
+      B          = lamp=|lamp=A#0|A=1
+      merged     = lamp=A#1|lamp=A#0|A=2
+      contains   = true  <- the concurrent add won
+
+  (b) durable removal — A removed a dot it had observed; B still holds it
+      A          = desk=|desk=A#0|A=1
+      B (stale)  = desk=A#0||A=1
+      merged     = desk=|desk=A#0|A=1
+      contains   = false / false  <- not resurrected
+
+[4] LWW-Register — concurrent writes, deterministic winner
+  A writes "light" at t=1000
+  B writes "dark"  at t=2000
+  merged value = dark
+  (the same winner is chosen no matter which side merges first)
+
+Every merge above is commutative, associative and idempotent,
+under the preconditions stated in the README (distinct node ids,
+each replica writing only its own counter key).
+see crdt_test.mbt and the differential harness in tools/.
+[rc=0]
+
+=== moon run cmd/board
+$ moon run cmd/board
+=== moonbit-crdt offline board (v0.2) ===
+A creates card A@1 (writer A, clock 1)
+B imports the initial snapshot
+  A: backlog	A@1	Roadmap	
+  B: backlog	A@1	Roadmap	
+
+[offline] B moves the card; A renames it and adds a tag
+[A] saves a local recovery record and the process stops
+  local record: 213 bytes, writer A, clock 3
+  restarted as writer A at clock 3
+  A creates A@4 after restart (id must not reuse A@1)
+
+[sync] exchange full snapshots
+  A: doing	A@1	Roadmap v2	urgent
+todo	A@4	Second	
+  B: doing	A@1	Roadmap v2	urgent
+todo	A@4	Second	
+  snapshots equal: true
+
+[after sync] A moves the card to done, saves, restarts, reconnects
+  A: done	A@1	Roadmap v2	urgent
+todo	A@4	Second	
+  B: done	A@1	Roadmap v2	urgent
+todo	A@4	Second	
+  snapshots equal: true
+  next write after restart would be at clock 6
+[rc=0]
+
+=== moon run cmd/examples
+$ moon run cmd/examples
+=== scenario 1: local-first notes (ORSet tags + LWW title) ===
+todo	phone@1	Trip plan 2027	budget,travel
+[ok] scenario 1: tags merged, observed removal durable, converged
+=== scenario 2: edge counters (GCounter + PNCounter) ===
+views=14 quota=11
+[ok] scenario 2: increments merged exactly once, no loss or double count
+=== scenario 3: collaborative board (v2 incremental sync) ===
+doing	bob@2	Spec draft	
+todo	alice@1	Wireframe v2	
+[ok] scenario 3: bootstrap fallback, incremental changes, converged
+[ok] three proposal scenarios finished
+[rc=0]
+
+=== moon run cmd/certify
+$ moon run cmd/certify
+[mode] complete certification
+receive_only=true history_before=1 history_after=1
+confirm A v2 A:4 B:2 C:3
+confirm B v2 A:4 B:2 C:3
+confirm C v2 A:4 B:2 C:3
+barrier A:4 B:2 C:3
+compact tombstones=1 log_entries=2
+view todo	B@2	Y	
+todo	C@3	W	
+[ok] complete certification reclaims the deleted card
+[mode] stale confirmation
+confirm A v2 A:4 B:2 C:3
+confirm B v2 A:4 B:2 C:3
+confirm C v2 A:1 B:2 C:3
+barrier A:1 B:2 C:3
+compact tombstones=0 log_entries=1
+tombstone_kept=true
+[ok] stale confirmation keeps the tombstone
+[mode] unknown capability
+refused adapter capability unknown for member C
+[ok] unknown capability refuses certification
+[mode] old backup restored on a new device
+restored writer=D clock=3 backup_clock=3
+first_exchange fallback=1 dropped=1 view=done	B@2	Y2	
+todo	C@3	W	
+second_exchange fallback=0 dropped=1
+converged=true
+[ok] the restored backup keeps the live edits and drops only the deleted card
+[mode] a device joined since the certification was shown
+shown barrier A:4 B:2 C:3
+refused no confirmation from writer D: the confirmed writer set is not closed
+confirm D v2 A:4 D:1
+barrier A:4
+compact tombstones=1 log_entries=2
+[ok] a device that joined since the certification was shown makes the same call refuse and change nothing
+[mode] a writer at the largest clock
+clock 9223372036854775807 cards=2
+try_create_card ClockExhausted: clock exhausted: the logical clock is at the largest Int64 and this writer has no later time
+try_rename_card ClockExhausted: clock exhausted: the logical clock is at the largest Int64 and this writer has no later time
+try_delete_card ClockExhausted: clock exhausted: the logical clock is at the largest Int64 and this writer has no later time
+try_rename_card(missing) MissingCard: no such card
+unchecked create_card="" rename_card=false delete_card=false
+view todo	B@2	Y	
+todo	C@3	W	
+restarted try_create_card ClockExhausted: clock exhausted: the logical clock is at the largest Int64 and this writer has no later time
+one below: E@9223372036854775807 issued once, then ClockExhausted: clock exhausted: the logical clock is at the largest Int64 and this writer has no later time
+record with clock 9223372036854775808: undecodable (snapshot is truncated or malformed)
+[ok] a writer out of numbers is refused by name and the state is unchanged before and after a restart; a clock outside Int64 is not read
+[rc=0]
+
+=== moon run cmd/trace -- --sample-recovery
+$ moon run cmd/trace -- --sample-recovery
+moonboard-trace-v2
+doc	recovery-demo
+start	A	0
+start	B	0
+start	R	0
+create	A	alpha	todo
+sync	B	A
+sync	R	A
+create	B	beta	todo
+sync	A	B
+sync	R	B
+delete	A	A@1
+sync	B	A
+certify	A	A	B
+compact	A
+move	A	B@2	done
+rename	R	A@1	X2
+rename	R	B@2	Y2
+sync	R	A
+expect-card	R	done	B@2	Y2	-
+sync	A	R
+expect-card	A	done	B@2	Y2	-
+sync	R	A
+sync	A	R
+deliver	A	R
+expect-card	A	done	B@2	Y2	-
+sync	B	R
+sync	B	A
+expect-card	B	done	B@2	Y2	-
+expect-dropped	R	1
+expect-dropped	A	0
+[rc=0]
+
+=== python3 tools/check_relay_tests.py --suite relayclient
+$ python3 tools/check_relay_tests.py --suite relayclient
+[relay client] 11 tests, 11 passed, 0 failed (native target)
+[rc=0]
+
+=== python3 tools/check_relay_tests.py --suite stress
+$ python3 tools/check_relay_tests.py --suite stress
+[joint-fault engine] 11 tests, 11 passed, 0 failed (native target)
+[rc=0]
+
+=== python3 tools/check_relay_tests.py
+$ python3 tools/check_relay_tests.py
+[relay] 12 tests, 12 passed, 0 failed (native target)
+[rc=0]
+
+=== python3 tools/consistency_selftest.py
+$ python3 tools/consistency_selftest.py
+=== C05 一致性门禁 · 分解判据负向回归（第十一轮 m-8 / 第十二轮 m-2 / 第十四轮 m-1·m-2·m-3 / 第十六轮 m-5·m-6·m-7）===
+诱饵（合法白名单三元组，和 = 132）：For reference, the harness itself counts 56 unit, 10 property, 66 regression fixtures for its own self-checks.
+断言口径：**问题条数 + 机器码**（不核对报错措辞）
+  C0 未改动的 README → 分解问题 0 条（期望0 条） → PASS
+  C1 未改动 + 合法诱饵（和 = 132） → 分解问题 0 条（期望0 条） → PASS
+  C2 合规的非白名单分解（和 = 132） → 分解问题 0 条（期望0 条） → PASS
+  C3 纯散文三元组（和 ≠ 声明数，同一句未声明测试数） → 分解问题 0 条（期望0 条） → PASS
+  C4 纯散文三元组（分片/副本/可用区） → 分解问题 0 条（期望0 条） → PASS
+  M+ 改句式(+) + 数字错 + 合法诱饵 → 分解问题 2 条（期望≥1 条，且由规则「anchor-sum」报出） → PASS
+        └ [anchor-sum] the README's test breakdown [28, 10, 12] sums to 50, but the same sentence declares 132 tests
+        └ [whitelist-sum] the README's test breakdown [28, 10, 12] sums to 50, but the project declares 132 tests
+  M; 改句式(;) + 数字错 + 合法诱饵 → 分解问题 2 条（期望≥1 条，且由规则「anchor-sum」报出） → PASS
+        └ [anchor-sum] the README's test breakdown [28, 10, 12] sums to 50, but the same sentence declares 132 tests
+        └ [whitelist-sum] the README's test breakdown [28, 10, 12] sums to 50, but the project declares 132 tests
+  Mand 改句式(and) + 数字错 + 合法诱饵 → 分解问题 2 条（期望≥1 条，且由规则「anchor-sum」报出） → PASS
+        └ [anchor-sum] the README's test breakdown [28, 10, 12] sums to 50, but the same sentence declares 132 tests
+        └ [whitelist-sum] the README's test breakdown [28, 10, 12] sums to 50, but the project declares 132 tests
+  M4 分解锚点整句删除 → 分解问题 1 条（期望≥1 条，且由规则「anchor-missing」报出） → PASS
+        └ [anchor-missing] the README no longer contains the 'N tests in total (...)' breakdown anchor - the declared count can no longer be cross-checked again
+  M5 逗号句式 + 数字错 → 分解问题 2 条（期望≥1 条，且由规则「anchor-sum」报出） → PASS
+        └ [anchor-sum] the README's test breakdown [28, 10, 12] sums to 50, but the same sentence declares 132 tests
+        └ [whitelist-sum] the README's test breakdown [28, 10, 12] sums to 50, but the project declares 132 tests
+  M6 第二处多词类别名分解 + 合法诱饵 → 分解问题 1 条（期望≥1 条，且由规则「whitelist-sum」报出） → PASS
+        └ [whitelist-sum] the README's test breakdown [28, 10, 12] sums to 50, but the project declares 132 tests
+  X4 三词类别名（unit test cases）（和 = 50，同一句未声明测试数） → 分解问题 1 条（期望≥1 条，且由规则「category-sum」报出） → PASS
+        └ [category-sum] the README states a three-way breakdown of the test suite whose counts [28, 10, 12] sum to 50, but the project declares 132 tests (the 
+  X7 两词非白名单类别名（unit suites）（和 = 50，同一句未声明测试数） → 分解问题 1 条（期望≥1 条，且由规则「category-sum」报出） → PASS
+        └ [category-sum] the README states a three-way breakdown of the test suite whose counts [28, 10, 12] sum to 50, but the project declares 132 tests (the 
+  X8 复数单词类别名（units/properties/regressions）（和 = 50，同一句未声明测试数） → 分解问题 1 条（期望≥1 条，且由规则「category-sum」报出） → PASS
+        └ [category-sum] the README states a three-way breakdown of the test suite whose counts [28, 10, 12] sum to 50, but the project declares 132 tests (the 
+  X9 对照组：X8 三元组 + 同一句声明了测试数 → 分解问题 1 条（期望≥1 条，且由规则「category-sum」报出） → PASS
+        └ [category-sum] the README states a three-way breakdown of the test suite whose counts [28, 10, 12] sum to 50, but the project declares 132 tests (the 
+  G1 散文三元组（case classes / case groups / case family）（和值 ≠ 声明数，同一句未声明测试数） → 分解问题 0 条（期望0 条） → PASS
+  G2 散文三元组（unit variants / unit flavors / unit image）（和值 ≠ 声明数，同一句未声明测试数） → 分解问题 0 条（期望0 条） → PASS
+  G3 散文三元组（regression jobs / regression stages / regression slot）（和值 ≠ 声明数，同一句未声明测试数） → 分解问题 0 条（期望0 条） → PASS
+  G4 中文散文三元组（单元测试 ×3）（和值 ≠ 声明数，同一句未声明测试数） → 分解问题 0 条（期望0 条） → PASS
+  G5 散文三元组（test cases / test suites / test batch）（和值 ≠ 声明数，同一句未声明测试数） → 分解问题 0 条（期望0 条） → PASS
+  G6 非分解三元组 + 同句在三元组之外声明测试数 → 分解问题 1 条（期望≥1 条，且由规则「declared-sum」报出） → PASS
+        └ [declared-sum] the README states a three-way breakdown whose counts [28, 10, 12] sum to 50, but the same sentence declares a test count that this brea
+  S1 斜杠分隔的矛盾分解（unit test cases）（和 = 50） → 分解问题 1 条（期望≥1 条，且由规则「category-sum」报出） → PASS
+        └ [category-sum] the README states a three-way breakdown of the test suite whose counts [28, 10, 12] sum to 50, but the project declares 132 tests (the 
+  S2 与号分隔的矛盾分解（unit test cases）（和 = 50） → 分解问题 1 条（期望≥1 条，且由规则「category-sum」报出） → PASS
+        └ [category-sum] the README states a three-way breakdown of the test suite whose counts [28, 10, 12] sum to 50, but the project declares 132 tests (the 
+  S3 破折号分隔的矛盾分解（unit test cases）（和 = 50） → 分解问题 1 条（期望≥1 条，且由规则「category-sum」报出） → PASS
+        └ [category-sum] the README states a three-way breakdown of the test suite whose counts [28, 10, 12] sum to 50, but the project declares 132 tests (the 
+  S4 连接号分隔的矛盾分解（unit suites）（和 = 50） → 分解问题 1 条（期望≥1 条，且由规则「category-sum」报出） → PASS
+        └ [category-sum] the README states a three-way breakdown of the test suite whose counts [28, 10, 12] sum to 50, but the project declares 132 tests (the 
+  S5 波浪号分隔的矛盾分解（unit suites）（和 = 50） → 分解问题 1 条（期望≥1 条，且由规则「category-sum」报出） → PASS
+        └ [category-sum] the README states a three-way breakdown of the test suite whose counts [28, 10, 12] sum to 50, but the project declares 132 tests (the 
+  文案探针（结构化改写：每条诊断的消息整段替换，判据不动） → PASS
+  注释探针（结构化改写：注释全部抹掉，判据不动） → PASS
+  对照探针（判据级改动：声明的测试数 +1，矩阵必须变化） → PASS
+        └ 对照探针（判据级改动：声明的测试数 +1，矩阵必须变化）：判据级改动被探针看见（矩阵结论确实变了）
+=== G05 证据判据 · 负向回归（临时副本先做成完全一致）===
+  基线（一致的副本）→ 0 条问题 → PASS
+  改 ci.log 一个字节 → 1 条，机器码 ['g05-manifest']（期望含「g05-manifest」）→ PASS
+  SHA256SUMS 漏列一个文件 → 1 条，机器码 ['g05-manifest']（期望含「g05-manifest」）→ PASS
+  删去 PROVENANCE.txt → 1 条，机器码 ['g05-missing']（期望含「g05-missing」）→ PASS
+  删去 long_n5.json → 3 条，机器码 ['g05-doc-table', 'g05-manifest', 'g05-missing']（期望含「g05-missing」）→ PASS
+  源码改一行（tools/joint_diff.py 追加注释） → 1 条，机器码 ['g05-stale']（期望含「g05-stale」）→ PASS
+  新增一个固定样本但没有接入 CI → 2 条，机器码 ['g05-sample']（期望含「g05-sample」）→ PASS
+  文档结果表改一个格 → 1 条，机器码 ['g05-doc-table']（期望含「g05-doc-table」）→ PASS
+合计（G05）：全部符合预期
+合计：全部符合预期
+鉴别力：本自测要求每只缺陷型变异体由**指定的机器码**报出，且每只合规型变异体**零问题**；在缺少相应判据的旧门禁上，这些用例必然 FAIL（退出码 1）。三只探针的锚点是**结构**（调用位置 / 注释 token / 模块级常量），不是任何一句可编辑的文案 —— 改文案与改注释都不会让自测变红。
+[rc=0]
+
+=== python3 tools/provenance.py --selftest
+$ python3 tools/provenance.py --selftest
+[ok] provenance selftest: 81 files, fingerprint 037fbf0e8f1cf07972d9295b8e8671abc522847329a36056783e2fb4f871dac4
+     - stable across two computations
+     - nothing from a dependency cache or build directory
+     - every file is inside the allowed set
+[rc=0]
+
+=== python3 tools/v2_model_selftest.py
+$ python3 tools/v2_model_selftest.py
+[ok] v2 model selftest: F01 refusals/backup, G01 metadata/reclaim, F02 sample
+[rc=0]
+
+=== python3 tools/joint_hash_order.py
+$ python3 tools/joint_hash_order.py
+[ok] current generator: fast layer: 12 traces, 10869 lines, identical under PYTHONHASHSEED=0, 1, 2, 3, 4
+[ok] current generator: campaigns, 3 replicas: 1 trace, 3201 lines, identical under PYTHONHASHSEED=0, 1, 2, 3, 4
+[ok] current generator: campaigns, 10 replicas: 1 trace, 8821 lines, identical under PYTHONHASHSEED=0, 1, 2, 3, 4
+[ok] fast layer, reverted: waiting-devices: caught — 2 of 4 comparisons with PYTHONHASHSEED=0 differ; line 2010: 'push\tA\tm32' vs 'push\tB\tm32'
+[ok] fast layer, restored: waiting-devices: 12 traces, 10869 lines, identical under PYTHONHASHSEED=0, 1, 2, 3, 4
+[verdict] 1/1 hash-order regressions caught; the generator gives one trace per seed under 5 hash seeds (3 inputs)
+[rc=0]
+
+=== python3 tools/trace_diff.py --trace samples/trace_v1.txt
+$ python3 tools/trace_diff.py --trace samples/trace_v1.txt --moon-cmd moon run cmd/trace --
+[ok] samples/trace_v1.txt: MoonBit and the Python reference agree
+[rc=0]
+
+=== python3 tools/trace_diff.py --cases 30 --seed 20261124
+$ python3 tools/trace_diff.py --cases 30 --seed 20261124 --moon-cmd moon run cmd/trace --
+[ok] 30 generated traces (seed=20261124): MoonBit and the Python reference agree
+[rc=0]
+
+=== python3 tools/v2_diff.py (four fixed traces)
+$ python3 tools/v2_diff.py --moon-cmd moon run cmd/trace -- --trace samples/trace_recovery_v2.txt --trace samples/trace_v2_f01_backup.txt --trace samples/trace_v2_g01_metadata.txt --trace samples/trace_v2_uncovered_delete.txt
+[ok] samples/trace_recovery_v2.txt: MoonBit and the Python v2 model agree
+[ok] samples/trace_v2_f01_backup.txt: MoonBit and the Python v2 model agree
+[ok] samples/trace_v2_g01_metadata.txt: MoonBit and the Python v2 model agree
+[ok] samples/trace_v2_uncovered_delete.txt: MoonBit and the Python v2 model agree
+[ok] 4 fixed trace(s): MoonBit and the Python v2 model agree
+[rc=0]
+
+=== python3 tools/v2_diff.py --cases 12 --seed 20261221
+$ python3 tools/v2_diff.py --moon-cmd moon run cmd/trace -- --cases 12 --seed 20261221 --max-events 40
+[ok] 12 generated v2 traces (seed=20261221, max_events=40): MoonBit and the Python v2 model agree
+[rc=0]
+
+=== python3 tools/fuzz_diff.py --cases 300 --seed 20261124
+$ python3 tools/fuzz_diff.py --cases 300 --seed 20261124 --max-ops 12 --moon-cmd moon run cmd/replay --
+# code fingerprint: 037fbf0e8f1cf07972d9295b8e8671abc522847329a36056783e2fb4f871dac4
+[ok] gcounter: 300 cases — MoonBit and the reference agree
+[ok] pncounter: 300 cases — MoonBit and the reference agree
+[ok] orset: 300 cases — MoonBit and the reference agree
+[ok] lww: 300 cases — MoonBit and the reference agree
+[summary] 1200 cases compared, 0 mismatch(es)
+[rc=0]
+
+=== moon build --release --target native cmd/stress
+$ moon build --release --target native cmd/stress
+Finished. moon: no work to do
+Artifacts:
+  kkkkikun/moonbit-crdt/cmd/stress  native  /home/kikun/Competition/moonbit-crdt/_build/native/release/build/cmd/stress/stress.exe
+[rc=0]
+
+=== python3 tools/joint_diff.py (eleven fixed samples)
+$ python3 tools/joint_diff.py --no-build --trace samples/joint_v3_recovery.txt --trace samples/joint_v3_rollback_reacquire.txt --trace samples/joint_v3_reclaim_import.txt --trace samples/joint_v3_rollback_stale_backup.txt --trace samples/joint_v3_roster_after_crash.txt --trace samples/joint_v3_ghost_save.txt --trace samples/joint_v3_ghost_save_diverged.txt --trace samples/joint_v3_tombstone_returns.txt --trace samples/joint_v3_rollback_progress.txt --trace samples/joint_v3_rollback_reuse_seq.txt --trace samples/joint_v3_rollback_pull_only.txt
+engine: /home/kikun/Competition/moonbit-crdt/_build/native/release/build/cmd/stress/stress.exe
+[ok] samples/joint_v3_recovery.txt: MoonBit and the Python joint model agree (118 lines)
+[ok] samples/joint_v3_rollback_reacquire.txt: MoonBit and the Python joint model agree (35 lines)
+[ok] samples/joint_v3_reclaim_import.txt: MoonBit and the Python joint model agree (33 lines)
+[ok] samples/joint_v3_rollback_stale_backup.txt: MoonBit and the Python joint model agree (27 lines)
+[ok] samples/joint_v3_roster_after_crash.txt: MoonBit and the Python joint model agree (41 lines)
+[ok] samples/joint_v3_ghost_save.txt: MoonBit and the Python joint model agree (49 lines)
+[ok] samples/joint_v3_ghost_save_diverged.txt: MoonBit and the Python joint model agree (52 lines)
+[ok] samples/joint_v3_tombstone_returns.txt: MoonBit and the Python joint model agree (29 lines)
+[ok] samples/joint_v3_rollback_progress.txt: MoonBit and the Python joint model agree (50 lines)
+[ok] samples/joint_v3_rollback_reuse_seq.txt: MoonBit and the Python joint model agree (23 lines)
+[ok] samples/joint_v3_rollback_pull_only.txt: MoonBit and the Python joint model agree (29 lines)
+[rc=0]
+
+=== python3 tools/joint_diff.py --no-build --layer ci
+$ python3 tools/joint_diff.py --no-build --layer ci
+engine: /home/kikun/Competition/moonbit-crdt/_build/native/release/build/cmd/stress/stress.exe
+compaction campaigns: none
+[ok] nodes=3 seed=20264221 steps=611 engine=0.04s/10.5MB model=0.12s exchanges=54 fallback=33 incremental=48 snapshot_bytes=20765 reply_bytes=11937 fallback_bytes=67488 regressed=8 restarts=21 crashes=9 rollbacks=2 compactions=20 campaigns=0 max_tombstones=17 phases=3 imports=1 trims=12 history=28 tombstones=27 [backup=107us crash=214us import=149us restart=414us rollback=152us save=228us]
+[ok] nodes=3 seed=20264222 steps=571 engine=0.03s/10.5MB model=0.09s exchanges=53 fallback=24 incremental=29 snapshot_bytes=27752 reply_bytes=18647 fallback_bytes=39684 regressed=3 restarts=9 crashes=7 rollbacks=3 compactions=21 campaigns=0 max_tombstones=20 phases=1 imports=1 trims=10 history=28 tombstones=26 [backup=71us crash=151us import=84us restart=387us rollback=294us save=290us]
+[ok] nodes=3 seed=20264223 steps=597 engine=0.03s/10.4MB model=0.07s exchanges=56 fallback=31 incremental=39 snapshot_bytes=18326 reply_bytes=23991 fallback_bytes=48218 regressed=6 restarts=12 crashes=4 rollbacks=3 compactions=28 campaigns=0 max_tombstones=17 phases=2 imports=1 trims=4 history=16 tombstones=15 [backup=67us crash=180us import=99us restart=251us rollback=166us save=155us]
+[ok] nodes=3 seed=20264224 steps=598 engine=0.03s/10.4MB model=0.09s exchanges=39 fallback=29 incremental=24 snapshot_bytes=31629 reply_bytes=10629 fallback_bytes=43661 regressed=4 restarts=18 crashes=4 rollbacks=6 compactions=23 campaigns=0 max_tombstones=22 phases=1 imports=1 trims=9 history=58 tombstones=66 [backup=54us crash=153us import=58us restart=347us rollback=81us save=116us]
+[ok] nodes=3 seed=20264225 steps=539 engine=0.03s/10.5MB model=0.09s exchanges=31 fallback=20 incremental=21 snapshot_bytes=22738 reply_bytes=16993 fallback_bytes=51226 regressed=2 restarts=12 crashes=5 rollbacks=1 compactions=33 campaigns=0 max_tombstones=34 phases=1 imports=1 trims=6 history=36 tombstones=102 [backup=90us crash=220us import=89us restart=484us rollback=178us save=240us]
+[ok] nodes=3 seed=20264226 steps=567 engine=0.02s/10.5MB model=0.05s exchanges=32 fallback=31 incremental=23 snapshot_bytes=11441 reply_bytes=5596 fallback_bytes=46642 regressed=1 restarts=10 crashes=7 rollbacks=3 compactions=28 campaigns=0 max_tombstones=12 phases=2 imports=1 trims=10 history=45 tombstones=27 [backup=71us crash=113us import=64us restart=250us rollback=59us save=96us]
+[ok] nodes=5 seed=20266221 steps=797 engine=0.04s/10.5MB model=0.07s exchanges=64 fallback=59 incremental=88 snapshot_bytes=12162 reply_bytes=21575 fallback_bytes=125343 regressed=3 restarts=15 crashes=7 rollbacks=1 compactions=23 campaigns=0 max_tombstones=15 phases=2 imports=1 trims=9 history=34 tombstones=74 [backup=36us crash=178us import=40us restart=285us rollback=90us save=172us]
+[ok] nodes=5 seed=20266222 steps=905 engine=0.07s/10.6MB model=0.10s exchanges=52 fallback=56 incremental=116 snapshot_bytes=32056 reply_bytes=27415 fallback_bytes=119575 regressed=2 restarts=14 crashes=8 rollbacks=2 compactions=27 campaigns=0 max_tombstones=22 phases=3 imports=1 trims=11 history=31 tombstones=110 [backup=56us crash=198us import=51us restart=426us rollback=192us save=157us]
+[ok] nodes=5 seed=20266223 steps=791 engine=0.06s/10.6MB model=0.16s exchanges=53 fallback=55 incremental=56 snapshot_bytes=59410 reply_bytes=10293 fallback_bytes=139212 regressed=0 restarts=16 crashes=7 rollbacks=4 compactions=28 campaigns=0 max_tombstones=18 phases=1 imports=1 trims=11 history=23 tombstones=90 [backup=91us crash=196us import=109us restart=306us rollback=66us save=175us]
+[ok] nodes=5 seed=20266224 steps=765 engine=0.06s/10.6MB model=0.13s exchanges=63 fallback=54 incremental=58 snapshot_bytes=73675 reply_bytes=8861 fallback_bytes=125081 regressed=0 restarts=7 crashes=13 rollbacks=3 compactions=25 campaigns=0 max_tombstones=16 phases=1 imports=1 trims=5 history=28 tombstones=80 [backup=55us crash=202us import=146us restart=313us rollback=56us save=158us]
+[ok] nodes=10 seed=20271221 steps=2179 engine=0.17s/10.6MB model=0.36s exchanges=78 fallback=150 incremental=382 snapshot_bytes=215376 reply_bytes=56614 fallback_bytes=382952 regressed=0 restarts=17 crashes=10 rollbacks=5 compactions=30 campaigns=0 max_tombstones=16 phases=2 imports=1 trims=3 history=74 tombstones=160 [backup=57us crash=225us import=108us restart=294us rollback=199us save=188us]
+[ok] nodes=10 seed=20271222 steps=1923 engine=0.15s/10.5MB model=0.19s exchanges=66 fallback=173 incremental=329 snapshot_bytes=66874 reply_bytes=81015 fallback_bytes=404763 regressed=5 restarts=15 crashes=9 rollbacks=1 compactions=25 campaigns=0 max_tombstones=18 phases=2 imports=1 trims=2 history=59 tombstones=180 [backup=27us crash=220us import=59us restart=306us rollback=244us save=218us]
+[summary] 12 joint traces, 10843 steps in all: MoonBit and the Python joint model agree
+[rc=0]
+
+=== GROWTH_STEPS=1000 bash tools/growth_bench.sh /tmp/g04c_growth
+$ env GROWTH_STEPS=1000 bash tools/growth_bench.sh /tmp/g04c_growth
+running steps=1000 policy=none
+running steps=1000 policy=trim
+running steps=1000 policy=reclaim
+[ok] growth bench: 3 runs recorded in /tmp/g04c_growth/summary.txt
+[ok] independent check: 2000-card A view matches Python reference at 1000 steps
+[rc=0]
+

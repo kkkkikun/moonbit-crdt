@@ -1,0 +1,41 @@
+# G04-C — the browser host on a stored IndexedDB record whose clock line was replaced,
+# 2026-12-25 09:20:29 +0800.  Probe: g04c_host_probe.cjs (prints what happens, asserts nothing).
+# before: web/ built from 5b20de0 in the detached worktree, served on 127.0.0.1:8767;
+# after : the working tree with bash tools/build_web.sh, served on 127.0.0.1:8765.
+# Chrome: C:\Program Files\Google\Chrome\Application\chrome.exe, Node v22.21.0
+
+===== BEFORE (5b20de0) =====
+--- stored clock 9223372036854775807 (g04c-spent)
+  statusAfterRestart: "saved locally (writer g04c-spent, clock 9223372036854775807)"
+  viewAfterRestart: "todo\tg04c-spent@1\tCard 1\t"
+  statusAfterAdd: "saved locally (writer g04c-spent, clock -9223372036854775808)"
+  viewAfterAdd: "todo\tg04c-spent@-9223372036854775808\tCard 2\t\ntodo\tg04c-spent@1\tCard 1\t"
+  storedRecordUnchanged: false
+  storedClockLine: "clock -9223372036854775808"
+  pageErrors: []
+--- stored clock 9223372036854775808 (g04c-broken)
+  statusAfterRestart: "saved locally (writer g04c-broken, clock 1)"
+  viewAfterRestart: "todo\tg04c-broken@1\tCard 1\t"
+  statusAfterAdd: "saved locally (writer g04c-broken, clock 2)"
+  viewAfterAdd: "todo\tg04c-broken@1\tCard 1\t\ntodo\tg04c-broken@2\tCard 2\t"
+  storedRecordUnchanged: false
+  storedClockLine: "clock 2"
+  pageErrors: []
+
+===== AFTER (working tree) =====
+--- stored clock 9223372036854775807 (g04c-spent)
+  statusAfterRestart: "saved locally (writer g04c-spent, clock 9223372036854775807)"
+  viewAfterRestart: "todo\tg04c-spent@1\tCard 1\t"
+  statusAfterAdd: "not saved: error clock exhausted: the logical clock is at the largest Int64 and this writer has no later time"
+  viewAfterAdd: "todo\tg04c-spent@1\tCard 1\t"
+  storedRecordUnchanged: true
+  storedClockLine: "clock 9223372036854775807"
+  pageErrors: []
+--- stored clock 9223372036854775808 (g04c-broken)
+  statusAfterRestart: "the stored record cannot be read: undecodable record (snapshot is truncated or malformed); it has been left as it is, nothing was written over it"
+  viewAfterRestart: ""
+  statusAfterAdd: "not saved: error undecodable record (snapshot is truncated or malformed)"
+  viewAfterAdd: ""
+  storedRecordUnchanged: true
+  storedClockLine: "clock 9223372036854775808"
+  pageErrors: []

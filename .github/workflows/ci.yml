@@ -130,7 +130,7 @@ jobs:
         run: |
           export PATH="$HOME/.moon/bin:$PATH"
           moon test --target js cmd/sdk/core 2>&1 | tee "$RUNNER_TEMP/sdk_test.log" || true
-          grep -q "Total tests: 17, passed: 17, failed: 0." "$RUNNER_TEMP/sdk_test.log"
+          grep -q "Total tests: 20, passed: 20, failed: 0." "$RUNNER_TEMP/sdk_test.log"
 
       # G04: the SDK examples call the public `Session` wrapper the way a
       # JavaScript caller does.  `compact.mjs` asserts the certified-compaction
@@ -186,6 +186,14 @@ jobs:
         run: |
           export PATH="$HOME/.moon/bin:$PATH"
           python3 tools/check_relay_tests.py --suite stress
+
+      # G04-C: the relay client's state model — the record file it refuses to
+      # start from, the write it refuses by name, and the numbers it will not
+      # read with wrap-around.  Native-only for the same reason; same gate.
+      - name: moon test --target native cmd/relayclient/core (relay client suite)
+        run: |
+          export PATH="$HOME/.moon/bin:$PATH"
+          python3 tools/check_relay_tests.py --suite relayclient
 
       # Measured facts about `moon test` (MoonBit 0.1.20261119): removing
       # `moon.pkg` makes both `moon test` and `moon check` exit **255**; only

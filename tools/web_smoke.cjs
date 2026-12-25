@@ -30,7 +30,12 @@
 //     preview, or a report removed from the roster since, makes Compact and
 //     Trim refuse on the state and roster as they are at the click — the
 //     barrier shown is never applied as shown, and a refusal leaves every
-//     stored byte untouched.
+//     stored byte untouched;
+//   * G04-C: a stored record whose clock is the largest Int64 still reads
+//     after a restart and refuses every write by name ("not saved: error
+//     clock exhausted: …"), and a stored record whose clock is beyond Int64
+//     does not decode: the page says so, and a click on Add leaves the
+//     record byte for byte as it was — it is never replaced by a fresh board.
 
 const { chromium } = require("playwright-core");
 const assert = require("assert");
@@ -907,6 +912,119 @@ function waitForCards(page, count) {
     "each card carries its writer's identity"
   );
 
+  // G04-C: a stored record the engine cannot read is never written over, and
+  // a writer that has run out of numbers says so.  Both records are seeded
+  // straight into IndexedDB for a dedicated device — where a damaged file or
+  // an edited backup would sit — by replacing the clock line of a record the
+  // host itself wrote.
+  const ctxG = await browser.newContext();
+  const recordOf = (page) =>
+    page.evaluate(
+      () =>
+        new Promise((resolve, reject) => {
+          const writer = document.querySelector("#writer").textContent;
+          const request = indexedDB.open("moonbit-crdt-web-" + writer);
+          request.onerror = () => reject(request.error);
+          request.onsuccess = () => {
+            const get = request.result
+              .transaction("state", "readonly")
+              .objectStore("state")
+              .get("record");
+            get.onerror = () => reject(get.error);
+            get.onsuccess = () => resolve(get.result || "");
+          };
+        })
+    );
+  const storeRecord = (page, record) =>
+    page.evaluate(
+      (text) =>
+        new Promise((resolve, reject) => {
+          const writer = document.querySelector("#writer").textContent;
+          const request = indexedDB.open("moonbit-crdt-web-" + writer);
+          request.onerror = () => reject(request.error);
+          request.onsuccess = () => {
+            const tx = request.result.transaction("state", "readwrite");
+            tx.objectStore("state").put(text, "record");
+            tx.oncomplete = () => resolve();
+            tx.onerror = () => reject(tx.error);
+          };
+        }),
+      record
+    );
+  const atClock = (record, clock) => record.replace(/^clock \d+$/m, "clock " + clock);
+  const exhausted =
+    "not saved: error clock exhausted: the logical clock is at the largest Int64 and this writer has no later time";
+  const spentView = "todo\tg04c-spent@1\tCard 1\t";
+
+  // A writer at the largest Int64 clock: the board still reads, and every
+  // own write is refused by name with the stored record untouched.
+  const spent = await ctxG.newPage();
+  watch(spent);
+  await spent.goto(`${base}/?writer=g04c-spent`, { waitUntil: "load" });
+  await spent.waitForFunction(() => document.querySelector("#writer").textContent === "g04c-spent");
+  await spent.click("#add");
+  await waitSaved(spent);
+  const written = await recordOf(spent);
+  const spentRecord = atClock(written, "9223372036854775807");
+  assert.notStrictEqual(spentRecord, written, "the clock line was found and replaced");
+  await storeRecord(spent, spentRecord);
+  await spent.reload({ waitUntil: "load" });
+  await waitSaved(spent);
+  assert.strictEqual(
+    await textOf(spent, "#status"),
+    "saved locally (writer g04c-spent, clock 9223372036854775807)",
+    "the largest clock is a legal state: the board reads after a restart"
+  );
+  assert.strictEqual(await textOf(spent, "#view"), spentView, "the saved card is still there");
+  for (const selector of ["#add", "#rename", "#move"]) {
+    await clearText(spent, "#status");
+    await spent.click(selector);
+    await spent.waitForFunction(() => document.querySelector("#status").textContent.startsWith("not saved: "));
+    assert.strictEqual(await textOf(spent, "#status"), exhausted, `${selector} must be refused by name`);
+    assert.strictEqual(await recordOf(spent), spentRecord, `${selector} refused leaves the stored record as it was`);
+    assert.strictEqual(await textOf(spent, "#view"), spentView, `${selector} refused changes nothing on the board`);
+    assert.strictEqual(await textOf(spent, "#writer"), "g04c-spent", `${selector} refused does not change the identity`);
+  }
+  await spent.reload({ waitUntil: "load" });
+  await waitSaved(spent);
+  assert.strictEqual(await textOf(spent, "#view"), spentView, "after another restart the board is the same");
+
+  // A stored record whose clock is beyond Int64 — which the old parser read
+  // with wrap-around — does not decode.  The page says so instead of showing
+  // an empty board as saved, and Add is refused with every byte kept.
+  const broken = await ctxG.newPage();
+  watch(broken);
+  await broken.goto(`${base}/?writer=g04c-broken`, { waitUntil: "load" });
+  await broken.waitForFunction(() => document.querySelector("#writer").textContent === "g04c-broken");
+  await broken.click("#add");
+  await waitSaved(broken);
+  const brokenRecord = atClock(await recordOf(broken), "9223372036854775808");
+  await storeRecord(broken, brokenRecord);
+  await broken.reload({ waitUntil: "load" });
+  await broken.waitForFunction(() =>
+    document.querySelector("#status").textContent.includes("the stored record cannot be read")
+  );
+  const unreadable = await textOf(broken, "#status");
+  assert.ok(unreadable.includes("undecodable record"), `the page says what is wrong: ${unreadable}`);
+  assert.ok(!unreadable.includes("saved locally"), `an unreadable record is not shown as saved: ${unreadable}`);
+  assert.strictEqual(await textOf(broken, "#view"), "", "no card is shown for an unreadable record");
+  assert.strictEqual(await textOf(broken, "#writer"), "g04c-broken", "the device keeps its identity");
+  await clearText(broken, "#status");
+  await broken.click("#add");
+  await broken.waitForFunction(() => document.querySelector("#status").textContent.startsWith("not saved: "));
+  const refused = await textOf(broken, "#status");
+  assert.ok(
+    refused.startsWith("not saved: error undecodable record ("),
+    `Add must be refused by name: ${refused}`
+  );
+  assert.strictEqual(await recordOf(broken), brokenRecord, "the unreadable record was not written over");
+  assert.strictEqual(await textOf(broken, "#view"), "", "no card was added over it");
+  await broken.reload({ waitUntil: "load" });
+  await broken.waitForFunction(() =>
+    document.querySelector("#status").textContent.includes("the stored record cannot be read")
+  );
+  assert.strictEqual(await recordOf(broken), brokenRecord, "after a restart the record is still as it was");
+
   assert.deepStrictEqual(errors, [], `page errors: ${errors.join(" | ")}`);
   console.log("[ok] web smoke: isolated writers; atomic two-tab times; failed tx rolled back; offline add");
   console.log(
@@ -919,6 +1037,9 @@ function waitForCards(page, count) {
   );
   console.log(
     "[ok] certify smoke: refusal without a confirmation / v1 reply for unknown requesters / stale vs complete certification / a device that joined since the preview makes Compact and Trim refuse without changing a stored byte / old backup resets once without resurrecting the deleted card / incremental again"
+  );
+  console.log(
+    "[ok] integer smoke: the largest clock reads after a restart and refuses Add, Rename and Move by name; a stored clock beyond Int64 is reported and never written over"
   );
   console.log(`     ids online : ${JSON.stringify(ids)}`);
   console.log(`     ids offline: ${JSON.stringify(offlineIds)}`);
