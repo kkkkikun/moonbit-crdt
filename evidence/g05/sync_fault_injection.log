@@ -1,4 +1,4 @@
-[baseline] 117 tests, 0 failed
+[baseline] 132 tests, 0 failed
 [ok] delete propagation: caught by "C02: deletes travel incrementally and stale snapshots cannot revive them"
 [ok] history-gap fallback: caught by "C02: a restarted replica with a history gap falls back to a snapshot"
 [ok] history floor: caught by "F04: a compacted log whose first entry skips a sequence still answers incrementally"

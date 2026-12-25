@@ -1,20 +1,20 @@
 # moonbit-crdt — provenance of the G05 evidence
 
-date(UTC)   : 2026-12-24 16:43:57
+date(UTC)   : 2026-12-25 05:26:04
 moon        : moon 0.1.20261126 (ccd306a 2026-11-26) ~/.moon/bin/moon
 python      : Python 3.10.12
 uname       : Linux 5.15.167.4-microsoft-standard-WSL2 x86_64
 cpu         : 16 cores
-commit      : 38b60a3bbdfb46a14bc81a1bc88e7cd275537a8e
+commit      : a68256888a2cc67808b8df3f96aaeeb4de0ead76
 commit-state: base commit of the checkout this tree was copied from; the working tree may carry uncommitted changes — the code fingerprint below is the authoritative identity of the tree
-code-fp     : 2c75ce4d4db52447e8521f8e3434ee95442f4c698fcee826371faf48d1b13832
+code-fp     : 00fcff1469adc1950b797e009d5a73ac45474d3de9520485cea1351c472eb03b
 written-by  : bash tools/regenerate_g05_evidence.sh
 
 # sha256 of the engine binary and of the files that decide every number here
-7194b12e652739d1d08fdfa0b0b03b6b1c72e7d2de53fb02be90629fa8f9509d  _build/native/release/build/cmd/stress/stress.exe
+73502a66a12ca04128030102ac5ee97a90ff98d3a419f99465e06c0c0a5d2d0d  _build/native/release/build/cmd/stress/stress.exe
 c9f28ed90bcd9f23fe7f91265f173ac6e5d61c092359c46b0ab55839adc1638d  tools/regenerate_g05_evidence.sh
 897d5c901ff5d38f281d737572a1a112e5fcf9d4148cdb677fab8a49f4a361b1  tools/joint_diff.py
-91b936fa2bb7645eedc4f2e3169fa4b02d7a1cf01edbd9bb158d4a5f263bab71  tools/reference_v2.py
+730cec14d4c8279a853efcd2658abc61ea8250a14c0e4edd57d395e4a2884d5e  tools/reference_v2.py
 b50fb2d1a2d9800bcb08e754f7e394758f6453cd24c69a162bdbdcc829499553  tools/joint_hash_order.py
 06f4cade9bdc072b5e27ce816093a25070aa4ce694ccc948df16ea5dc1b9967e  tools/joint_sweep.py
 cd9ebb3ff91818dcee766af8c3568c50b2b6d06df8b56eb000766118092ff92a  tools/joint_progress.py
@@ -27,17 +27,17 @@ f004ca82f2717600ab53593c3bcd51a988a961145fd118c8e9f95ab7866c7372  tools/compacti
 fbfbb8e29859a0d8fffead1f9dad09fd1f2f33d0e6dc3a7493b47f4c561ccd67  cmd/stress/moon.pkg
 711eb4f9db0fd4482817b2d8036c69ee55b12f352426df960fbb0d2f7b4523dc  cmd/stress/main.mbt
 b85059bc9dbf9aac4ac427eeb89315de6409109b82c5fd60e69b26b57696f39c  cmd/stress/core/moon.pkg
-0fce37dc7679bdd4e6b533f7df21e1e5a771e65101f9d891031bee47192dae58  cmd/stress/core/joint.mbt
-d434b3ac3f94ee58cf9e856844c2d4e2a360475e9f4b2ef21d65b1e9fdc42923  cmd/stress/core/joint_test.mbt
+eb6388ed23405d5c3768fe7bc8461ef9e5c470b07bcfe4d6669c667c69fe047c  cmd/stress/core/joint.mbt
+65eddd34e806246c3b34ad60d758e5a954ae4dfa5dcd08df850fe91393b83068  cmd/stress/core/joint_test.mbt
 
 # when each stage last finished on this tree (local time) and its exit code
-build    2026-12-24 22:38:00  rc=0
-fixed    2026-12-24 22:40:02  rc=0
-ci       2026-12-24 22:38:13  rc=0
-medium   2026-12-24 22:58:12  rc=0
-long     2026-12-24 23:38:18  rc=0
-sweep    2026-12-24 23:14:49  rc=0
-hash     2026-12-24 22:39:41  rc=0
-fault    2026-12-24 22:41:04  rc=0
-growth   2026-12-25 00:17:03  rc=0
-deep     2026-12-25 00:43:56  rc=0
+build    2026-12-25 11:24:19  rc=0
+fixed    2026-12-25 11:26:05  rc=0
+ci       2026-12-25 11:24:30  rc=0
+medium   2026-12-25 11:44:08  rc=0
+long     2026-12-25 12:22:09  rc=0
+sweep    2026-12-25 12:01:31  rc=0
+hash     2026-12-25 11:25:41  rc=0
+fault    2026-12-25 11:27:04  rc=0
+growth   2026-12-25 12:58:55  rc=0
+deep     2026-12-25 13:26:04  rc=0

@@ -3,6 +3,6 @@
 # --keep-going): generation, the engine child and the model replay.  The three ran in
 # parallel on one 16-core machine, together with the model sweep, the medium layer,
 # the hash-seed check and the four fault injections.
-long n3 wall 1258.99 s, maxrss 117640 KB
-long n5 wall 834.92 s, maxrss 98444 KB
-long n10 wall 3617.70 s, maxrss 263692 KB
+long n3 wall 1248.03 s, maxrss 117916 KB
+long n5 wall 823.46 s, maxrss 99012 KB
+long n10 wall 3470.00 s, maxrss 265780 KB
