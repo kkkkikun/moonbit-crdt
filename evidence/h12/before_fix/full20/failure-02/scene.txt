@@ -1,0 +1,427 @@
+# what failed
+scenario: proto
+page.waitForFunction: Timeout 30000ms exceeded.
+    at waitCards (\\wsl.localhost\Ubuntu-22.04\home\kikun\Competition\moonbit-crdt\tools\web_relay_smoke.cjs:497:15)
+    at Object.proto (\\wsl.localhost\Ubuntu-22.04\home\kikun\Competition\moonbit-crdt\tools\web_relay_smoke.cjs:642:9)
+    at async runOnce (\\wsl.localhost\Ubuntu-22.04\home\kikun\Competition\moonbit-crdt\tools\web_relay_smoke.cjs:686:9)
+    at async \\wsl.localhost\Ubuntu-22.04\home\kikun\Competition\moonbit-crdt\tools\web_relay_smoke.cjs:856:22
+
+# the scene
+relay up when the scene was taken: false
+run started 2026-12-25T01:48:56.009Z; scene taken 2026-12-25T01:49:43.376Z (47.4 s later)
+
+operations (what the test did):
+     1.775s  relay-a: click #add
+     2.071s  relay-b: click #add
+     3.123s  relay-b: uncheck #online
+     3.140s  relay-a: click #add
+     5.148s  relay-b: click #add
+     5.169s  relay-b: check #online
+     6.178s  relay: SIGKILL the relay
+     6.376s  relay: restart the relay
+     9.955s  relay-a: click #add
+    14.311s  __proto__: click #add
+    17.253s  relay-plain: click #add
+
+=== page relay-a  http://127.0.0.1:8765/?writer=relay-a&relay=ws://127.0.0.1:18091/ws&relaytoken=smoke-relay
+  status       : "relay: reconnecting in 14.3s"
+  transport    : "relay connecting"   online switch: true
+  applied      : {"relay-a":"5","relay-b":"3"}   (changes applied per writer, by moonSyncSeen)
+  sync report  : "last sync: fallback=1 regressed=0 dropped=0 total=0"
+  rendered     : 6 card(s) [{"column":"todo","id":"__proto__@5","title":"Card 6"},{"column":"todo","id":"relay-a@1","title":"Card 1"},{"column":"todo","id":"relay-a@3","title":"Card 3"},{"column":"todo","id":"relay-a@4","title":"Card 5"},{"column":"todo","id":"relay-b@2","title":"Card 2"},{"column":"todo","id":"relay-b@3","title":"Card 3"}]
+  stored record: 6 card(s) ["__proto__@5","relay-a@1","relay-a@3","relay-a@4","relay-b@2","relay-b@3"]
+                 tombstones []  clock 5  history 780 chars
+  progress     : "progress __proto__ 5\nprogress relay-a 4\nprogress relay-b 3\n"
+  status trail : 19 change(s)
+       1.666s  [relay connecting] "not saved yet (writer relay-a, clock 0)"
+       1.677s  [relay joined] "relay joined ws://127.0.0.1:18091/ws"
+       2.040s  [relay joined] "saving…"
+       2.052s  [relay joined] "saved locally (writer relay-a, clock 1)"
+       2.120s  [relay joined] "saved locally (writer relay-a, clock 2)"
+       4.149s  [relay joined] "saving…"
+       4.202s  [relay joined] "saved locally (writer relay-a, clock 3)"
+       6.315s  [relay connecting] "relay: reconnecting in 0.7s"
+       7.032s  [relay connecting] "relay: reconnecting in 2.7s"
+       9.755s  [relay joined] "relay joined ws://127.0.0.1:18091/ws"
+       9.762s  [relay joined] "saved locally (writer relay-a, clock 3)"
+      11.959s  [relay joined] "saving…"
+      12.026s  [relay joined] "saved locally (writer relay-a, clock 4)"
+      16.328s  [relay joined] "saved locally (writer relay-a, clock 5)"
+      23.041s  [relay connecting] "relay: reconnecting in 1.1s"
+      24.165s  [relay connecting] "relay: reconnecting in 2.3s"
+      26.465s  [relay connecting] "relay: reconnecting in 3.6s"
+      30.071s  [relay connecting] "relay: reconnecting in 8.4s"
+      38.484s  [relay connecting] "relay: reconnecting in 14.3s"
+  page errors  : 0
+  console      : 6 line(s)
+       1.669s  [error] Failed to load resource: the server responded with a status of 404 (File not found) (http://127.0.0.1:8765/favicon.ico)
+       7.229s  [error] WebSocket connection to 'ws://127.0.0.1:18091/ws' failed: Error in connection establishment: net::ERR_CONNECTION_REFUSED
+      24.166s  [error] WebSocket connection to 'ws://127.0.0.1:18091/ws' failed: Error in connection establishment: net::ERR_CONNECTION_REFUSED
+      26.465s  [error] WebSocket connection to 'ws://127.0.0.1:18091/ws' failed: Error in connection establishment: net::ERR_CONNECTION_REFUSED
+      30.071s  [error] WebSocket connection to 'ws://127.0.0.1:18091/ws' failed: Error in connection establishment: net::ERR_CONNECTION_REFUSED
+      38.484s  [error] WebSocket connection to 'ws://127.0.0.1:18091/ws' failed: Error in connection establishment: net::ERR_CONNECTION_REFUSED
+  sockets      : 7 opened by the page
+    ws://127.0.0.1:18091/ws  CLOSED for 45.6 s
+    ws://127.0.0.1:18091/ws  CLOSED for 40.3 s
+    ws://127.0.0.1:18091/ws  CLOSED for 37.6 s
+    ws://127.0.0.1:18091/ws  CLOSED for 23.2 s
+    ws://127.0.0.1:18091/ws  CLOSED for 20.9 s
+    ws://127.0.0.1:18091/ws  CLOSED for 17.2 s
+    ws://127.0.0.1:18091/ws  CLOSED for 8.8 s
+  socket frames: 67
+     1.666s  connecting ws://127.0.0.1:18091/ws
+     1.674s  open
+     1.675s  sent join
+     1.677s  recv ok
+     1.677s  sent hello → everyone
+     1.679s  sent sync-request → everyone
+     1.742s  recv hello ← relay-b
+     1.742s  recv sync-request ← relay-b
+     1.745s  sent sync-reply → relay-b v2 fallback=1 clock=0 snapshot 80 chars
+     2.053s  sent sync-request → everyone relay-a=1
+     2.058s  recv sync-reply ← relay-b v2 fallback=1 clock=0 snapshot 80 chars
+     2.059s  recv pull ← relay-b     relay-b=0
+     2.065s  sent sync-reply → relay-b v2 fallback=1 clock=1 snapshot 172 chars
+     2.109s  recv sync-request ← relay-b relay-a=1,relay-b=2
+     2.110s  sent sync-reply → relay-b v2 fallback=0 clock=1
+     2.111s  sent pull → relay-b     relay-a=1
+     2.116s  recv sync-reply ← relay-b v2 fallback=1 clock=2 snapshot 264 chars
+     4.203s  sent sync-request → everyone relay-a=3,relay-b=2
+     5.191s  recv hello ← relay-b
+     5.193s  recv sync-request ← relay-b relay-a=1,relay-b=3
+     5.196s  sent sync-reply → relay-b v2 fallback=0 clock=3
+     5.196s  sent pull → relay-b     relay-a=3,relay-b=2
+     5.203s  recv sync-reply ← relay-b v2 fallback=0 clock=3
+     6.315s  close (code 1006)
+     7.030s  connecting ws://127.0.0.1:18091/ws
+     7.032s  socket error
+     7.032s  close (code 1006)
+     9.752s  connecting ws://127.0.0.1:18091/ws
+     9.755s  open
+     9.755s  sent join
+     9.755s  recv ok
+     9.755s  sent hello → everyone
+     9.757s  sent sync-request → everyone relay-a=3,relay-b=3
+     9.759s  recv sync-reply ← relay-b v2 fallback=0 clock=3
+    12.028s  sent sync-request → everyone relay-a=4,relay-b=3
+    12.031s  recv sync-reply ← relay-b v2 fallback=0 clock=3
+    12.031s  recv pull ← relay-b     relay-a=3,relay-b=3
+    12.035s  sent sync-reply → relay-b v2 fallback=0 clock=4
+    12.360s  recv hello ← relay-c
+    12.363s  recv sync-request ← relay-c
+    12.364s  sent sync-reply → relay-c v2 fallback=1 clock=4 snapshot 540 chars
+    14.206s  recv hello ← __proto__
+    14.206s  recv sync-request ← __proto__
+    14.208s  sent sync-reply → __proto__ v2 fallback=1 clock=4 snapshot 540 chars
+    14.262s  recv hello ← relay-plain
+    14.265s  recv sync-request ← relay-plain
+    14.266s  sent sync-reply → relay-plain v2 fallback=1 clock=4 snapshot 540 chars
+    16.315s  recv sync-request ← __proto__ __proto__=5,relay-a=4,relay-b=4
+    16.317s  sent sync-reply → __proto__ v2 fallback=0 clock=4
+    16.317s  sent pull → __proto__   relay-a=4,relay-b=3
+    16.324s  recv sync-reply ← __proto__ v2 fallback=1 clock=5 snapshot 638 chars
+    17.306s  recv sync-request ← relay-plain __proto__=5,relay-a=4,relay-b=4,relay-plain=6
+    17.308s  sent sync-reply → relay-plain v2 fallback=0 clock=5
+    17.309s  sent pull → relay-plain __proto__=5,relay-a=5,relay-b=3
+    23.041s  close (code 1006)
+    24.164s  connecting ws://127.0.0.1:18091/ws
+    24.165s  socket error
+    24.165s  close (code 1006)
+    26.463s  connecting ws://127.0.0.1:18091/ws
+    26.464s  socket error
+    26.464s  close (code 1006)
+    30.069s  connecting ws://127.0.0.1:18091/ws
+    30.071s  socket error
+    30.071s  close (code 1006)
+    38.473s  connecting ws://127.0.0.1:18091/ws
+    38.484s  socket error
+    38.484s  close (code 1006)
+
+=== page relay-b  http://127.0.0.1:8765/?writer=relay-b&relay=ws://127.0.0.1:18091/ws&relaytoken=smoke-relay
+  status       : "relay: reconnecting in 22.6s"
+  transport    : "relay connecting"   online switch: true
+  applied      : {"relay-b":"5","relay-a":"4"}   (changes applied per writer, by moonSyncSeen)
+  sync report  : "last sync: fallback=1 regressed=0 dropped=0 total=0"
+  rendered     : 6 card(s) [{"column":"todo","id":"__proto__@5","title":"Card 6"},{"column":"todo","id":"relay-a@1","title":"Card 1"},{"column":"todo","id":"relay-a@3","title":"Card 3"},{"column":"todo","id":"relay-a@4","title":"Card 5"},{"column":"todo","id":"relay-b@2","title":"Card 2"},{"column":"todo","id":"relay-b@3","title":"Card 3"}]
+  stored record: 6 card(s) ["__proto__@5","relay-a@1","relay-a@3","relay-a@4","relay-b@2","relay-b@3"]
+                 tombstones []  clock 5  history 549 chars
+  progress     : "progress __proto__ 5\nprogress relay-a 4\nprogress relay-b 4\n"
+  status trail : 22 change(s)
+       1.732s  [relay connecting] "not saved yet (writer relay-b, clock 0)"
+       1.737s  [relay joined] "relay joined ws://127.0.0.1:18091/ws"
+       1.753s  [relay joined] "saved locally (writer relay-b, clock 0)"
+       2.070s  [relay joined] "saved locally (writer relay-b, clock 1)"
+       2.102s  [relay joined] "saving…"
+       2.106s  [relay joined] "saved locally (writer relay-b, clock 2)"
+       3.136s  [transport offline] "saved locally (writer relay-b, clock 2)"
+       5.160s  [transport offline] "saving…"
+       5.163s  [transport offline] "saved locally (writer relay-b, clock 3)"
+       5.185s  [relay connecting] "saved locally (writer relay-b, clock 3)"
+       5.190s  [relay joined] "relay joined ws://127.0.0.1:18091/ws"
+       5.200s  [relay joined] "saved locally (writer relay-b, clock 3)"
+       6.315s  [relay connecting] "relay: reconnecting in 0.6s"
+       6.925s  [relay connecting] "relay: reconnecting in 2.0s"
+       8.948s  [relay joined] "relay joined ws://127.0.0.1:18091/ws"
+      12.039s  [relay joined] "saved locally (writer relay-b, clock 4)"
+      16.329s  [relay joined] "saved locally (writer relay-b, clock 5)"
+      23.041s  [relay connecting] "relay: reconnecting in 1.1s"
+      24.151s  [relay connecting] "relay: reconnecting in 1.7s"
+      25.863s  [relay connecting] "relay: reconnecting in 3.1s"
+      28.927s  [relay connecting] "relay: reconnecting in 5.1s"
+      34.076s  [relay connecting] "relay: reconnecting in 22.6s"
+  page errors  : 0
+  console      : 5 line(s)
+       7.229s  [error] WebSocket connection to 'ws://127.0.0.1:18091/ws' failed: Error in connection establishment: net::ERR_CONNECTION_REFUSED
+      24.152s  [error] WebSocket connection to 'ws://127.0.0.1:18091/ws' failed: Error in connection establishment: net::ERR_CONNECTION_REFUSED
+      25.863s  [error] WebSocket connection to 'ws://127.0.0.1:18091/ws' failed: Error in connection establishment: net::ERR_CONNECTION_REFUSED
+      28.927s  [error] WebSocket connection to 'ws://127.0.0.1:18091/ws' failed: Error in connection establishment: net::ERR_CONNECTION_REFUSED
+      34.076s  [error] WebSocket connection to 'ws://127.0.0.1:18091/ws' failed: Error in connection establishment: net::ERR_CONNECTION_REFUSED
+  sockets      : 8 opened by the page
+    ws://127.0.0.1:18091/ws  CLOSED for 45.6 s
+    ws://127.0.0.1:18091/ws  CLOSED for 42.1 s
+    ws://127.0.0.1:18091/ws  CLOSED for 40.4 s
+    ws://127.0.0.1:18091/ws  CLOSED for 38.4 s
+    ws://127.0.0.1:18091/ws  CLOSED for 23.2 s
+    ws://127.0.0.1:18091/ws  CLOSED for 21.5 s
+    ws://127.0.0.1:18091/ws  CLOSED for 18.4 s
+    ws://127.0.0.1:18091/ws  CLOSED for 13.3 s
+  socket frames: 72
+     1.732s  connecting ws://127.0.0.1:18091/ws
+     1.735s  open
+     1.735s  sent join
+     1.736s  recv ok
+     1.736s  sent hello → everyone
+     1.738s  sent sync-request → everyone
+     1.746s  recv sync-reply ← relay-a v2 fallback=1 clock=0 snapshot 80 chars
+     2.054s  recv sync-request ← relay-a relay-a=1
+     2.057s  sent sync-reply → relay-a v2 fallback=1 clock=0 snapshot 80 chars
+     2.058s  sent pull → relay-a     relay-b=0
+     2.066s  recv sync-reply ← relay-a v2 fallback=1 clock=1 snapshot 172 chars
+     2.108s  sent sync-request → everyone relay-a=1,relay-b=2
+     2.111s  recv sync-reply ← relay-a v2 fallback=0 clock=1
+     2.111s  recv pull ← relay-a     relay-a=1
+     2.115s  sent sync-reply → relay-a v2 fallback=1 clock=2 snapshot 264 chars
+     3.136s  sent bye
+     3.137s  close (code 1006)
+     5.185s  connecting ws://127.0.0.1:18091/ws
+     5.189s  open
+     5.189s  sent join
+     5.190s  recv ok
+     5.190s  sent hello → everyone
+     5.192s  sent sync-request → everyone relay-a=1,relay-b=3
+     5.197s  recv sync-reply ← relay-a v2 fallback=0 clock=3
+     5.197s  recv pull ← relay-a     relay-a=3,relay-b=2
+     5.202s  sent sync-reply → relay-a v2 fallback=0 clock=3
+     6.315s  close (code 1006)
+     6.923s  connecting ws://127.0.0.1:18091/ws
+     6.925s  socket error
+     6.925s  close (code 1006)
+     8.943s  connecting ws://127.0.0.1:18091/ws
+     8.948s  open
+     8.948s  sent join
+     8.948s  recv ok
+     8.948s  sent hello → everyone
+     8.950s  sent sync-request → everyone relay-a=3,relay-b=3
+     9.756s  recv hello ← relay-a
+     9.757s  recv sync-request ← relay-a relay-a=3,relay-b=3
+     9.759s  sent sync-reply → relay-a v2 fallback=0 clock=3
+    12.029s  recv sync-request ← relay-a relay-a=4,relay-b=3
+    12.030s  sent sync-reply → relay-a v2 fallback=0 clock=3
+    12.031s  sent pull → relay-a     relay-a=3,relay-b=3
+    12.036s  recv sync-reply ← relay-a v2 fallback=0 clock=4
+    12.360s  recv hello ← relay-c
+    12.363s  recv sync-request ← relay-c
+    12.365s  sent sync-reply → relay-c v2 fallback=1 clock=4 snapshot 540 chars
+    14.206s  recv hello ← __proto__
+    14.206s  recv sync-request ← __proto__
+    14.208s  sent sync-reply → __proto__ v2 fallback=1 clock=4 snapshot 540 chars
+    14.262s  recv hello ← relay-plain
+    14.265s  recv sync-request ← relay-plain
+    14.267s  sent sync-reply → relay-plain v2 fallback=1 clock=4 snapshot 540 chars
+    16.315s  recv sync-request ← __proto__ __proto__=5,relay-a=4,relay-b=4
+    16.317s  sent sync-reply → __proto__ v2 fallback=0 clock=4
+    16.317s  sent pull → __proto__   relay-a=4,relay-b=4
+    16.325s  recv sync-reply ← __proto__ v2 fallback=1 clock=5 snapshot 638 chars
+    17.306s  recv sync-request ← relay-plain __proto__=5,relay-a=4,relay-b=4,relay-plain=6
+    17.308s  sent sync-reply → relay-plain v2 fallback=0 clock=5
+    17.310s  sent pull → relay-plain __proto__=5,relay-a=4,relay-b=5
+    23.041s  close (code 1006)
+    24.148s  connecting ws://127.0.0.1:18091/ws
+    24.151s  socket error
+    24.151s  close (code 1006)
+    25.861s  connecting ws://127.0.0.1:18091/ws
+    25.863s  socket error
+    25.863s  close (code 1006)
+    28.925s  connecting ws://127.0.0.1:18091/ws
+    28.927s  socket error
+    28.927s  close (code 1006)
+    34.074s  connecting ws://127.0.0.1:18091/ws
+    34.076s  socket error
+    34.076s  close (code 1006)
+
+=== page relay-c (closed 2026-12-25T01:49:09.964Z)  
+  page errors  : 0
+  console      : 0 line(s)
+  sockets      : 0 opened by the page
+  socket frames: 0
+
+=== page __proto__  http://127.0.0.1:8765/?writer=__proto__&relay=ws://127.0.0.1:18091/ws&relaytoken=smoke-relay
+  status       : "relay: reconnecting in 16.5s"
+  transport    : "relay connecting"   online switch: true
+  applied      : {"relay-a":"4","relay-b":"4"}   (changes applied per writer, by moonSyncSeen)
+  sync report  : "last sync: fallback=1 regressed=0 dropped=0 total=0"
+  rendered     : 6 card(s) [{"column":"todo","id":"__proto__@5","title":"Card 6"},{"column":"todo","id":"relay-a@1","title":"Card 1"},{"column":"todo","id":"relay-a@3","title":"Card 3"},{"column":"todo","id":"relay-a@4","title":"Card 5"},{"column":"todo","id":"relay-b@2","title":"Card 2"},{"column":"todo","id":"relay-b@3","title":"Card 3"}]
+  stored record: 6 card(s) ["__proto__@5","relay-a@1","relay-a@3","relay-a@4","relay-b@2","relay-b@3"]
+                 tombstones []  clock 5  history 317 chars
+  progress     : "progress __proto__ 5\nprogress relay-a 4\nprogress relay-b 4\nprogress relay-plain 4\n"
+  status trail : 10 change(s)
+      14.191s  [relay connecting] "not saved yet (writer __proto__, clock 0)"
+      14.202s  [relay joined] "relay joined ws://127.0.0.1:18091/ws"
+      14.222s  [relay joined] "saved locally (writer __proto__, clock 4)"
+      16.253s  [relay joined] "saving…"
+      16.313s  [relay joined] "saved locally (writer __proto__, clock 5)"
+      23.041s  [relay connecting] "relay: reconnecting in 0.9s"
+      23.970s  [relay connecting] "relay: reconnecting in 2.5s"
+      26.435s  [relay connecting] "relay: reconnecting in 4.9s"
+      31.351s  [relay connecting] "relay: reconnecting in 4.8s"
+      36.119s  [relay connecting] "relay: reconnecting in 16.5s"
+  page errors  : 0
+  console      : 4 line(s)
+      23.971s  [error] WebSocket connection to 'ws://127.0.0.1:18091/ws' failed: Error in connection establishment: net::ERR_CONNECTION_REFUSED
+      26.435s  [error] WebSocket connection to 'ws://127.0.0.1:18091/ws' failed: Error in connection establishment: net::ERR_CONNECTION_REFUSED
+      31.351s  [error] WebSocket connection to 'ws://127.0.0.1:18091/ws' failed: Error in connection establishment: net::ERR_CONNECTION_REFUSED
+      36.119s  [error] WebSocket connection to 'ws://127.0.0.1:18091/ws' failed: Error in connection establishment: net::ERR_CONNECTION_REFUSED
+  sockets      : 5 opened by the page
+    ws://127.0.0.1:18091/ws  CLOSED for 33.2 s
+    ws://127.0.0.1:18091/ws  CLOSED for 23.4 s
+    ws://127.0.0.1:18091/ws  CLOSED for 20.9 s
+    ws://127.0.0.1:18091/ws  CLOSED for 16.0 s
+    ws://127.0.0.1:18091/ws  CLOSED for 11.2 s
+  socket frames: 37
+    14.191s  connecting ws://127.0.0.1:18091/ws
+    14.200s  open
+    14.201s  sent join
+    14.202s  recv ok
+    14.202s  sent hello → everyone
+    14.204s  sent sync-request → everyone
+    14.209s  recv sync-reply ← relay-b v2 fallback=1 clock=4 snapshot 540 chars
+    14.210s  recv sync-reply ← relay-a v2 fallback=1 clock=4 snapshot 540 chars
+    14.265s  recv hello ← relay-plain
+    14.265s  recv sync-request ← relay-plain
+    14.269s  sent sync-reply → relay-plain v2 fallback=1 clock=4 snapshot 540 chars
+    16.314s  sent sync-request → everyone __proto__=5,relay-a=4,relay-b=4
+    16.317s  recv sync-reply ← relay-a v2 fallback=0 clock=4
+    16.318s  recv sync-reply ← relay-b v2 fallback=0 clock=4
+    16.318s  recv pull ← relay-a     relay-a=4,relay-b=3
+    16.318s  recv pull ← relay-b     relay-a=4,relay-b=4
+    16.320s  recv sync-reply ← relay-plain v2 fallback=1 clock=4 snapshot 540 chars
+    16.320s  recv pull ← relay-plain __proto__=4,relay-a=4,relay-b=4,relay-plain=4
+    16.323s  sent sync-reply → relay-a v2 fallback=1 clock=5 snapshot 638 chars
+    16.324s  sent sync-reply → relay-b v2 fallback=1 clock=5 snapshot 638 chars
+    16.329s  sent sync-reply → relay-plain v2 fallback=0 clock=5
+    17.306s  recv sync-request ← relay-plain __proto__=5,relay-a=4,relay-b=4,relay-plain=6
+    17.308s  sent sync-reply → relay-plain v2 fallback=0 clock=5
+    17.309s  sent pull → relay-plain __proto__=5,relay-a=4,relay-b=4,relay-plain=4
+    23.041s  close (code 1006)
+    23.960s  connecting ws://127.0.0.1:18091/ws
+    23.970s  socket error
+    23.970s  close (code 1006)
+    26.433s  connecting ws://127.0.0.1:18091/ws
+    26.435s  socket error
+    26.435s  close (code 1006)
+    31.347s  connecting ws://127.0.0.1:18091/ws
+    31.351s  socket error
+    31.351s  close (code 1006)
+    36.117s  connecting ws://127.0.0.1:18091/ws
+    36.119s  socket error
+    36.119s  close (code 1006)
+
+=== page relay-plain  http://127.0.0.1:8765/?writer=relay-plain&relay=ws://127.0.0.1:18091/ws&relaytoken=smoke-relay
+  status       : "relay: reconnecting in 34.9s"
+  transport    : "relay connecting"   online switch: true
+  applied      : {"relay-plain":"6","relay-a":"4","relay-b":"4"}   (changes applied per writer, by moonSyncSeen)
+  sync report  : "last sync: fallback=0 regressed=0 dropped=0 total=0"
+  rendered     : 7 card(s) [{"column":"todo","id":"__proto__@5","title":"Card 6"},{"column":"todo","id":"relay-a@1","title":"Card 1"},{"column":"todo","id":"relay-a@3","title":"Card 3"},{"column":"todo","id":"relay-a@4","title":"Card 5"},{"column":"todo","id":"relay-b@2","title":"Card 2"},{"column":"todo","id":"relay-b@3","title":"Card 3"},{"column":"todo","id":"relay-plain@6","title":"Card 7"}]
+  stored record: 7 card(s) ["__proto__@5","relay-a@1","relay-a@3","relay-a@4","relay-b@2","relay-b@3","relay-plain@6"]
+                 tombstones []  clock 6  history 327 chars
+  progress     : "progress __proto__ 5\nprogress relay-a 4\nprogress relay-b 4\nprogress relay-plain 6\n"
+  status trail : 12 change(s)
+      14.255s  [relay connecting] "not saved yet (writer relay-plain, clock 0)"
+      14.261s  [relay joined] "relay joined ws://127.0.0.1:18091/ws"
+      14.277s  [relay joined] "saved locally (writer relay-plain, clock 4)"
+      16.333s  [relay joined] "saved locally (writer relay-plain, clock 5)"
+      17.296s  [relay joined] "saving…"
+      17.301s  [relay joined] "saved locally (writer relay-plain, clock 6)"
+      23.042s  [relay connecting] "relay: reconnecting in 1.5s"
+      24.519s  [relay connecting] "relay: reconnecting in 1.9s"
+      26.403s  [relay connecting] "relay: reconnecting in 2.1s"
+      28.476s  [relay connecting] "relay: reconnecting in 6.6s"
+      35.047s  [relay connecting] "relay: reconnecting in 9.3s"
+      44.329s  [relay connecting] "relay: reconnecting in 34.9s"
+  page errors  : 0
+  console      : 5 line(s)
+      24.519s  [error] WebSocket connection to 'ws://127.0.0.1:18091/ws' failed: Error in connection establishment: net::ERR_CONNECTION_REFUSED
+      26.403s  [error] WebSocket connection to 'ws://127.0.0.1:18091/ws' failed: Error in connection establishment: net::ERR_CONNECTION_REFUSED
+      28.476s  [error] WebSocket connection to 'ws://127.0.0.1:18091/ws' failed: Error in connection establishment: net::ERR_CONNECTION_REFUSED
+      35.047s  [error] WebSocket connection to 'ws://127.0.0.1:18091/ws' failed: Error in connection establishment: net::ERR_CONNECTION_REFUSED
+      44.329s  [error] WebSocket connection to 'ws://127.0.0.1:18091/ws' failed: Error in connection establishment: net::ERR_CONNECTION_REFUSED
+  sockets      : 6 opened by the page
+    ws://127.0.0.1:18091/ws  CLOSED for 33.1 s
+    ws://127.0.0.1:18091/ws  CLOSED for 22.8 s
+    ws://127.0.0.1:18091/ws  CLOSED for 21.0 s
+    ws://127.0.0.1:18091/ws  CLOSED for 18.9 s
+    ws://127.0.0.1:18091/ws  CLOSED for 12.3 s
+    ws://127.0.0.1:18091/ws  CLOSED for 3.0 s
+  socket frames: 31
+    14.255s  connecting ws://127.0.0.1:18091/ws
+    14.259s  open
+    14.259s  sent join
+    14.261s  recv ok
+    14.261s  sent hello → everyone
+    14.263s  sent sync-request → everyone
+    14.268s  recv sync-reply ← relay-a v2 fallback=1 clock=4 snapshot 540 chars
+    14.269s  recv sync-reply ← relay-b v2 fallback=1 clock=4 snapshot 540 chars
+    14.275s  recv sync-reply ← __proto__ v2 fallback=1 clock=4 snapshot 540 chars
+    16.315s  recv sync-request ← __proto__ __proto__=5,relay-a=4,relay-b=4
+    16.318s  sent sync-reply → __proto__ v2 fallback=1 clock=4 snapshot 540 chars
+    16.319s  sent pull → __proto__   __proto__=4,relay-a=4,relay-b=4,relay-plain=4
+    16.331s  recv sync-reply ← __proto__ v2 fallback=0 clock=5
+    17.304s  sent sync-request → everyone __proto__=5,relay-a=4,relay-b=4,relay-plain=6
+    17.309s  recv sync-reply ← relay-a v2 fallback=0 clock=5
+    23.041s  close (code 1006)
+    24.518s  connecting ws://127.0.0.1:18091/ws
+    24.519s  socket error
+    24.519s  close (code 1006)
+    26.401s  connecting ws://127.0.0.1:18091/ws
+    26.403s  socket error
+    26.403s  close (code 1006)
+    28.474s  connecting ws://127.0.0.1:18091/ws
+    28.476s  socket error
+    28.476s  close (code 1006)
+    35.045s  connecting ws://127.0.0.1:18091/ws
+    35.047s  socket error
+    35.047s  close (code 1006)
+    44.327s  connecting ws://127.0.0.1:18091/ws
+    44.329s  socket error
+    44.329s  close (code 1006)
+
+# relay log (tail)
+cannot start a new message before the last message end
+relay listening on 127.0.0.1:18091, token required
+PanicError
+    at @moonbitlang/core/async/websocket.Conn::start_message (/home/kikun/.moon/lib/core/async/websocket/conn.mbt:674)
+    at @moonbitlang/core/async/websocket.Conn::send_text (/home/kikun/.moon/lib/core/async/websocket/conn.mbt:771)
+    at @kkkkikun/moonbit-crdt/cmd/relay/core.send_frame.*async_driver (/home/kikun/Competition/moonbit-crdt/cmd/relay/core/server.mbt:39)
+    at @kkkkikun/moonbit-crdt/cmd/relay/core.send_frame (/home/kikun/Competition/moonbit-crdt/cmd/relay/core/server.mbt:36)
+    at @kkkkikun/moonbit-crdt/cmd/relay/core.serve_with.*async_driver (/home/kikun/Competition/moonbit-crdt/cmd/relay/core/server.mbt:211)
+    at @kkkkikun/moonbit-crdt/cmd/relay/core.serve_with.anon (/home/kikun/Competition/moonbit-crdt/cmd/relay/core/server.mbt:107)
+    at impl @moonbitlang/core/async/io.TextReader for @moonbitlang/core/async/io.Utf8Reader with read_all.anon (/home/kikun/.moon/lib/core/async/io/text_reader.mbt:128)
+    at @moonbitlang/core/async/io.read_all_binary.inner.*async_driver[@moonbitlang/core/async/websocket.Message].anon (/home/kikun/.moon/lib/core/async/io/binary_reader.mbt:309)
+    at impl @moonbitlang/core/async/io.BinaryReaderImpl for @moonbitlang/core/async/websocket.Message with raw_read_impl.*async_driver.anon (/home/kikun/.moon/lib/core/async/websocket/conn.mbt:589)
+    at @moonbitlang/core/async/internal/event_loop.IoHandle::read.*async_driver.anon (/home/kikun/.moon/lib/core/async/internal/event_loop/io.mbt:290)
+    at @moonbitlang/core/async/internal/event_loop.IoHandle::read_via_event_bus_unix.anon (/home/kikun/.moon/lib/core/async/internal/event_loop/io_unix.mbt:79)
+    at @moonbitlang/core/async/internal/coroutine.pause_nocancel.cont (/home/kikun/.moon/lib/core/async/internal/coroutine/coroutine.mbt:115)
+    at @moonbitlang/core/async/internal/coroutine.reschedule (/home/kikun/.moon/lib/core/async/internal/coroutine/scheduler.mbt:62)
+    at @moonbitlang/core/async/internal/event_loop.EventLoop::run_forever (/home/kikun/.moon/lib/core/async/internal/event_loop/event_loop.mbt:393)
+    at @moonbitlang/core/async/internal/event_loop.with_event_loop.inner (/home/kikun/.moon/lib/core/async/internal/event_loop/event_loop.mbt:171)
+    ...

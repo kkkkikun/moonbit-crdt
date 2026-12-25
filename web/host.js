@@ -272,6 +272,10 @@
       let socket;
       try { socket = new WebSocket(relayUrl); } catch (e) { schedule(); return; }
       ws = socket;
+      // H12: the transport line says "relay connecting" from the moment the
+      // socket is opened, not only after its first close — a handshake that
+      // never completes raises no event at all.
+      transportStatus();
       socket.onopen = function () {
         if (socket !== ws) return;
         try {

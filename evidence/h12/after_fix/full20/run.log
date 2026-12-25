@@ -1,0 +1,21 @@
+[run 1/20] ok (13.3 s)  converge + offline + restart + passive + proto
+[run 2/20] ok (15.7 s)  converge + offline + restart + passive + proto
+[run 3/20] ok (15.0 s)  converge + offline + restart + passive + proto
+[run 4/20] ok (15.2 s)  converge + offline + restart + passive + proto
+[run 5/20] ok (16.8 s)  converge + offline + restart + passive + proto
+[run 6/20] ok (17.9 s)  converge + offline + restart + passive + proto
+[run 7/20] ok (17.8 s)  converge + offline + restart + passive + proto
+[run 8/20] ok (17.9 s)  converge + offline + restart + passive + proto
+[run 9/20] ok (15.0 s)  converge + offline + restart + passive + proto
+[run 10/20] ok (14.4 s)  converge + offline + restart + passive + proto
+[run 11/20] ok (18.0 s)  converge + offline + restart + passive + proto
+[run 12/20] ok (17.9 s)  converge + offline + restart + passive + proto
+[run 13/20] ok (12.1 s)  converge + offline + restart + passive + proto
+[run 14/20] ok (16.9 s)  converge + offline + restart + passive + proto
+[run 15/20] ok (15.8 s)  converge + offline + restart + passive + proto
+[run 16/20] ok (17.1 s)  converge + offline + restart + passive + proto
+[run 17/20] ok (14.8 s)  converge + offline + restart + passive + proto
+[run 18/20] ok (18.3 s)  converge + offline + restart + passive + proto
+[run 19/20] ok (15.8 s)  converge + offline + restart + passive + proto
+[run 20/20] ok (15.7 s)  converge + offline + restart + passive + proto
+[summary] full run: 20 run(s), 20 ok, 0 failed; total 321.3 s, per run 12.1–18.3 s

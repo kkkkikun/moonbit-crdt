@@ -1,0 +1,4 @@
+[run 1/1] FAILED (41.8 s) at proto: page.waitForFunction: Timeout 30000ms exceeded.
+     scene kept in C:\Users\kikun\AppData\Local\Temp\g05tools\h12_diag_old_final\failure-01
+[summary] --only proto: 1 run(s), 0 ok, 1 failed; total 41.8 s, per run 41.8–41.8 s
+[summary] first failure: run 1, scene in C:\Users\kikun\AppData\Local\Temp\g05tools\h12_diag_old_final\failure-01

@@ -1,0 +1,19 @@
+syntax ok
+--- args: --only bogus
+--only must be one of converge, offline, restart, passive, proto, got "bogus"
+rc=2
+--- args: --repeat 0
+--repeat must be a positive integer, got "0"
+rc=2
+--- args: --repeat x
+--repeat must be a positive integer, got "x"
+rc=2
+--- args: --only
+option --only needs a value
+rc=2
+--- args: --bogus 1
+unknown option "--bogus"
+rc=2
+--- args: --repeat 2.5
+--repeat must be a positive integer, got "2.5"
+rc=2

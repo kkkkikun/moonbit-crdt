@@ -1,0 +1,4 @@
+[run 1/1] FAILED (61.8 s) at converge: page.waitForFunction: Timeout 60000ms exceeded.
+     scene kept in C:\Users\kikun\AppData\Local\Temp\g05tools\h12_diag_norelay\failure-01
+[summary] --only converge: 1 run(s), 0 ok, 1 failed; total 61.8 s, per run 61.8–61.8 s
+[summary] first failure: run 1, scene in C:\Users\kikun\AppData\Local\Temp\g05tools\h12_diag_norelay\failure-01

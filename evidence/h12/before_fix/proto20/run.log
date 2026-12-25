@@ -1,0 +1,25 @@
+[run 1/20] ok (13.2 s)  converge + offline + proto
+[run 2/20] ok (12.1 s)  converge + offline + proto
+[run 3/20] ok (13.9 s)  converge + offline + proto
+[run 4/20] ok (13.2 s)  converge + offline + proto
+[run 5/20] FAILED (41.3 s) at proto: page.waitForFunction: Timeout 30000ms exceeded.
+     scene kept in C:\Users\kikun\AppData\Local\Temp\g05tools\h12_diag_proto20\failure-01
+[run 6/20] ok (12.2 s)  converge + offline + proto
+[run 7/20] ok (11.9 s)  converge + offline + proto
+[run 8/20] ok (12.8 s)  converge + offline + proto
+[run 9/20] ok (10.1 s)  converge + offline + proto
+[run 10/20] ok (11.9 s)  converge + offline + proto
+[run 11/20] ok (11.9 s)  converge + offline + proto
+[run 12/20] ok (12.8 s)  converge + offline + proto
+[run 13/20] ok (9.9 s)  converge + offline + proto
+[run 14/20] FAILED (40.8 s) at proto: page.waitForFunction: Timeout 30000ms exceeded.
+     scene kept in C:\Users\kikun\AppData\Local\Temp\g05tools\h12_diag_proto20\failure-02
+[run 15/20] ok (11.0 s)  converge + offline + proto
+[run 16/20] ok (13.1 s)  converge + offline + proto
+[run 17/20] ok (12.0 s)  converge + offline + proto
+[run 18/20] ok (13.0 s)  converge + offline + proto
+[run 19/20] FAILED (41.1 s) at proto: page.waitForFunction: Timeout 30000ms exceeded.
+     scene kept in C:\Users\kikun\AppData\Local\Temp\g05tools\h12_diag_proto20\failure-03
+[run 20/20] ok (12.5 s)  converge + offline + proto
+[summary] --only proto: 20 run(s), 17 ok, 3 failed; total 330.8 s, per run 9.9–41.3 s
+[summary] first failure: run 5, scene in C:\Users\kikun\AppData\Local\Temp\g05tools\h12_diag_proto20\failure-01

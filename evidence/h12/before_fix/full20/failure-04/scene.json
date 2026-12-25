@@ -1,0 +1,1905 @@
+{
+ "step": "proto",
+ "error": "page.waitForFunction: Timeout 30000ms exceeded.",
+ "relayUp": false,
+ "scene": {
+  "startedAt": 1798163526816,
+  "takenAt": 1798163571925,
+  "ops": [
+   {
+    "at": 1798163528461,
+    "page": "relay-a",
+    "op": "click #add"
+   },
+   {
+    "at": 1798163528764,
+    "page": "relay-b",
+    "op": "click #add"
+   },
+   {
+    "at": 1798163529784,
+    "page": "relay-b",
+    "op": "uncheck #online"
+   },
+   {
+    "at": 1798163529798,
+    "page": "relay-a",
+    "op": "click #add"
+   },
+   {
+    "at": 1798163531808,
+    "page": "relay-b",
+    "op": "click #add"
+   },
+   {
+    "at": 1798163531833,
+    "page": "relay-b",
+    "op": "check #online"
+   },
+   {
+    "at": 1798163532845,
+    "page": "relay",
+    "op": "SIGKILL the relay"
+   },
+   {
+    "at": 1798163533008,
+    "page": "relay",
+    "op": "restart the relay"
+   },
+   {
+    "at": 1798163535681,
+    "page": "relay-a",
+    "op": "click #add"
+   },
+   {
+    "at": 1798163539196,
+    "page": "__proto__",
+    "op": "click #add"
+   }
+  ],
+  "pages": [
+   {
+    "page": "relay-a",
+    "pageErrors": [],
+    "console": [
+     {
+      "at": 1798163528379,
+      "type": "error",
+      "text": "Failed to load resource: the server responded with a status of 404 (File not found)",
+      "url": "http://127.0.0.1:8765/favicon.ico"
+     },
+     {
+      "at": 1798163533862,
+      "type": "error",
+      "text": "WebSocket connection to 'ws://127.0.0.1:18091/ws' failed: Error in connection establishment: net::ERR_CONNECTION_REFUSED",
+      "url": ""
+     },
+     {
+      "at": 1798163547201,
+      "type": "error",
+      "text": "WebSocket connection to 'ws://127.0.0.1:18091/ws' failed: Error in connection establishment: net::ERR_CONNECTION_REFUSED",
+      "url": ""
+     },
+     {
+      "at": 1798163549366,
+      "type": "error",
+      "text": "WebSocket connection to 'ws://127.0.0.1:18091/ws' failed: Error in connection establishment: net::ERR_CONNECTION_REFUSED",
+      "url": ""
+     },
+     {
+      "at": 1798163553589,
+      "type": "error",
+      "text": "WebSocket connection to 'ws://127.0.0.1:18091/ws' failed: Error in connection establishment: net::ERR_CONNECTION_REFUSED",
+      "url": ""
+     },
+     {
+      "at": 1798163559200,
+      "type": "error",
+      "text": "WebSocket connection to 'ws://127.0.0.1:18091/ws' failed: Error in connection establishment: net::ERR_CONNECTION_REFUSED",
+      "url": ""
+     }
+    ],
+    "url": "http://127.0.0.1:8765/?writer=relay-a&relay=ws://127.0.0.1:18091/ws&relaytoken=smoke-relay",
+    "readErrors": [],
+    "status": "relay: reconnecting in 16.9s",
+    "statusTrail": [
+     {
+      "at": 1798163528378,
+      "status": "not saved yet (writer relay-a, clock 0)",
+      "transport": "relay connecting"
+     },
+     {
+      "at": 1798163528386,
+      "status": "relay joined ws://127.0.0.1:18091/ws",
+      "transport": "relay joined"
+     },
+     {
+      "at": 1798163528737,
+      "status": "saving…",
+      "transport": "relay joined"
+     },
+     {
+      "at": 1798163528747,
+      "status": "saved locally (writer relay-a, clock 1)",
+      "transport": "relay joined"
+     },
+     {
+      "at": 1798163528805,
+      "status": "saved locally (writer relay-a, clock 2)",
+      "transport": "relay joined"
+     },
+     {
+      "at": 1798163530808,
+      "status": "saving…",
+      "transport": "relay joined"
+     },
+     {
+      "at": 1798163530873,
+      "status": "saved locally (writer relay-a, clock 3)",
+      "transport": "relay joined"
+     },
+     {
+      "at": 1798163532960,
+      "status": "relay: reconnecting in 0.7s",
+      "transport": "relay connecting"
+     },
+     {
+      "at": 1798163533670,
+      "status": "relay: reconnecting in 1.1s",
+      "transport": "relay connecting"
+     },
+     {
+      "at": 1798163534828,
+      "status": "relay joined ws://127.0.0.1:18091/ws",
+      "transport": "relay joined"
+     },
+     {
+      "at": 1798163536691,
+      "status": "saving…",
+      "transport": "relay joined"
+     },
+     {
+      "at": 1798163536751,
+      "status": "saved locally (writer relay-a, clock 4)",
+      "transport": "relay joined"
+     },
+     {
+      "at": 1798163545943,
+      "status": "relay: reconnecting in 1.2s",
+      "transport": "relay connecting"
+     },
+     {
+      "at": 1798163547201,
+      "status": "relay: reconnecting in 2.2s",
+      "transport": "relay connecting"
+     },
+     {
+      "at": 1798163549366,
+      "status": "relay: reconnecting in 4.2s",
+      "transport": "relay connecting"
+     },
+     {
+      "at": 1798163553589,
+      "status": "relay: reconnecting in 5.6s",
+      "transport": "relay connecting"
+     },
+     {
+      "at": 1798163559199,
+      "status": "relay: reconnecting in 16.9s",
+      "transport": "relay connecting"
+     }
+    ],
+    "applied": {
+     "relay-a": "4",
+     "relay-b": "3"
+    },
+    "sockets": [
+     {
+      "url": "ws://127.0.0.1:18091/ws",
+      "ageMs": 43503,
+      "readyState": 3,
+      "state": "CLOSED"
+     },
+     {
+      "url": "ws://127.0.0.1:18091/ws",
+      "ageMs": 38213,
+      "readyState": 3,
+      "state": "CLOSED"
+     },
+     {
+      "url": "ws://127.0.0.1:18091/ws",
+      "ageMs": 37059,
+      "readyState": 3,
+      "state": "CLOSED"
+     },
+     {
+      "url": "ws://127.0.0.1:18091/ws",
+      "ageMs": 24682,
+      "readyState": 3,
+      "state": "CLOSED"
+     },
+     {
+      "url": "ws://127.0.0.1:18091/ws",
+      "ageMs": 22517,
+      "readyState": 3,
+      "state": "CLOSED"
+     },
+     {
+      "url": "ws://127.0.0.1:18091/ws",
+      "ageMs": 18294,
+      "readyState": 3,
+      "state": "CLOSED"
+     },
+     {
+      "url": "ws://127.0.0.1:18091/ws",
+      "ageMs": 12684,
+      "readyState": 3,
+      "state": "CLOSED"
+     }
+    ],
+    "transport": "relay connecting",
+    "online": true,
+    "syncReport": "last sync: fallback=0 regressed=0 dropped=0 total=0",
+    "renderedCards": 5,
+    "renderedRows": [
+     {
+      "column": "todo",
+      "id": "relay-a@1",
+      "title": "Card 1"
+     },
+     {
+      "column": "todo",
+      "id": "relay-a@3",
+      "title": "Card 3"
+     },
+     {
+      "column": "todo",
+      "id": "relay-a@4",
+      "title": "Card 5"
+     },
+     {
+      "column": "todo",
+      "id": "relay-b@2",
+      "title": "Card 2"
+     },
+     {
+      "column": "todo",
+      "id": "relay-b@3",
+      "title": "Card 3"
+     }
+    ],
+    "storedCards": [
+     "relay-a@1",
+     "relay-a@3",
+     "relay-a@4",
+     "relay-b@2",
+     "relay-b@3"
+    ],
+    "storedTombstones": [],
+    "storedClock": "4",
+    "storedProgress": "progress relay-a 4\nprogress relay-b 3\n",
+    "storedHistoryChars": 780,
+    "frames": [
+     {
+      "at": 1798163528378,
+      "event": "connecting",
+      "url": "ws://127.0.0.1:18091/ws"
+     },
+     {
+      "at": 1798163528384,
+      "event": "open"
+     },
+     {
+      "at": 1798163528384,
+      "dir": "out",
+      "data": "moonbit-crdt-relay-v1\njoin web-board relay-a smoke-relay\nend\n",
+      "kind": "join"
+     },
+     {
+      "at": 1798163528385,
+      "dir": "in",
+      "data": "moonbit-crdt-relay-v1\nok\nend\n",
+      "kind": "ok"
+     },
+     {
+      "at": 1798163528386,
+      "dir": "out",
+      "data": "moonbit-crdt-relay-v1\nsend\nbody moonboard-hello-v2%202\nend\n",
+      "kind": "hello"
+     },
+     {
+      "at": 1798163528387,
+      "dir": "out",
+      "data": "moonbit-crdt-relay-v1\nsend\nbody moonboard-sync-request-v1%0Adoc%20web-board%0Aend%0A\nend\n",
+      "kind": "sync-request"
+     },
+     {
+      "at": 1798163528436,
+      "dir": "in",
+      "data": "moonbit-crdt-relay-v1\nfrom relay-b\nbody moonboard-hello-v2%202\nend\n",
+      "kind": "hello"
+     },
+     {
+      "at": 1798163528436,
+      "dir": "in",
+      "data": "moonbit-crdt-relay-v1\nfrom relay-b\nbody moonboard-sync-request-v1%0Adoc%20web-board%0Aend%0A\nend\n",
+      "kind": "sync-request"
+     },
+     {
+      "at": 1798163528438,
+      "dir": "out",
+      "data": "moonbit-crdt-relay-v1\nsend relay-b\nbody moonboard-sync-reply-v2%0Adoc%20web-board%0Awriter%20relay-a%0Aclock%200%0Afallback%201%0Asnapshot%20moonbit-crdt-board-snapshot%250Aversion%25202%250Adoc%2520web-board%250Aclock%25200%250Aend%250A%0Aend%0A\nend\n",
+      "kind": "sync-reply"
+     },
+     {
+      "at": 1798163528748,
+      "dir": "out",
+      "data": "moonbit-crdt-relay-v1\nsend\nbody moonboard-sync-request-v1%0Adoc%20web-board%0Ahave%20relay-a%201%0Aend%0A\nend\n",
+      "kind": "sync-request"
+     },
+     {
+      "at": 1798163528751,
+      "dir": "in",
+      "data": "moonbit-crdt-relay-v1\nfrom relay-b\nbody moonboard-sync-reply-v2%0Adoc%20web-board%0Awriter%20relay-b%0Aclock%200%0Afallback%201%0Asnapshot%20moonbit-crdt-board-snapshot%250Aversion%25202%250Adoc%2520web-board%250Aclock%25200%250Aend%250A%0Aend%0A\nend\n",
+      "kind": "sync-reply"
+     },
+     {
+      "at": 1798163528751,
+      "dir": "in",
+      "data": "moonbit-crdt-relay-v1\nfrom relay-b\nbody moonboard-pull-v1%0Amoonboard-sync-request-v1%0Adoc%20web-board%0Ahave%20relay-b%200%0Aend%0A\nend\n",
+      "kind": "pull"
+     },
+     {
+      "at": 1798163528758,
+      "dir": "out",
+      "data": "moonbit-crdt-relay-v1\nsend relay-b\nbody moonboard-sync-reply-v2%0Adoc%20web-board%0Awriter%20relay-a%0Aclock%201%0Afallback%201%0Asnapshot%20moonbit-crdt-board-snapshot%250Aversion%25202%250Adoc%2520web-board%250Aclock%25201%250Acard%2520relay-a@1%250Atitle%25201%25200%2520relay-a%2520Card%2525201%250Acolumn%25201%25200%2520relay-a%2520todo%250Aend%250A%0Aend%0A\nend\n",
+      "kind": "sync-reply"
+     },
+     {
+      "at": 1798163528795,
+      "dir": "in",
+      "data": "moonbit-crdt-relay-v1\nfrom relay-b\nbody moonboard-sync-request-v1%0Adoc%20web-board%0Ahave%20relay-a%201%0Ahave%20relay-b%202%0Aend%0A\nend\n",
+      "kind": "sync-request"
+     },
+     {
+      "at": 1798163528796,
+      "dir": "out",
+      "data": "moonbit-crdt-relay-v1\nsend relay-b\nbody moonboard-sync-reply-v2%0Adoc%20web-board%0Awriter%20relay-a%0Aclock%201%0Afallback%200%0Aend%0A\nend\n",
+      "kind": "sync-reply"
+     },
+     {
+      "at": 1798163528797,
+      "dir": "out",
+      "data": "moonbit-crdt-relay-v1\nsend relay-b\nbody moonboard-pull-v1%0Amoonboard-sync-request-v1%0Adoc%20web-board%0Ahave%20relay-a%201%0Aend%0A\nend\n",
+      "kind": "pull"
+     },
+     {
+      "at": 1798163528802,
+      "dir": "in",
+      "data": "moonbit-crdt-relay-v1\nfrom relay-b\nbody moonboard-sync-reply-v2%0Adoc%20web-board%0Awriter%20relay-b%0Aclock%202%0Afallback%201%0Asnapshot%20moonbit-crdt-board-snapshot%250Aversion%25202%250Adoc%2520web-board%250Aclock%25202%250Acard%2520relay-a@1%250Atitle%25201%25200%2520relay-a%2520Card%2525201%250Acolumn%25201%25200%2520relay-a%2520todo%250Acard%2520relay-b@2%250Atitle%25202%25200%2520relay-b%2520Card%2525202%250Acolumn%25202%25200%2520relay-b%2520todo%250Aend%250A%0Aend%0A\nend\n",
+      "kind": "sync-reply"
+     },
+     {
+      "at": 1798163530873,
+      "dir": "out",
+      "data": "moonbit-crdt-relay-v1\nsend\nbody moonboard-sync-request-v1%0Adoc%20web-board%0Ahave%20relay-a%203%0Ahave%20relay-b%202%0Aend%0A\nend\n",
+      "kind": "sync-request"
+     },
+     {
+      "at": 1798163531847,
+      "dir": "in",
+      "data": "moonbit-crdt-relay-v1\nfrom relay-b\nbody moonboard-hello-v2%202\nend\n",
+      "kind": "hello"
+     },
+     {
+      "at": 1798163531851,
+      "dir": "in",
+      "data": "moonbit-crdt-relay-v1\nfrom relay-b\nbody moonboard-sync-request-v1%0Adoc%20web-board%0Ahave%20relay-a%201%0Ahave%20relay-b%203%0Aend%0A\nend\n",
+      "kind": "sync-request"
+     },
+     {
+      "at": 1798163531853,
+      "dir": "out",
+      "data": "moonbit-crdt-relay-v1\nsend relay-b\nbody moonboard-sync-reply-v2%0Adoc%20web-board%0Awriter%20relay-a%0Aclock%203%0Afallback%200%0Achange%20moonbit-crdt-board-snapshot%250Aversion%25202%250Adoc%2520web-board%250Aclock%25203%250Acard%2520relay-a@3%250Atitle%25203%25200%2520relay-a%2520Card%2525203%250Acolumn%25203%25200%2520relay-a%2520todo%250Aend%250A%0Aend%0A\nend\n",
+      "kind": "sync-reply"
+     },
+     {
+      "at": 1798163531854,
+      "dir": "out",
+      "data": "moonbit-crdt-relay-v1\nsend relay-b\nbody moonboard-pull-v1%0Amoonboard-sync-request-v1%0Adoc%20web-board%0Ahave%20relay-a%203%0Ahave%20relay-b%202%0Aend%0A\nend\n",
+      "kind": "pull"
+     },
+     {
+      "at": 1798163531859,
+      "dir": "in",
+      "data": "moonbit-crdt-relay-v1\nfrom relay-b\nbody moonboard-sync-reply-v2%0Adoc%20web-board%0Awriter%20relay-b%0Aclock%203%0Afallback%200%0Achange%20moonbit-crdt-board-snapshot%250Aversion%25202%250Adoc%2520web-board%250Aclock%25203%250Acard%2520relay-b@3%250Atitle%25203%25200%2520relay-b%2520Card%2525203%250Acolumn%25203%25200%2520relay-b%2520todo%250Aend%250A%0Aend%0A\nend\n",
+      "kind": "sync-reply"
+     },
+     {
+      "at": 1798163532960,
+      "event": "close",
+      "code": 1006,
+      "reason": ""
+     },
+     {
+      "at": 1798163533668,
+      "event": "connecting",
+      "url": "ws://127.0.0.1:18091/ws"
+     },
+     {
+      "at": 1798163533670,
+      "event": "socket error"
+     },
+     {
+      "at": 1798163533670,
+      "event": "close",
+      "code": 1006,
+      "reason": ""
+     },
+     {
+      "at": 1798163534822,
+      "event": "connecting",
+      "url": "ws://127.0.0.1:18091/ws"
+     },
+     {
+      "at": 1798163534828,
+      "event": "open"
+     },
+     {
+      "at": 1798163534828,
+      "dir": "out",
+      "data": "moonbit-crdt-relay-v1\njoin web-board relay-a smoke-relay\nend\n",
+      "kind": "join"
+     },
+     {
+      "at": 1798163534828,
+      "dir": "in",
+      "data": "moonbit-crdt-relay-v1\nok\nend\n",
+      "kind": "ok"
+     },
+     {
+      "at": 1798163534828,
+      "dir": "out",
+      "data": "moonbit-crdt-relay-v1\nsend\nbody moonboard-hello-v2%202\nend\n",
+      "kind": "hello"
+     },
+     {
+      "at": 1798163534829,
+      "dir": "out",
+      "data": "moonbit-crdt-relay-v1\nsend\nbody moonboard-sync-request-v1%0Adoc%20web-board%0Ahave%20relay-a%203%0Ahave%20relay-b%203%0Aend%0A\nend\n",
+      "kind": "sync-request"
+     },
+     {
+      "at": 1798163535679,
+      "dir": "in",
+      "data": "moonbit-crdt-relay-v1\nfrom relay-b\nbody moonboard-hello-v2%202\nend\n",
+      "kind": "hello"
+     },
+     {
+      "at": 1798163535683,
+      "dir": "in",
+      "data": "moonbit-crdt-relay-v1\nfrom relay-b\nbody moonboard-sync-request-v1%0Adoc%20web-board%0Ahave%20relay-a%203%0Ahave%20relay-b%203%0Aend%0A\nend\n",
+      "kind": "sync-request"
+     },
+     {
+      "at": 1798163535686,
+      "dir": "out",
+      "data": "moonbit-crdt-relay-v1\nsend relay-b\nbody moonboard-sync-reply-v2%0Adoc%20web-board%0Awriter%20relay-a%0Aclock%203%0Afallback%200%0Aend%0A\nend\n",
+      "kind": "sync-reply"
+     },
+     {
+      "at": 1798163536752,
+      "dir": "out",
+      "data": "moonbit-crdt-relay-v1\nsend\nbody moonboard-sync-request-v1%0Adoc%20web-board%0Ahave%20relay-a%204%0Ahave%20relay-b%203%0Aend%0A\nend\n",
+      "kind": "sync-request"
+     },
+     {
+      "at": 1798163536754,
+      "dir": "in",
+      "data": "moonbit-crdt-relay-v1\nfrom relay-b\nbody moonboard-sync-reply-v2%0Adoc%20web-board%0Awriter%20relay-b%0Aclock%203%0Afallback%200%0Aend%0A\nend\n",
+      "kind": "sync-reply"
+     },
+     {
+      "at": 1798163536755,
+      "dir": "in",
+      "data": "moonbit-crdt-relay-v1\nfrom relay-b\nbody moonboard-pull-v1%0Amoonboard-sync-request-v1%0Adoc%20web-board%0Ahave%20relay-a%203%0Ahave%20relay-b%203%0Aend%0A\nend\n",
+      "kind": "pull"
+     },
+     {
+      "at": 1798163536758,
+      "dir": "out",
+      "data": "moonbit-crdt-relay-v1\nsend relay-b\nbody moonboard-sync-reply-v2%0Adoc%20web-board%0Awriter%20relay-a%0Aclock%204%0Afallback%200%0Achange%20moonbit-crdt-board-snapshot%250Aversion%25202%250Adoc%2520web-board%250Aclock%25204%250Acard%2520relay-a@4%250Atitle%25204%25200%2520relay-a%2520Card%2525205%250Acolumn%25204%25200%2520relay-a%2520todo%250Aend%250A%0Aend%0A\nend\n",
+      "kind": "sync-reply"
+     },
+     {
+      "at": 1798163536986,
+      "dir": "in",
+      "data": "moonbit-crdt-relay-v1\nfrom relay-c\nbody moonboard-hello-v2%202\nend\n",
+      "kind": "hello"
+     },
+     {
+      "at": 1798163536988,
+      "dir": "in",
+      "data": "moonbit-crdt-relay-v1\nfrom relay-c\nbody moonboard-sync-request-v1%0Adoc%20web-board%0Aend%0A\nend\n",
+      "kind": "sync-request"
+     },
+     {
+      "at": 1798163536989,
+      "dir": "out",
+      "data": "moonbit-crdt-relay-v1\nsend relay-c\nbody moonboard-sync-reply-v2%0Adoc%20web-board%0Awriter%20relay-a%0Aclock%204%0Afallback%201%0Asnapshot%20moonbit-crdt-board-snapshot%250Aversion%25202%250Adoc%2520web-board%250Aclock%25204%250Acard%2520relay-a@1%250Atitle%25201%25200%2520relay-a%2520Card%2525201%250Acolumn%25201%25200%2520relay-a%2520todo%250Acard%2520relay-a@3%250Atitle%25203%25200%2520relay-a%2520Card%2525203%250Acolumn%25203%25200%2520relay-a%2520todo%250Acard%2520relay-a@4%250Atitle%25204%25200%2520relay-a%2520Card%2525205%250Acolumn%25204%25200%2520relay-a%2520todo%250Acard%2520relay-b@2%250Atitle%25202%25200%2520relay-b%2520Card%2525202%250Acolumn%25202%25200%2520relay-b%2520todo%250Acard%2520relay-b@3%250Atitle%25203%25200%2520relay-b%2520Card%2525203%250Acolumn%25203%25200%2520relay-b%2520todo%250Aend%250A%0Aend%0A\nend\n",
+      "kind": "sync-reply"
+     },
+     {
+      "at": 1798163538820,
+      "dir": "in",
+      "data": "moonbit-crdt-relay-v1\nfrom __proto__\nbody moonboard-hello-v2%202\nend\n",
+      "kind": "hello"
+     },
+     {
+      "at": 1798163538822,
+      "dir": "in",
+      "data": "moonbit-crdt-relay-v1\nfrom __proto__\nbody moonboard-sync-request-v1%0Adoc%20web-board%0Aend%0A\nend\n",
+      "kind": "sync-request"
+     },
+     {
+      "at": 1798163538823,
+      "dir": "out",
+      "data": "moonbit-crdt-relay-v1\nsend __proto__\nbody moonboard-sync-reply-v2%0Adoc%20web-board%0Awriter%20relay-a%0Aclock%204%0Afallback%201%0Asnapshot%20moonbit-crdt-board-snapshot%250Aversion%25202%250Adoc%2520web-board%250Aclock%25204%250Acard%2520relay-a@1%250Atitle%25201%25200%2520relay-a%2520Card%2525201%250Acolumn%25201%25200%2520relay-a%2520todo%250Acard%2520relay-a@3%250Atitle%25203%25200%2520relay-a%2520Card%2525203%250Acolumn%25203%25200%2520relay-a%2520todo%250Acard%2520relay-a@4%250Atitle%25204%25200%2520relay-a%2520Card%2525205%250Acolumn%25204%25200%2520relay-a%2520todo%250Acard%2520relay-b@2%250Atitle%25202%25200%2520relay-b%2520Card%2525202%250Acolumn%25202%25200%2520relay-b%2520todo%250Acard%2520relay-b@3%250Atitle%25203%25200%2520relay-b%2520Card%2525203%250Acolumn%25203%25200%2520relay-b%2520todo%250Aend%250A%0Aend%0A\nend\n",
+      "kind": "sync-reply"
+     },
+     {
+      "at": 1798163538866,
+      "dir": "in",
+      "data": "moonbit-crdt-relay-v1\nfrom relay-plain\nbody moonboard-hello-v2%202\nend\n",
+      "kind": "hello"
+     },
+     {
+      "at": 1798163538868,
+      "dir": "in",
+      "data": "moonbit-crdt-relay-v1\nfrom relay-plain\nbody moonboard-sync-request-v1%0Adoc%20web-board%0Aend%0A\nend\n",
+      "kind": "sync-request"
+     },
+     {
+      "at": 1798163538870,
+      "dir": "out",
+      "data": "moonbit-crdt-relay-v1\nsend relay-plain\nbody moonboard-sync-reply-v2%0Adoc%20web-board%0Awriter%20relay-a%0Aclock%204%0Afallback%201%0Asnapshot%20moonbit-crdt-board-snapshot%250Aversion%25202%250Adoc%2520web-board%250Aclock%25204%250Acard%2520relay-a@1%250Atitle%25201%25200%2520relay-a%2520Card%2525201%250Acolumn%25201%25200%2520relay-a%2520todo%250Acard%2520relay-a@3%250Atitle%25203%25200%2520relay-a%2520Card%2525203%250Acolumn%25203%25200%2520relay-a%2520todo%250Acard%2520relay-a@4%250Atitle%25204%25200%2520relay-a%2520Card%2525205%250Acolumn%25204%25200%2520relay-a%2520todo%250Acard%2520relay-b@2%250Atitle%25202%25200%2520relay-b%2520Card%2525202%250Acolumn%25202%25200%2520relay-b%2520todo%250Acard%2520relay-b@3%250Atitle%25203%25200%2520relay-b%2520Card%2525203%250Acolumn%25203%25200%2520relay-b%2520todo%250Aend%250A%0Aend%0A\nend\n",
+      "kind": "sync-reply"
+     },
+     {
+      "at": 1798163540934,
+      "dir": "in",
+      "data": "moonbit-crdt-relay-v1\nfrom __proto__\nbody moonboard-sync-request-v1%0Adoc%20web-board%0Ahave%20__proto__%205%0Ahave%20relay-a%204%0Ahave%20relay-b%204%0Aend%0A\nend\n",
+      "kind": "sync-request"
+     },
+     {
+      "at": 1798163540936,
+      "dir": "out",
+      "data": "moonbit-crdt-relay-v1\nsend __proto__\nbody moonboard-sync-reply-v2%0Adoc%20web-board%0Awriter%20relay-a%0Aclock%204%0Afallback%200%0Aend%0A\nend\n",
+      "kind": "sync-reply"
+     },
+     {
+      "at": 1798163540936,
+      "dir": "out",
+      "data": "moonbit-crdt-relay-v1\nsend __proto__\nbody moonboard-pull-v1%0Amoonboard-sync-request-v1%0Adoc%20web-board%0Ahave%20relay-a%204%0Ahave%20relay-b%203%0Aend%0A\nend\n",
+      "kind": "pull"
+     },
+     {
+      "at": 1798163545943,
+      "event": "close",
+      "code": 1006,
+      "reason": ""
+     },
+     {
+      "at": 1798163547199,
+      "event": "connecting",
+      "url": "ws://127.0.0.1:18091/ws"
+     },
+     {
+      "at": 1798163547201,
+      "event": "socket error"
+     },
+     {
+      "at": 1798163547201,
+      "event": "close",
+      "code": 1006,
+      "reason": ""
+     },
+     {
+      "at": 1798163549364,
+      "event": "connecting",
+      "url": "ws://127.0.0.1:18091/ws"
+     },
+     {
+      "at": 1798163549366,
+      "event": "socket error"
+     },
+     {
+      "at": 1798163549366,
+      "event": "close",
+      "code": 1006,
+      "reason": ""
+     },
+     {
+      "at": 1798163553587,
+      "event": "connecting",
+      "url": "ws://127.0.0.1:18091/ws"
+     },
+     {
+      "at": 1798163553589,
+      "event": "socket error"
+     },
+     {
+      "at": 1798163553589,
+      "event": "close",
+      "code": 1006,
+      "reason": ""
+     },
+     {
+      "at": 1798163559197,
+      "event": "connecting",
+      "url": "ws://127.0.0.1:18091/ws"
+     },
+     {
+      "at": 1798163559199,
+      "event": "socket error"
+     },
+     {
+      "at": 1798163559199,
+      "event": "close",
+      "code": 1006,
+      "reason": ""
+     }
+    ]
+   },
+   {
+    "page": "relay-b",
+    "pageErrors": [],
+    "console": [
+     {
+      "at": 1798163533862,
+      "type": "error",
+      "text": "WebSocket connection to 'ws://127.0.0.1:18091/ws' failed: Error in connection establishment: net::ERR_CONNECTION_REFUSED",
+      "url": ""
+     },
+     {
+      "at": 1798163547186,
+      "type": "error",
+      "text": "WebSocket connection to 'ws://127.0.0.1:18091/ws' failed: Error in connection establishment: net::ERR_CONNECTION_REFUSED",
+      "url": ""
+     },
+     {
+      "at": 1798163549274,
+      "type": "error",
+      "text": "WebSocket connection to 'ws://127.0.0.1:18091/ws' failed: Error in connection establishment: net::ERR_CONNECTION_REFUSED",
+      "url": ""
+     },
+     {
+      "at": 1798163554582,
+      "type": "error",
+      "text": "WebSocket connection to 'ws://127.0.0.1:18091/ws' failed: Error in connection establishment: net::ERR_CONNECTION_REFUSED",
+      "url": ""
+     },
+     {
+      "at": 1798163561619,
+      "type": "error",
+      "text": "WebSocket connection to 'ws://127.0.0.1:18091/ws' failed: Error in connection establishment: net::ERR_CONNECTION_REFUSED",
+      "url": ""
+     }
+    ],
+    "url": "http://127.0.0.1:8765/?writer=relay-b&relay=ws://127.0.0.1:18091/ws&relaytoken=smoke-relay",
+    "readErrors": [],
+    "status": "relay: reconnecting in 14.9s",
+    "statusTrail": [
+     {
+      "at": 1798163528427,
+      "status": "not saved yet (writer relay-b, clock 0)",
+      "transport": "relay connecting"
+     },
+     {
+      "at": 1798163528432,
+      "status": "relay joined ws://127.0.0.1:18091/ws",
+      "transport": "relay joined"
+     },
+     {
+      "at": 1798163528444,
+      "status": "saved locally (writer relay-b, clock 0)",
+      "transport": "relay joined"
+     },
+     {
+      "at": 1798163528762,
+      "status": "saved locally (writer relay-b, clock 1)",
+      "transport": "relay joined"
+     },
+     {
+      "at": 1798163528789,
+      "status": "saving…",
+      "transport": "relay joined"
+     },
+     {
+      "at": 1798163528793,
+      "status": "saved locally (writer relay-b, clock 2)",
+      "transport": "relay joined"
+     },
+     {
+      "at": 1798163529794,
+      "status": "saved locally (writer relay-b, clock 2)",
+      "transport": "transport offline"
+     },
+     {
+      "at": 1798163531824,
+      "status": "saving…",
+      "transport": "transport offline"
+     },
+     {
+      "at": 1798163531828,
+      "status": "saved locally (writer relay-b, clock 3)",
+      "transport": "transport offline"
+     },
+     {
+      "at": 1798163531842,
+      "status": "saved locally (writer relay-b, clock 3)",
+      "transport": "relay connecting"
+     },
+     {
+      "at": 1798163531847,
+      "status": "relay joined ws://127.0.0.1:18091/ws",
+      "transport": "relay joined"
+     },
+     {
+      "at": 1798163531857,
+      "status": "saved locally (writer relay-b, clock 3)",
+      "transport": "relay joined"
+     },
+     {
+      "at": 1798163532960,
+      "status": "relay: reconnecting in 0.7s",
+      "transport": "relay connecting"
+     },
+     {
+      "at": 1798163533625,
+      "status": "relay: reconnecting in 2.0s",
+      "transport": "relay connecting"
+     },
+     {
+      "at": 1798163535677,
+      "status": "relay joined ws://127.0.0.1:18091/ws",
+      "transport": "relay joined"
+     },
+     {
+      "at": 1798163535690,
+      "status": "saved locally (writer relay-b, clock 3)",
+      "transport": "relay joined"
+     },
+     {
+      "at": 1798163536761,
+      "status": "saved locally (writer relay-b, clock 4)",
+      "transport": "relay joined"
+     },
+     {
+      "at": 1798163545943,
+      "status": "relay: reconnecting in 1.2s",
+      "transport": "relay connecting"
+     },
+     {
+      "at": 1798163547186,
+      "status": "relay: reconnecting in 2.1s",
+      "transport": "relay connecting"
+     },
+     {
+      "at": 1798163549274,
+      "status": "relay: reconnecting in 5.3s",
+      "transport": "relay connecting"
+     },
+     {
+      "at": 1798163554582,
+      "status": "relay: reconnecting in 7.0s",
+      "transport": "relay connecting"
+     },
+     {
+      "at": 1798163561619,
+      "status": "relay: reconnecting in 14.9s",
+      "transport": "relay connecting"
+     }
+    ],
+    "applied": {
+     "relay-b": "4",
+     "relay-a": "4"
+    },
+    "sockets": [
+     {
+      "url": "ws://127.0.0.1:18091/ws",
+      "ageMs": 43467,
+      "readyState": 3,
+      "state": "CLOSED"
+     },
+     {
+      "url": "ws://127.0.0.1:18091/ws",
+      "ageMs": 40052,
+      "readyState": 3,
+      "state": "CLOSED"
+     },
+     {
+      "url": "ws://127.0.0.1:18091/ws",
+      "ageMs": 38272,
+      "readyState": 3,
+      "state": "CLOSED"
+     },
+     {
+      "url": "ws://127.0.0.1:18091/ws",
+      "ageMs": 36222,
+      "readyState": 3,
+      "state": "CLOSED"
+     },
+     {
+      "url": "ws://127.0.0.1:18091/ws",
+      "ageMs": 24711,
+      "readyState": 3,
+      "state": "CLOSED"
+     },
+     {
+      "url": "ws://127.0.0.1:18091/ws",
+      "ageMs": 22622,
+      "readyState": 3,
+      "state": "CLOSED"
+     },
+     {
+      "url": "ws://127.0.0.1:18091/ws",
+      "ageMs": 17314,
+      "readyState": 3,
+      "state": "CLOSED"
+     },
+     {
+      "url": "ws://127.0.0.1:18091/ws",
+      "ageMs": 10278,
+      "readyState": 3,
+      "state": "CLOSED"
+     }
+    ],
+    "transport": "relay connecting",
+    "online": true,
+    "syncReport": "last sync: fallback=0 regressed=0 dropped=0 total=0",
+    "renderedCards": 5,
+    "renderedRows": [
+     {
+      "column": "todo",
+      "id": "relay-a@1",
+      "title": "Card 1"
+     },
+     {
+      "column": "todo",
+      "id": "relay-a@3",
+      "title": "Card 3"
+     },
+     {
+      "column": "todo",
+      "id": "relay-a@4",
+      "title": "Card 5"
+     },
+     {
+      "column": "todo",
+      "id": "relay-b@2",
+      "title": "Card 2"
+     },
+     {
+      "column": "todo",
+      "id": "relay-b@3",
+      "title": "Card 3"
+     }
+    ],
+    "storedCards": [
+     "relay-a@1",
+     "relay-a@3",
+     "relay-a@4",
+     "relay-b@2",
+     "relay-b@3"
+    ],
+    "storedTombstones": [],
+    "storedClock": "4",
+    "storedProgress": "progress relay-a 4\nprogress relay-b 3\n",
+    "storedHistoryChars": 549,
+    "frames": [
+     {
+      "at": 1798163528427,
+      "event": "connecting",
+      "url": "ws://127.0.0.1:18091/ws"
+     },
+     {
+      "at": 1798163528431,
+      "event": "open"
+     },
+     {
+      "at": 1798163528431,
+      "dir": "out",
+      "data": "moonbit-crdt-relay-v1\njoin web-board relay-b smoke-relay\nend\n",
+      "kind": "join"
+     },
+     {
+      "at": 1798163528431,
+      "dir": "in",
+      "data": "moonbit-crdt-relay-v1\nok\nend\n",
+      "kind": "ok"
+     },
+     {
+      "at": 1798163528432,
+      "dir": "out",
+      "data": "moonbit-crdt-relay-v1\nsend\nbody moonboard-hello-v2%202\nend\n",
+      "kind": "hello"
+     },
+     {
+      "at": 1798163528433,
+      "dir": "out",
+      "data": "moonbit-crdt-relay-v1\nsend\nbody moonboard-sync-request-v1%0Adoc%20web-board%0Aend%0A\nend\n",
+      "kind": "sync-request"
+     },
+     {
+      "at": 1798163528439,
+      "dir": "in",
+      "data": "moonbit-crdt-relay-v1\nfrom relay-a\nbody moonboard-sync-reply-v2%0Adoc%20web-board%0Awriter%20relay-a%0Aclock%200%0Afallback%201%0Asnapshot%20moonbit-crdt-board-snapshot%250Aversion%25202%250Adoc%2520web-board%250Aclock%25200%250Aend%250A%0Aend%0A\nend\n",
+      "kind": "sync-reply"
+     },
+     {
+      "at": 1798163528748,
+      "dir": "in",
+      "data": "moonbit-crdt-relay-v1\nfrom relay-a\nbody moonboard-sync-request-v1%0Adoc%20web-board%0Ahave%20relay-a%201%0Aend%0A\nend\n",
+      "kind": "sync-request"
+     },
+     {
+      "at": 1798163528750,
+      "dir": "out",
+      "data": "moonbit-crdt-relay-v1\nsend relay-a\nbody moonboard-sync-reply-v2%0Adoc%20web-board%0Awriter%20relay-b%0Aclock%200%0Afallback%201%0Asnapshot%20moonbit-crdt-board-snapshot%250Aversion%25202%250Adoc%2520web-board%250Aclock%25200%250Aend%250A%0Aend%0A\nend\n",
+      "kind": "sync-reply"
+     },
+     {
+      "at": 1798163528751,
+      "dir": "out",
+      "data": "moonbit-crdt-relay-v1\nsend relay-a\nbody moonboard-pull-v1%0Amoonboard-sync-request-v1%0Adoc%20web-board%0Ahave%20relay-b%200%0Aend%0A\nend\n",
+      "kind": "pull"
+     },
+     {
+      "at": 1798163528759,
+      "dir": "in",
+      "data": "moonbit-crdt-relay-v1\nfrom relay-a\nbody moonboard-sync-reply-v2%0Adoc%20web-board%0Awriter%20relay-a%0Aclock%201%0Afallback%201%0Asnapshot%20moonbit-crdt-board-snapshot%250Aversion%25202%250Adoc%2520web-board%250Aclock%25201%250Acard%2520relay-a@1%250Atitle%25201%25200%2520relay-a%2520Card%2525201%250Acolumn%25201%25200%2520relay-a%2520todo%250Aend%250A%0Aend%0A\nend\n",
+      "kind": "sync-reply"
+     },
+     {
+      "at": 1798163528794,
+      "dir": "out",
+      "data": "moonbit-crdt-relay-v1\nsend\nbody moonboard-sync-request-v1%0Adoc%20web-board%0Ahave%20relay-a%201%0Ahave%20relay-b%202%0Aend%0A\nend\n",
+      "kind": "sync-request"
+     },
+     {
+      "at": 1798163528797,
+      "dir": "in",
+      "data": "moonbit-crdt-relay-v1\nfrom relay-a\nbody moonboard-sync-reply-v2%0Adoc%20web-board%0Awriter%20relay-a%0Aclock%201%0Afallback%200%0Aend%0A\nend\n",
+      "kind": "sync-reply"
+     },
+     {
+      "at": 1798163528797,
+      "dir": "in",
+      "data": "moonbit-crdt-relay-v1\nfrom relay-a\nbody moonboard-pull-v1%0Amoonboard-sync-request-v1%0Adoc%20web-board%0Ahave%20relay-a%201%0Aend%0A\nend\n",
+      "kind": "pull"
+     },
+     {
+      "at": 1798163528801,
+      "dir": "out",
+      "data": "moonbit-crdt-relay-v1\nsend relay-a\nbody moonboard-sync-reply-v2%0Adoc%20web-board%0Awriter%20relay-b%0Aclock%202%0Afallback%201%0Asnapshot%20moonbit-crdt-board-snapshot%250Aversion%25202%250Adoc%2520web-board%250Aclock%25202%250Acard%2520relay-a@1%250Atitle%25201%25200%2520relay-a%2520Card%2525201%250Acolumn%25201%25200%2520relay-a%2520todo%250Acard%2520relay-b@2%250Atitle%25202%25200%2520relay-b%2520Card%2525202%250Acolumn%25202%25200%2520relay-b%2520todo%250Aend%250A%0Aend%0A\nend\n",
+      "kind": "sync-reply"
+     },
+     {
+      "at": 1798163529794,
+      "dir": "out",
+      "data": "moonbit-crdt-relay-v1\nbye\nend\n",
+      "kind": "bye"
+     },
+     {
+      "at": 1798163529795,
+      "event": "close",
+      "code": 1006,
+      "reason": ""
+     },
+     {
+      "at": 1798163531842,
+      "event": "connecting",
+      "url": "ws://127.0.0.1:18091/ws"
+     },
+     {
+      "at": 1798163531846,
+      "event": "open"
+     },
+     {
+      "at": 1798163531846,
+      "dir": "out",
+      "data": "moonbit-crdt-relay-v1\njoin web-board relay-b smoke-relay\nend\n",
+      "kind": "join"
+     },
+     {
+      "at": 1798163531847,
+      "dir": "in",
+      "data": "moonbit-crdt-relay-v1\nok\nend\n",
+      "kind": "ok"
+     },
+     {
+      "at": 1798163531847,
+      "dir": "out",
+      "data": "moonbit-crdt-relay-v1\nsend\nbody moonboard-hello-v2%202\nend\n",
+      "kind": "hello"
+     },
+     {
+      "at": 1798163531850,
+      "dir": "out",
+      "data": "moonbit-crdt-relay-v1\nsend\nbody moonboard-sync-request-v1%0Adoc%20web-board%0Ahave%20relay-a%201%0Ahave%20relay-b%203%0Aend%0A\nend\n",
+      "kind": "sync-request"
+     },
+     {
+      "at": 1798163531854,
+      "dir": "in",
+      "data": "moonbit-crdt-relay-v1\nfrom relay-a\nbody moonboard-sync-reply-v2%0Adoc%20web-board%0Awriter%20relay-a%0Aclock%203%0Afallback%200%0Achange%20moonbit-crdt-board-snapshot%250Aversion%25202%250Adoc%2520web-board%250Aclock%25203%250Acard%2520relay-a@3%250Atitle%25203%25200%2520relay-a%2520Card%2525203%250Acolumn%25203%25200%2520relay-a%2520todo%250Aend%250A%0Aend%0A\nend\n",
+      "kind": "sync-reply"
+     },
+     {
+      "at": 1798163531855,
+      "dir": "in",
+      "data": "moonbit-crdt-relay-v1\nfrom relay-a\nbody moonboard-pull-v1%0Amoonboard-sync-request-v1%0Adoc%20web-board%0Ahave%20relay-a%203%0Ahave%20relay-b%202%0Aend%0A\nend\n",
+      "kind": "pull"
+     },
+     {
+      "at": 1798163531858,
+      "dir": "out",
+      "data": "moonbit-crdt-relay-v1\nsend relay-a\nbody moonboard-sync-reply-v2%0Adoc%20web-board%0Awriter%20relay-b%0Aclock%203%0Afallback%200%0Achange%20moonbit-crdt-board-snapshot%250Aversion%25202%250Adoc%2520web-board%250Aclock%25203%250Acard%2520relay-b@3%250Atitle%25203%25200%2520relay-b%2520Card%2525203%250Acolumn%25203%25200%2520relay-b%2520todo%250Aend%250A%0Aend%0A\nend\n",
+      "kind": "sync-reply"
+     },
+     {
+      "at": 1798163532960,
+      "event": "close",
+      "code": 1006,
+      "reason": ""
+     },
+     {
+      "at": 1798163533622,
+      "event": "connecting",
+      "url": "ws://127.0.0.1:18091/ws"
+     },
+     {
+      "at": 1798163533625,
+      "event": "socket error"
+     },
+     {
+      "at": 1798163533625,
+      "event": "close",
+      "code": 1006,
+      "reason": ""
+     },
+     {
+      "at": 1798163535672,
+      "event": "connecting",
+      "url": "ws://127.0.0.1:18091/ws"
+     },
+     {
+      "at": 1798163535676,
+      "event": "open"
+     },
+     {
+      "at": 1798163535676,
+      "dir": "out",
+      "data": "moonbit-crdt-relay-v1\njoin web-board relay-b smoke-relay\nend\n",
+      "kind": "join"
+     },
+     {
+      "at": 1798163535677,
+      "dir": "in",
+      "data": "moonbit-crdt-relay-v1\nok\nend\n",
+      "kind": "ok"
+     },
+     {
+      "at": 1798163535677,
+      "dir": "out",
+      "data": "moonbit-crdt-relay-v1\nsend\nbody moonboard-hello-v2%202\nend\n",
+      "kind": "hello"
+     },
+     {
+      "at": 1798163535682,
+      "dir": "out",
+      "data": "moonbit-crdt-relay-v1\nsend\nbody moonboard-sync-request-v1%0Adoc%20web-board%0Ahave%20relay-a%203%0Ahave%20relay-b%203%0Aend%0A\nend\n",
+      "kind": "sync-request"
+     },
+     {
+      "at": 1798163535687,
+      "dir": "in",
+      "data": "moonbit-crdt-relay-v1\nfrom relay-a\nbody moonboard-sync-reply-v2%0Adoc%20web-board%0Awriter%20relay-a%0Aclock%203%0Afallback%200%0Aend%0A\nend\n",
+      "kind": "sync-reply"
+     },
+     {
+      "at": 1798163536752,
+      "dir": "in",
+      "data": "moonbit-crdt-relay-v1\nfrom relay-a\nbody moonboard-sync-request-v1%0Adoc%20web-board%0Ahave%20relay-a%204%0Ahave%20relay-b%203%0Aend%0A\nend\n",
+      "kind": "sync-request"
+     },
+     {
+      "at": 1798163536754,
+      "dir": "out",
+      "data": "moonbit-crdt-relay-v1\nsend relay-a\nbody moonboard-sync-reply-v2%0Adoc%20web-board%0Awriter%20relay-b%0Aclock%203%0Afallback%200%0Aend%0A\nend\n",
+      "kind": "sync-reply"
+     },
+     {
+      "at": 1798163536754,
+      "dir": "out",
+      "data": "moonbit-crdt-relay-v1\nsend relay-a\nbody moonboard-pull-v1%0Amoonboard-sync-request-v1%0Adoc%20web-board%0Ahave%20relay-a%203%0Ahave%20relay-b%203%0Aend%0A\nend\n",
+      "kind": "pull"
+     },
+     {
+      "at": 1798163536758,
+      "dir": "in",
+      "data": "moonbit-crdt-relay-v1\nfrom relay-a\nbody moonboard-sync-reply-v2%0Adoc%20web-board%0Awriter%20relay-a%0Aclock%204%0Afallback%200%0Achange%20moonbit-crdt-board-snapshot%250Aversion%25202%250Adoc%2520web-board%250Aclock%25204%250Acard%2520relay-a@4%250Atitle%25204%25200%2520relay-a%2520Card%2525205%250Acolumn%25204%25200%2520relay-a%2520todo%250Aend%250A%0Aend%0A\nend\n",
+      "kind": "sync-reply"
+     },
+     {
+      "at": 1798163536986,
+      "dir": "in",
+      "data": "moonbit-crdt-relay-v1\nfrom relay-c\nbody moonboard-hello-v2%202\nend\n",
+      "kind": "hello"
+     },
+     {
+      "at": 1798163536988,
+      "dir": "in",
+      "data": "moonbit-crdt-relay-v1\nfrom relay-c\nbody moonboard-sync-request-v1%0Adoc%20web-board%0Aend%0A\nend\n",
+      "kind": "sync-request"
+     },
+     {
+      "at": 1798163536989,
+      "dir": "out",
+      "data": "moonbit-crdt-relay-v1\nsend relay-c\nbody moonboard-sync-reply-v2%0Adoc%20web-board%0Awriter%20relay-b%0Aclock%204%0Afallback%201%0Asnapshot%20moonbit-crdt-board-snapshot%250Aversion%25202%250Adoc%2520web-board%250Aclock%25204%250Acard%2520relay-a@1%250Atitle%25201%25200%2520relay-a%2520Card%2525201%250Acolumn%25201%25200%2520relay-a%2520todo%250Acard%2520relay-a@3%250Atitle%25203%25200%2520relay-a%2520Card%2525203%250Acolumn%25203%25200%2520relay-a%2520todo%250Acard%2520relay-a@4%250Atitle%25204%25200%2520relay-a%2520Card%2525205%250Acolumn%25204%25200%2520relay-a%2520todo%250Acard%2520relay-b@2%250Atitle%25202%25200%2520relay-b%2520Card%2525202%250Acolumn%25202%25200%2520relay-b%2520todo%250Acard%2520relay-b@3%250Atitle%25203%25200%2520relay-b%2520Card%2525203%250Acolumn%25203%25200%2520relay-b%2520todo%250Aend%250A%0Aend%0A\nend\n",
+      "kind": "sync-reply"
+     },
+     {
+      "at": 1798163538820,
+      "dir": "in",
+      "data": "moonbit-crdt-relay-v1\nfrom __proto__\nbody moonboard-hello-v2%202\nend\n",
+      "kind": "hello"
+     },
+     {
+      "at": 1798163538822,
+      "dir": "in",
+      "data": "moonbit-crdt-relay-v1\nfrom __proto__\nbody moonboard-sync-request-v1%0Adoc%20web-board%0Aend%0A\nend\n",
+      "kind": "sync-request"
+     },
+     {
+      "at": 1798163538824,
+      "dir": "out",
+      "data": "moonbit-crdt-relay-v1\nsend __proto__\nbody moonboard-sync-reply-v2%0Adoc%20web-board%0Awriter%20relay-b%0Aclock%204%0Afallback%201%0Asnapshot%20moonbit-crdt-board-snapshot%250Aversion%25202%250Adoc%2520web-board%250Aclock%25204%250Acard%2520relay-a@1%250Atitle%25201%25200%2520relay-a%2520Card%2525201%250Acolumn%25201%25200%2520relay-a%2520todo%250Acard%2520relay-a@3%250Atitle%25203%25200%2520relay-a%2520Card%2525203%250Acolumn%25203%25200%2520relay-a%2520todo%250Acard%2520relay-a@4%250Atitle%25204%25200%2520relay-a%2520Card%2525205%250Acolumn%25204%25200%2520relay-a%2520todo%250Acard%2520relay-b@2%250Atitle%25202%25200%2520relay-b%2520Card%2525202%250Acolumn%25202%25200%2520relay-b%2520todo%250Acard%2520relay-b@3%250Atitle%25203%25200%2520relay-b%2520Card%2525203%250Acolumn%25203%25200%2520relay-b%2520todo%250Aend%250A%0Aend%0A\nend\n",
+      "kind": "sync-reply"
+     },
+     {
+      "at": 1798163538866,
+      "dir": "in",
+      "data": "moonbit-crdt-relay-v1\nfrom relay-plain\nbody moonboard-hello-v2%202\nend\n",
+      "kind": "hello"
+     },
+     {
+      "at": 1798163538868,
+      "dir": "in",
+      "data": "moonbit-crdt-relay-v1\nfrom relay-plain\nbody moonboard-sync-request-v1%0Adoc%20web-board%0Aend%0A\nend\n",
+      "kind": "sync-request"
+     },
+     {
+      "at": 1798163538870,
+      "dir": "out",
+      "data": "moonbit-crdt-relay-v1\nsend relay-plain\nbody moonboard-sync-reply-v2%0Adoc%20web-board%0Awriter%20relay-b%0Aclock%204%0Afallback%201%0Asnapshot%20moonbit-crdt-board-snapshot%250Aversion%25202%250Adoc%2520web-board%250Aclock%25204%250Acard%2520relay-a@1%250Atitle%25201%25200%2520relay-a%2520Card%2525201%250Acolumn%25201%25200%2520relay-a%2520todo%250Acard%2520relay-a@3%250Atitle%25203%25200%2520relay-a%2520Card%2525203%250Acolumn%25203%25200%2520relay-a%2520todo%250Acard%2520relay-a@4%250Atitle%25204%25200%2520relay-a%2520Card%2525205%250Acolumn%25204%25200%2520relay-a%2520todo%250Acard%2520relay-b@2%250Atitle%25202%25200%2520relay-b%2520Card%2525202%250Acolumn%25202%25200%2520relay-b%2520todo%250Acard%2520relay-b@3%250Atitle%25203%25200%2520relay-b%2520Card%2525203%250Acolumn%25203%25200%2520relay-b%2520todo%250Aend%250A%0Aend%0A\nend\n",
+      "kind": "sync-reply"
+     },
+     {
+      "at": 1798163540934,
+      "dir": "in",
+      "data": "moonbit-crdt-relay-v1\nfrom __proto__\nbody moonboard-sync-request-v1%0Adoc%20web-board%0Ahave%20__proto__%205%0Ahave%20relay-a%204%0Ahave%20relay-b%204%0Aend%0A\nend\n",
+      "kind": "sync-request"
+     },
+     {
+      "at": 1798163540936,
+      "dir": "out",
+      "data": "moonbit-crdt-relay-v1\nsend __proto__\nbody moonboard-sync-reply-v2%0Adoc%20web-board%0Awriter%20relay-b%0Aclock%204%0Afallback%200%0Aend%0A\nend\n",
+      "kind": "sync-reply"
+     },
+     {
+      "at": 1798163540936,
+      "dir": "out",
+      "data": "moonbit-crdt-relay-v1\nsend __proto__\nbody moonboard-pull-v1%0Amoonboard-sync-request-v1%0Adoc%20web-board%0Ahave%20relay-a%204%0Ahave%20relay-b%204%0Aend%0A\nend\n",
+      "kind": "pull"
+     },
+     {
+      "at": 1798163545943,
+      "event": "close",
+      "code": 1006,
+      "reason": ""
+     },
+     {
+      "at": 1798163547183,
+      "event": "connecting",
+      "url": "ws://127.0.0.1:18091/ws"
+     },
+     {
+      "at": 1798163547186,
+      "event": "socket error"
+     },
+     {
+      "at": 1798163547186,
+      "event": "close",
+      "code": 1006,
+      "reason": ""
+     },
+     {
+      "at": 1798163549272,
+      "event": "connecting",
+      "url": "ws://127.0.0.1:18091/ws"
+     },
+     {
+      "at": 1798163549274,
+      "event": "socket error"
+     },
+     {
+      "at": 1798163549274,
+      "event": "close",
+      "code": 1006,
+      "reason": ""
+     },
+     {
+      "at": 1798163554580,
+      "event": "connecting",
+      "url": "ws://127.0.0.1:18091/ws"
+     },
+     {
+      "at": 1798163554582,
+      "event": "socket error"
+     },
+     {
+      "at": 1798163554582,
+      "event": "close",
+      "code": 1006,
+      "reason": ""
+     },
+     {
+      "at": 1798163561616,
+      "event": "connecting",
+      "url": "ws://127.0.0.1:18091/ws"
+     },
+     {
+      "at": 1798163561618,
+      "event": "socket error"
+     },
+     {
+      "at": 1798163561618,
+      "event": "close",
+      "code": 1006,
+      "reason": ""
+     }
+    ]
+   },
+   {
+    "page": "relay-c",
+    "pageErrors": [],
+    "console": [],
+    "closedAt": 1798163538552
+   },
+   {
+    "page": "__proto__",
+    "pageErrors": [],
+    "console": [
+     {
+      "at": 1798163546785,
+      "type": "error",
+      "text": "WebSocket connection to 'ws://127.0.0.1:18091/ws' failed: Error in connection establishment: net::ERR_CONNECTION_REFUSED",
+      "url": ""
+     },
+     {
+      "at": 1798163548917,
+      "type": "error",
+      "text": "WebSocket connection to 'ws://127.0.0.1:18091/ws' failed: Error in connection establishment: net::ERR_CONNECTION_REFUSED",
+      "url": ""
+     },
+     {
+      "at": 1798163552890,
+      "type": "error",
+      "text": "WebSocket connection to 'ws://127.0.0.1:18091/ws' failed: Error in connection establishment: net::ERR_CONNECTION_REFUSED",
+      "url": ""
+     },
+     {
+      "at": 1798163564864,
+      "type": "error",
+      "text": "WebSocket connection to 'ws://127.0.0.1:18091/ws' failed: Error in connection establishment: net::ERR_CONNECTION_REFUSED",
+      "url": ""
+     }
+    ],
+    "url": "http://127.0.0.1:8765/?writer=__proto__&relay=ws://127.0.0.1:18091/ws&relaytoken=smoke-relay",
+    "readErrors": [],
+    "status": "relay: reconnecting in 22.4s",
+    "statusTrail": [
+     {
+      "at": 1798163538807,
+      "status": "not saved yet (writer __proto__, clock 0)",
+      "transport": "relay connecting"
+     },
+     {
+      "at": 1798163538819,
+      "status": "relay joined ws://127.0.0.1:18091/ws",
+      "transport": "relay joined"
+     },
+     {
+      "at": 1798163538834,
+      "status": "saved locally (writer __proto__, clock 4)",
+      "transport": "relay joined"
+     },
+     {
+      "at": 1798163540874,
+      "status": "saving…",
+      "transport": "relay joined"
+     },
+     {
+      "at": 1798163540932,
+      "status": "saved locally (writer __proto__, clock 5)",
+      "transport": "relay joined"
+     },
+     {
+      "at": 1798163545943,
+      "status": "relay: reconnecting in 0.8s",
+      "transport": "relay connecting"
+     },
+     {
+      "at": 1798163546785,
+      "status": "relay: reconnecting in 2.1s",
+      "transport": "relay connecting"
+     },
+     {
+      "at": 1798163548917,
+      "status": "relay: reconnecting in 4.0s",
+      "transport": "relay connecting"
+     },
+     {
+      "at": 1798163552889,
+      "status": "relay: reconnecting in 11.9s",
+      "transport": "relay connecting"
+     },
+     {
+      "at": 1798163564864,
+      "status": "relay: reconnecting in 22.4s",
+      "transport": "relay connecting"
+     }
+    ],
+    "applied": {
+     "relay-a": "4",
+     "relay-b": "4"
+    },
+    "sockets": [
+     {
+      "url": "ws://127.0.0.1:18091/ws",
+      "ageMs": 33100,
+      "readyState": 3,
+      "state": "CLOSED"
+     },
+     {
+      "url": "ws://127.0.0.1:18091/ws",
+      "ageMs": 25125,
+      "readyState": 3,
+      "state": "CLOSED"
+     },
+     {
+      "url": "ws://127.0.0.1:18091/ws",
+      "ageMs": 22992,
+      "readyState": 3,
+      "state": "CLOSED"
+     },
+     {
+      "url": "ws://127.0.0.1:18091/ws",
+      "ageMs": 19020,
+      "readyState": 3,
+      "state": "CLOSED"
+     },
+     {
+      "url": "ws://127.0.0.1:18091/ws",
+      "ageMs": 7056,
+      "readyState": 3,
+      "state": "CLOSED"
+     }
+    ],
+    "transport": "relay connecting",
+    "online": true,
+    "syncReport": "last sync: fallback=0 regressed=0 dropped=0 total=0",
+    "renderedCards": 6,
+    "renderedRows": [
+     {
+      "column": "todo",
+      "id": "__proto__@5",
+      "title": "Card 6"
+     },
+     {
+      "column": "todo",
+      "id": "relay-a@1",
+      "title": "Card 1"
+     },
+     {
+      "column": "todo",
+      "id": "relay-a@3",
+      "title": "Card 3"
+     },
+     {
+      "column": "todo",
+      "id": "relay-a@4",
+      "title": "Card 5"
+     },
+     {
+      "column": "todo",
+      "id": "relay-b@2",
+      "title": "Card 2"
+     },
+     {
+      "column": "todo",
+      "id": "relay-b@3",
+      "title": "Card 3"
+     }
+    ],
+    "storedCards": [
+     "__proto__@5",
+     "relay-a@1",
+     "relay-a@3",
+     "relay-a@4",
+     "relay-b@2",
+     "relay-b@3"
+    ],
+    "storedTombstones": [],
+    "storedClock": "5",
+    "storedProgress": "progress __proto__ 5\nprogress relay-a 4\nprogress relay-b 4\n",
+    "storedHistoryChars": 317,
+    "frames": [
+     {
+      "at": 1798163538807,
+      "event": "connecting",
+      "url": "ws://127.0.0.1:18091/ws"
+     },
+     {
+      "at": 1798163538816,
+      "event": "open"
+     },
+     {
+      "at": 1798163538816,
+      "dir": "out",
+      "data": "moonbit-crdt-relay-v1\njoin web-board __proto__ smoke-relay\nend\n",
+      "kind": "join"
+     },
+     {
+      "at": 1798163538818,
+      "dir": "in",
+      "data": "moonbit-crdt-relay-v1\nok\nend\n",
+      "kind": "ok"
+     },
+     {
+      "at": 1798163538819,
+      "dir": "out",
+      "data": "moonbit-crdt-relay-v1\nsend\nbody moonboard-hello-v2%202\nend\n",
+      "kind": "hello"
+     },
+     {
+      "at": 1798163538821,
+      "dir": "out",
+      "data": "moonbit-crdt-relay-v1\nsend\nbody moonboard-sync-request-v1%0Adoc%20web-board%0Aend%0A\nend\n",
+      "kind": "sync-request"
+     },
+     {
+      "at": 1798163538824,
+      "dir": "in",
+      "data": "moonbit-crdt-relay-v1\nfrom relay-a\nbody moonboard-sync-reply-v2%0Adoc%20web-board%0Awriter%20relay-a%0Aclock%204%0Afallback%201%0Asnapshot%20moonbit-crdt-board-snapshot%250Aversion%25202%250Adoc%2520web-board%250Aclock%25204%250Acard%2520relay-a@1%250Atitle%25201%25200%2520relay-a%2520Card%2525201%250Acolumn%25201%25200%2520relay-a%2520todo%250Acard%2520relay-a@3%250Atitle%25203%25200%2520relay-a%2520Card%2525203%250Acolumn%25203%25200%2520relay-a%2520todo%250Acard%2520relay-a@4%250Atitle%25204%25200%2520relay-a%2520Card%2525205%250Acolumn%25204%25200%2520relay-a%2520todo%250Acard%2520relay-b@2%250Atitle%25202%25200%2520relay-b%2520Card%2525202%250Acolumn%25202%25200%2520relay-b%2520todo%250Acard%2520relay-b@3%250Atitle%25203%25200%2520relay-b%2520Card%2525203%250Acolumn%25203%25200%2520relay-b%2520todo%250Aend%250A%0Aend%0A\nend\n",
+      "kind": "sync-reply"
+     },
+     {
+      "at": 1798163538825,
+      "dir": "in",
+      "data": "moonbit-crdt-relay-v1\nfrom relay-b\nbody moonboard-sync-reply-v2%0Adoc%20web-board%0Awriter%20relay-b%0Aclock%204%0Afallback%201%0Asnapshot%20moonbit-crdt-board-snapshot%250Aversion%25202%250Adoc%2520web-board%250Aclock%25204%250Acard%2520relay-a@1%250Atitle%25201%25200%2520relay-a%2520Card%2525201%250Acolumn%25201%25200%2520relay-a%2520todo%250Acard%2520relay-a@3%250Atitle%25203%25200%2520relay-a%2520Card%2525203%250Acolumn%25203%25200%2520relay-a%2520todo%250Acard%2520relay-a@4%250Atitle%25204%25200%2520relay-a%2520Card%2525205%250Acolumn%25204%25200%2520relay-a%2520todo%250Acard%2520relay-b@2%250Atitle%25202%25200%2520relay-b%2520Card%2525202%250Acolumn%25202%25200%2520relay-b%2520todo%250Acard%2520relay-b@3%250Atitle%25203%25200%2520relay-b%2520Card%2525203%250Acolumn%25203%25200%2520relay-b%2520todo%250Aend%250A%0Aend%0A\nend\n",
+      "kind": "sync-reply"
+     },
+     {
+      "at": 1798163538871,
+      "dir": "in",
+      "data": "moonbit-crdt-relay-v1\nfrom relay-plain\nbody moonboard-hello-v2%202\nend\n",
+      "kind": "hello"
+     },
+     {
+      "at": 1798163538871,
+      "dir": "in",
+      "data": "moonbit-crdt-relay-v1\nfrom relay-plain\nbody moonboard-sync-request-v1%0Adoc%20web-board%0Aend%0A\nend\n",
+      "kind": "sync-request"
+     },
+     {
+      "at": 1798163538874,
+      "dir": "out",
+      "data": "moonbit-crdt-relay-v1\nsend relay-plain\nbody moonboard-sync-reply-v2%0Adoc%20web-board%0Awriter%20__proto__%0Aclock%204%0Afallback%201%0Asnapshot%20moonbit-crdt-board-snapshot%250Aversion%25202%250Adoc%2520web-board%250Aclock%25204%250Acard%2520relay-a@1%250Atitle%25201%25200%2520relay-a%2520Card%2525201%250Acolumn%25201%25200%2520relay-a%2520todo%250Acard%2520relay-a@3%250Atitle%25203%25200%2520relay-a%2520Card%2525203%250Acolumn%25203%25200%2520relay-a%2520todo%250Acard%2520relay-a@4%250Atitle%25204%25200%2520relay-a%2520Card%2525205%250Acolumn%25204%25200%2520relay-a%2520todo%250Acard%2520relay-b@2%250Atitle%25202%25200%2520relay-b%2520Card%2525202%250Acolumn%25202%25200%2520relay-b%2520todo%250Acard%2520relay-b@3%250Atitle%25203%25200%2520relay-b%2520Card%2525203%250Acolumn%25203%25200%2520relay-b%2520todo%250Aend%250A%0Aend%0A\nend\n",
+      "kind": "sync-reply"
+     },
+     {
+      "at": 1798163540933,
+      "dir": "out",
+      "data": "moonbit-crdt-relay-v1\nsend\nbody moonboard-sync-request-v1%0Adoc%20web-board%0Ahave%20__proto__%205%0Ahave%20relay-a%204%0Ahave%20relay-b%204%0Aend%0A\nend\n",
+      "kind": "sync-request"
+     },
+     {
+      "at": 1798163540937,
+      "dir": "in",
+      "data": "moonbit-crdt-relay-v1\nfrom relay-b\nbody moonboard-sync-reply-v2%0Adoc%20web-board%0Awriter%20relay-b%0Aclock%204%0Afallback%200%0Aend%0A\nend\n",
+      "kind": "sync-reply"
+     },
+     {
+      "at": 1798163540937,
+      "dir": "in",
+      "data": "moonbit-crdt-relay-v1\nfrom relay-a\nbody moonboard-sync-reply-v2%0Adoc%20web-board%0Awriter%20relay-a%0Aclock%204%0Afallback%200%0Aend%0A\nend\n",
+      "kind": "sync-reply"
+     },
+     {
+      "at": 1798163540937,
+      "dir": "in",
+      "data": "moonbit-crdt-relay-v1\nfrom relay-b\nbody moonboard-pull-v1%0Amoonboard-sync-request-v1%0Adoc%20web-board%0Ahave%20relay-a%204%0Ahave%20relay-b%204%0Aend%0A\nend\n",
+      "kind": "pull"
+     },
+     {
+      "at": 1798163540942,
+      "dir": "out",
+      "data": "moonbit-crdt-relay-v1\nsend relay-b\nbody moonboard-sync-reply-v2%0Adoc%20web-board%0Awriter%20__proto__%0Aclock%205%0Afallback%201%0Asnapshot%20moonbit-crdt-board-snapshot%250Aversion%25202%250Adoc%2520web-board%250Aclock%25205%250Acard%2520__proto__@5%250Atitle%25205%25200%2520__proto__%2520Card%2525206%250Acolumn%25205%25200%2520__proto__%2520todo%250Acard%2520relay-a@1%250Atitle%25201%25200%2520relay-a%2520Card%2525201%250Acolumn%25201%25200%2520relay-a%2520todo%250Acard%2520relay-a@3%250Atitle%25203%25200%2520relay-a%2520Card%2525203%250Acolumn%25203%25200%2520relay-a%2520todo%250Acard%2520relay-a@4%250Atitle%25204%25200%2520relay-a%2520Card%2525205%250Acolumn%25204%25200%2520relay-a%2520todo%250Acard%2520relay-b@2%250Atitle%25202%25200%2520relay-b%2520Card%2525202%250Acolumn%25202%25200%2520relay-b%2520todo%250Acard%2520relay-b@3%250Atitle%25203%25200%2520relay-b%2520Card%2525203%250Acolumn%25203%25200%2520relay-b%2520todo%250Aend%250A%0Aend%0A\nend\n",
+      "kind": "sync-reply"
+     },
+     {
+      "at": 1798163545943,
+      "event": "close",
+      "code": 1006,
+      "reason": ""
+     },
+     {
+      "at": 1798163546782,
+      "event": "connecting",
+      "url": "ws://127.0.0.1:18091/ws"
+     },
+     {
+      "at": 1798163546785,
+      "event": "socket error"
+     },
+     {
+      "at": 1798163546785,
+      "event": "close",
+      "code": 1006,
+      "reason": ""
+     },
+     {
+      "at": 1798163548915,
+      "event": "connecting",
+      "url": "ws://127.0.0.1:18091/ws"
+     },
+     {
+      "at": 1798163548917,
+      "event": "socket error"
+     },
+     {
+      "at": 1798163548917,
+      "event": "close",
+      "code": 1006,
+      "reason": ""
+     },
+     {
+      "at": 1798163552887,
+      "event": "connecting",
+      "url": "ws://127.0.0.1:18091/ws"
+     },
+     {
+      "at": 1798163552889,
+      "event": "socket error"
+     },
+     {
+      "at": 1798163552889,
+      "event": "close",
+      "code": 1006,
+      "reason": ""
+     },
+     {
+      "at": 1798163564851,
+      "event": "connecting",
+      "url": "ws://127.0.0.1:18091/ws"
+     },
+     {
+      "at": 1798163564864,
+      "event": "socket error"
+     },
+     {
+      "at": 1798163564864,
+      "event": "close",
+      "code": 1006,
+      "reason": ""
+     }
+    ]
+   },
+   {
+    "page": "relay-plain",
+    "pageErrors": [],
+    "console": [
+     {
+      "at": 1798163547216,
+      "type": "error",
+      "text": "WebSocket connection to 'ws://127.0.0.1:18091/ws' failed: Error in connection establishment: net::ERR_CONNECTION_REFUSED",
+      "url": ""
+     },
+     {
+      "at": 1798163549876,
+      "type": "error",
+      "text": "WebSocket connection to 'ws://127.0.0.1:18091/ws' failed: Error in connection establishment: net::ERR_CONNECTION_REFUSED",
+      "url": ""
+     },
+     {
+      "at": 1798163554380,
+      "type": "error",
+      "text": "WebSocket connection to 'ws://127.0.0.1:18091/ws' failed: Error in connection establishment: net::ERR_CONNECTION_REFUSED",
+      "url": ""
+     },
+     {
+      "at": 1798163560780,
+      "type": "error",
+      "text": "WebSocket connection to 'ws://127.0.0.1:18091/ws' failed: Error in connection establishment: net::ERR_CONNECTION_REFUSED",
+      "url": ""
+     }
+    ],
+    "url": "http://127.0.0.1:8765/?writer=relay-plain&relay=ws://127.0.0.1:18091/ws&relaytoken=smoke-relay",
+    "readErrors": [],
+    "status": "relay: reconnecting in 11.8s",
+    "statusTrail": [
+     {
+      "at": 1798163538857,
+      "status": "not saved yet (writer relay-plain, clock 0)",
+      "transport": "relay connecting"
+     },
+     {
+      "at": 1798163538865,
+      "status": "relay joined ws://127.0.0.1:18091/ws",
+      "transport": "relay joined"
+     },
+     {
+      "at": 1798163539195,
+      "status": "saved locally (writer relay-plain, clock 4)",
+      "transport": "relay joined"
+     },
+     {
+      "at": 1798163545943,
+      "status": "relay: reconnecting in 1.3s",
+      "transport": "relay connecting"
+     },
+     {
+      "at": 1798163547216,
+      "status": "relay: reconnecting in 2.7s",
+      "transport": "relay connecting"
+     },
+     {
+      "at": 1798163549875,
+      "status": "relay: reconnecting in 4.5s",
+      "transport": "relay connecting"
+     },
+     {
+      "at": 1798163554380,
+      "status": "relay: reconnecting in 6.4s",
+      "transport": "relay connecting"
+     },
+     {
+      "at": 1798163560780,
+      "status": "relay: reconnecting in 11.8s",
+      "transport": "relay connecting"
+     }
+    ],
+    "applied": {
+     "relay-plain": "4",
+     "relay-a": "4",
+     "relay-b": "4"
+    },
+    "sockets": [
+     {
+      "url": "ws://127.0.0.1:18091/ws",
+      "ageMs": 33060,
+      "readyState": 3,
+      "state": "CLOSED"
+     },
+     {
+      "url": "ws://127.0.0.1:18091/ws",
+      "ageMs": 24703,
+      "readyState": 3,
+      "state": "CLOSED"
+     },
+     {
+      "url": "ws://127.0.0.1:18091/ws",
+      "ageMs": 22044,
+      "readyState": 3,
+      "state": "CLOSED"
+     },
+     {
+      "url": "ws://127.0.0.1:18091/ws",
+      "ageMs": 17539,
+      "readyState": 3,
+      "state": "CLOSED"
+     },
+     {
+      "url": "ws://127.0.0.1:18091/ws",
+      "ageMs": 11149,
+      "readyState": 3,
+      "state": "CLOSED"
+     }
+    ],
+    "transport": "relay connecting",
+    "online": true,
+    "syncReport": "last sync: fallback=1 regressed=0 dropped=0 total=0",
+    "renderedCards": 5,
+    "renderedRows": [
+     {
+      "column": "todo",
+      "id": "relay-a@1",
+      "title": "Card 1"
+     },
+     {
+      "column": "todo",
+      "id": "relay-a@3",
+      "title": "Card 3"
+     },
+     {
+      "column": "todo",
+      "id": "relay-a@4",
+      "title": "Card 5"
+     },
+     {
+      "column": "todo",
+      "id": "relay-b@2",
+      "title": "Card 2"
+     },
+     {
+      "column": "todo",
+      "id": "relay-b@3",
+      "title": "Card 3"
+     }
+    ],
+    "storedCards": [
+     "relay-a@1",
+     "relay-a@3",
+     "relay-a@4",
+     "relay-b@2",
+     "relay-b@3"
+    ],
+    "storedTombstones": [],
+    "storedClock": "4",
+    "storedProgress": "progress __proto__ 4\nprogress relay-a 4\nprogress relay-b 4\nprogress relay-plain 4\n",
+    "storedHistoryChars": 0,
+    "frames": [
+     {
+      "at": 1798163538857,
+      "event": "connecting",
+      "url": "ws://127.0.0.1:18091/ws"
+     },
+     {
+      "at": 1798163538863,
+      "event": "open"
+     },
+     {
+      "at": 1798163538863,
+      "dir": "out",
+      "data": "moonbit-crdt-relay-v1\njoin web-board relay-plain smoke-relay\nend\n",
+      "kind": "join"
+     },
+     {
+      "at": 1798163538864,
+      "dir": "in",
+      "data": "moonbit-crdt-relay-v1\nok\nend\n",
+      "kind": "ok"
+     },
+     {
+      "at": 1798163538865,
+      "dir": "out",
+      "data": "moonbit-crdt-relay-v1\nsend\nbody moonboard-hello-v2%202\nend\n",
+      "kind": "hello"
+     },
+     {
+      "at": 1798163538867,
+      "dir": "out",
+      "data": "moonbit-crdt-relay-v1\nsend\nbody moonboard-sync-request-v1%0Adoc%20web-board%0Aend%0A\nend\n",
+      "kind": "sync-request"
+     },
+     {
+      "at": 1798163539187,
+      "dir": "in",
+      "data": "moonbit-crdt-relay-v1\nfrom __proto__\nbody moonboard-sync-reply-v2%0Adoc%20web-board%0Awriter%20__proto__%0Aclock%204%0Afallback%201%0Asnapshot%20moonbit-crdt-board-snapshot%250Aversion%25202%250Adoc%2520web-board%250Aclock%25204%250Acard%2520relay-a@1%250Atitle%25201%25200%2520relay-a%2520Card%2525201%250Acolumn%25201%25200%2520relay-a%2520todo%250Acard%2520relay-a@3%250Atitle%25203%25200%2520relay-a%2520Card%2525203%250Acolumn%25203%25200%2520relay-a%2520todo%250Acard%2520relay-a@4%250Atitle%25204%25200%2520relay-a%2520Card%2525205%250Acolumn%25204%25200%2520relay-a%2520todo%250Acard%2520relay-b@2%250Atitle%25202%25200%2520relay-b%2520Card%2525202%250Acolumn%25202%25200%2520relay-b%2520todo%250Acard%2520relay-b@3%250Atitle%25203%25200%2520relay-b%2520Card%2525203%250Acolumn%25203%25200%2520relay-b%2520todo%250Aend%250A%0Aend%0A\nend\n",
+      "kind": "sync-reply"
+     },
+     {
+      "at": 1798163539773,
+      "dir": "in",
+      "data": "moonbit-crdt-relay-v1\nfrom relay-a\nbody moonboard-sync-reply-v2%0Adoc%20web-board%0Awriter%20relay-a%0Aclock%204%0Afallback%201%0Asnapshot%20moonbit-crdt-board-snapshot%250Aversion%25202%250Adoc%2520web-board%250Aclock%25204%250Acard%2520relay-a@1%250Atitle%25201%25200%2520relay-a%2520Card%2525201%250Acolumn%25201%25200%2520relay-a%2520todo%250Acard%2520relay-a@3%250Atitle%25203%25200%2520relay-a%2520Card%2525203%250Acolumn%25203%25200%2520relay-a%2520todo%250Acard%2520relay-a@4%250Atitle%25204%25200%2520relay-a%2520Card%2525205%250Acolumn%25204%25200%2520relay-a%2520todo%250Acard%2520relay-b@2%250Atitle%25202%25200%2520relay-b%2520Card%2525202%250Acolumn%25202%25200%2520relay-b%2520todo%250Acard%2520relay-b@3%250Atitle%25203%25200%2520relay-b%2520Card%2525203%250Acolumn%25203%25200%2520relay-b%2520todo%250Aend%250A%0Aend%0A\nend\n",
+      "kind": "sync-reply"
+     },
+     {
+      "at": 1798163539773,
+      "dir": "in",
+      "data": "moonbit-crdt-relay-v1\nfrom relay-b\nbody moonboard-sync-reply-v2%0Adoc%20web-board%0Awriter%20relay-b%0Aclock%204%0Afallback%201%0Asnapshot%20moonbit-crdt-board-snapshot%250Aversion%25202%250Adoc%2520web-board%250Aclock%25204%250Acard%2520relay-a@1%250Atitle%25201%25200%2520relay-a%2520Card%2525201%250Acolumn%25201%25200%2520relay-a%2520todo%250Acard%2520relay-a@3%250Atitle%25203%25200%2520relay-a%2520Card%2525203%250Acolumn%25203%25200%2520relay-a%2520todo%250Acard%2520relay-a@4%250Atitle%25204%25200%2520relay-a%2520Card%2525205%250Acolumn%25204%25200%2520relay-a%2520todo%250Acard%2520relay-b@2%250Atitle%25202%25200%2520relay-b%2520Card%2525202%250Acolumn%25202%25200%2520relay-b%2520todo%250Acard%2520relay-b@3%250Atitle%25203%25200%2520relay-b%2520Card%2525203%250Acolumn%25203%25200%2520relay-b%2520todo%250Aend%250A%0Aend%0A\nend\n",
+      "kind": "sync-reply"
+     },
+     {
+      "at": 1798163540934,
+      "dir": "in",
+      "data": "moonbit-crdt-relay-v1\nfrom __proto__\nbody moonboard-sync-request-v1%0Adoc%20web-board%0Ahave%20__proto__%205%0Ahave%20relay-a%204%0Ahave%20relay-b%204%0Aend%0A\nend\n",
+      "kind": "sync-request"
+     },
+     {
+      "at": 1798163540937,
+      "dir": "out",
+      "data": "moonbit-crdt-relay-v1\nsend __proto__\nbody moonboard-sync-reply-v2%0Adoc%20web-board%0Awriter%20relay-plain%0Aclock%204%0Afallback%201%0Asnapshot%20moonbit-crdt-board-snapshot%250Aversion%25202%250Adoc%2520web-board%250Aclock%25204%250Acard%2520relay-a@1%250Atitle%25201%25200%2520relay-a%2520Card%2525201%250Acolumn%25201%25200%2520relay-a%2520todo%250Acard%2520relay-a@3%250Atitle%25203%25200%2520relay-a%2520Card%2525203%250Acolumn%25203%25200%2520relay-a%2520todo%250Acard%2520relay-a@4%250Atitle%25204%25200%2520relay-a%2520Card%2525205%250Acolumn%25204%25200%2520relay-a%2520todo%250Acard%2520relay-b@2%250Atitle%25202%25200%2520relay-b%2520Card%2525202%250Acolumn%25202%25200%2520relay-b%2520todo%250Acard%2520relay-b@3%250Atitle%25203%25200%2520relay-b%2520Card%2525203%250Acolumn%25203%25200%2520relay-b%2520todo%250Aend%250A%0Aend%0A\nend\n",
+      "kind": "sync-reply"
+     },
+     {
+      "at": 1798163540938,
+      "dir": "out",
+      "data": "moonbit-crdt-relay-v1\nsend __proto__\nbody moonboard-pull-v1%0Amoonboard-sync-request-v1%0Adoc%20web-board%0Ahave%20__proto__%204%0Ahave%20relay-a%204%0Ahave%20relay-b%204%0Ahave%20relay-plain%204%0Aend%0A\nend\n",
+      "kind": "pull"
+     },
+     {
+      "at": 1798163545943,
+      "event": "close",
+      "code": 1006,
+      "reason": ""
+     },
+     {
+      "at": 1798163547214,
+      "event": "connecting",
+      "url": "ws://127.0.0.1:18091/ws"
+     },
+     {
+      "at": 1798163547216,
+      "event": "socket error"
+     },
+     {
+      "at": 1798163547216,
+      "event": "close",
+      "code": 1006,
+      "reason": ""
+     },
+     {
+      "at": 1798163549873,
+      "event": "connecting",
+      "url": "ws://127.0.0.1:18091/ws"
+     },
+     {
+      "at": 1798163549875,
+      "event": "socket error"
+     },
+     {
+      "at": 1798163549875,
+      "event": "close",
+      "code": 1006,
+      "reason": ""
+     },
+     {
+      "at": 1798163554378,
+      "event": "connecting",
+      "url": "ws://127.0.0.1:18091/ws"
+     },
+     {
+      "at": 1798163554380,
+      "event": "socket error"
+     },
+     {
+      "at": 1798163554380,
+      "event": "close",
+      "code": 1006,
+      "reason": ""
+     },
+     {
+      "at": 1798163560768,
+      "event": "connecting",
+      "url": "ws://127.0.0.1:18091/ws"
+     },
+     {
+      "at": 1798163560780,
+      "event": "socket error"
+     },
+     {
+      "at": 1798163560780,
+      "event": "close",
+      "code": 1006,
+      "reason": ""
+     }
+    ]
+   }
+  ]
+ },
+ "relayLog": "cannot start a new message before the last message end\nrelay listening on 127.0.0.1:18091, token required\nPanicError\n    at @moonbitlang/core/async/websocket.Conn::start_message (/home/kikun/.moon/lib/core/async/websocket/conn.mbt:674)\n    at @moonbitlang/core/async/websocket.Conn::send_text (/home/kikun/.moon/lib/core/async/websocket/conn.mbt:771)\n    at @kkkkikun/moonbit-crdt/cmd/relay/core.send_frame.*async_driver (/home/kikun/Competition/moonbit-crdt/cmd/relay/core/server.mbt:39)\n    at @kkkkikun/moonbit-crdt/cmd/relay/core.send_frame (/home/kikun/Competition/moonbit-crdt/cmd/relay/core/server.mbt:36)\n    at @kkkkikun/moonbit-crdt/cmd/relay/core.serve_with.*async_driver (/home/kikun/Competition/moonbit-crdt/cmd/relay/core/server.mbt:211)\n    at @kkkkikun/moonbit-crdt/cmd/relay/core.serve_with.anon (/home/kikun/Competition/moonbit-crdt/cmd/relay/core/server.mbt:107)\n    at impl @moonbitlang/core/async/io.TextReader for @moonbitlang/core/async/io.Utf8Reader with read_all.anon (/home/kikun/.moon/lib/core/async/io/text_reader.mbt:128)\n    at @moonbitlang/core/async/io.read_all_binary.inner.*async_driver[@moonbitlang/core/async/websocket.Message].anon (/home/kikun/.moon/lib/core/async/io/binary_reader.mbt:309)\n    at impl @moonbitlang/core/async/io.BinaryReaderImpl for @moonbitlang/core/async/websocket.Message with raw_read_impl.*async_driver.anon (/home/kikun/.moon/lib/core/async/websocket/conn.mbt:589)\n    at @moonbitlang/core/async/internal/event_loop.IoHandle::read.*async_driver.anon (/home/kikun/.moon/lib/core/async/internal/event_loop/io.mbt:290)\n    at @moonbitlang/core/async/internal/event_loop.IoHandle::read_via_event_bus_unix.anon (/home/kikun/.moon/lib/core/async/internal/event_loop/io_unix.mbt:79)\n    at @moonbitlang/core/async/internal/coroutine.pause_nocancel.cont (/home/kikun/.moon/lib/core/async/internal/coroutine/coroutine.mbt:115)\n    at @moonbitlang/core/async/internal/coroutine.reschedule (/home/kikun/.moon/lib/core/async/internal/coroutine/scheduler.mbt:62)\n    at @moonbitlang/core/async/internal/event_loop.EventLoop::run_forever (/home/kikun/.moon/lib/core/async/internal/event_loop/event_loop.mbt:393)\n    at @moonbitlang/core/async/internal/event_loop.with_event_loop.inner (/home/kikun/.moon/lib/core/async/internal/event_loop/event_loop.mbt:171)\n    ...\n"
+}

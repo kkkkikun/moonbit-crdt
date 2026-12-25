@@ -1,0 +1,7 @@
+[ok] relay smoke: two writers converged through the relay
+[ok] relay smoke: offline edit invisible, reconnect converged
+[ok] relay smoke: SIGKILL restart, backoff reconnect, converged again
+[ok] relay smoke: passive reader converged, exchange settled
+[ok] relay smoke: a writer called __proto__ converges in both directions
+     ids: ["__proto__@5","relay-a@1","relay-a@3","relay-a@4","relay-b@2","relay-b@3","relay-plain@6"]
+[summary] full run: 1 run(s), 1 ok, 0 failed; total 15.6 s, per run 15.6–15.6 s

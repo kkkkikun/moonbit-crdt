@@ -352,6 +352,21 @@ NODE_PATH=<playwright-core-node_modules> node tools/web_smoke.cjs http://localho
 
 `web_relay_smoke.cjs` 需要本机先起 relay（127.0.0.1:18090）与静态服务；CLI 真 relay 烟测步骤见 `docs/TASKS.md` E02 下 #12 的进展记录。
 
+`web_relay_smoke.cjs` 的失败诊断（H12）。不带选项时仍跑完五段并打印原来的五段 `[ok]`；不增加任何等待，超时就是原来的超时。每次运行都记录轨迹（普通运行与诊断运行是同一份代码），失败时在关闭浏览器之前采集每个页面的现场，写入 `--diag-dir` 下的 `failure-NN/`（默认是系统临时目录里的 `relay-smoke-diag`，目录在输出里打印）：`scene.txt` 给人看，`scene.json` 是同一个现场的结构化版本；已有的 `failure-NN` 不会被覆盖。现场包含：测试做过的每一步操作与时间戳；每个页面的状态行及其每一次变化（带时间戳）、传输状态与在线开关；对存储记录按 `moonSyncSeen` 读出的各写者进度；同步报告、渲染出的卡片行与数量、存储记录里的卡片、墓碑、时钟与进度块；页面打开过的每个 WebSocket 的当前状态与时长；每一个收发的 relay 帧（信封、目标或来源、应答的版本与 `fallback`、快照字节数、请求的 `have` 行、`pull` 的目标）；页面异常与全部 console 行（宿主用 `console.log` 报告 relay 的 `error` 帧）；以及 relay 进程的日志尾部。
+
+每个场景可以单独执行，也可以连续重复：
+
+```bash
+NODE_PATH=<playwright-core-node_modules> node tools/web_relay_smoke.cjs http://localhost:8765 "<chrome.exe>" \
+  --only proto --repeat 20 --diag-dir /tmp/relay-smoke-diag
+# --only converge|offline|restart|passive|proto  先跑它依赖的前置步骤，再跑该场景
+#    （passive 与 proto 用“多一张卡”代替 relay 重启，房间里的五张卡与完整运行相同）
+# --repeat N   连续 N 次，每次新建 relay 进程与浏览器上下文；失败的运行不重试，
+#              汇总真实的成功/失败次数与每次耗时，有失败时退出码 1 并保留第一份现场
+```
+
+一次真实失败长这样：`--only proto` 的第 5 次在 `waitCards(pageP, 7)` 超时，现场里 relay 已经不在（`relay up when the scene was taken: false`），四份页面的帧轨迹停在同一个时刻，relay 日志尾部是 `cannot start a new message before the last message end` 的 panic 栈（原因是 relay 的多个任务并发写同一条连接；修复与回归测试见 `docs/TASKS.md` H12）。失败现场与修复前后的 20 次运行结果保存在 `evidence/h12/`。
+
 ## 11. 宿主认证接入 SDK 与浏览器（G04）
 
 公开 MoonBit API 仍是 0.2.0 的那一套；本节全部是 SDK 与浏览器宿主的新增入口，契约见 `docs/SYNC_DELETE_METADATA.md` §7。名册只来自使用者显式提供的设备报告，不看在线列表。

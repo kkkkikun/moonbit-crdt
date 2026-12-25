@@ -33,6 +33,9 @@ async fn main {
     i = i + 1
   }
   let token = @env.get_env_var("RELAY_TOKEN")
+  let server = @http.Server(@socket.Addr::parse(addr), reuse_addr=true)
+  // Said once the port is bound: a bind that fails aborts on the line
+  // above, and a log line claiming to listen would be wrong.
   println(
     "relay listening on \{addr}, token " +
       (if token is Some(_) {
@@ -41,6 +44,5 @@ async fn main {
         "not required (local development)"
       }),
   )
-  let server = @http.Server(@socket.Addr::parse(addr), reuse_addr=true)
   @core.serve_with(server, @core.Relay::new(token, 1_048_576, 64))
 }
