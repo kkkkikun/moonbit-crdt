@@ -36,7 +36,7 @@ import sys
 from pathlib import Path
 
 # The single source of truth for how many tests each native suite has.
-RELAY_EXPECTED_TESTS = 12
+RELAY_EXPECTED_TESTS = 13
 STRESS_EXPECTED_TESTS = 11
 RELAYCLIENT_EXPECTED_TESTS = 11
 

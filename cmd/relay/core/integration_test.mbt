@@ -300,3 +300,99 @@ async test "S2-2 integration: broadcast, targeted and no-echo delivery" {
     wc.close()
   }
 }
+
+///|
+fn repeat_text(text : String, n : Int) -> String {
+  let buf = StringBuilder()
+  for _ in 0..<n {
+    buf.write_string(text)
+  }
+  buf.to_string()
+}
+
+///|
+/// H12: three members answer the same requester at once.  The relay handles
+/// each connection in its own task, and whichever task forwards to a
+/// connection writes to that connection directly.  `@websocket.Conn` cannot
+/// run two `send_text` at once (the second `start_message` aborts with
+/// "cannot start a new message before the last message end"), so a burst of
+/// targeted frames from three senders to one recipient aborted the relay
+/// process and dropped every connection.  Each round here is one such burst:
+/// the requester broadcasts, the three senders each write two targeted
+/// frames without waiting for anything, and the requester must receive all
+/// six, byte for byte, in every round.
+async test "S2-2 integration: three members answer one requester at once" {
+  @async.with_task_group() <| group => {
+    let relay = @core.Relay::new(None, 1_048_576, 64)
+    let server = @http.Server(@socket.Addr::parse("127.0.0.1:0"))
+    let port = server.local_addr().port
+    spawn_server(group, server, relay)
+    @async.sleep(100)
+    let requester = @websocket.connect("ws://127.0.0.1:\{port}/ws")
+    let senders = [
+      @websocket.connect("ws://127.0.0.1:\{port}/ws"),
+      @websocket.connect("ws://127.0.0.1:\{port}/ws"),
+      @websocket.connect("ws://127.0.0.1:\{port}/ws"),
+    ]
+    join_ok(requester, "room-3", "requester", "dev")
+    for i, ws in senders {
+      join_ok(ws, "room-3", "sender-\{i}", "dev")
+    }
+    // Bodies of different lengths, like a reply carrying a snapshot, an
+    // incremental reply and a pull.
+    let bodies = [
+      "reply: " + repeat_text("x", 700),
+      "reply: " + repeat_text("y", 60),
+      "pull: " + repeat_text("z", 30),
+    ]
+    // The relay allows 20 frames per second per connection and a sender
+    // writes two frames per round, so the rounds are spaced out.
+    for round in 0..<30 {
+      let tag = "round \{round}: "
+      let request = "request \{round}"
+      requester.send_text(send_frame(None, request))
+      for i, ws in senders {
+        ws.send_text(send_frame(Some("requester"), tag + bodies[i]))
+        ws.send_text(send_frame(Some("requester"), tag + "second frame from \{i}"))
+      }
+      // Both frames of every sender reach the requester, byte for byte.
+      let expected = [
+        tag + bodies[0],
+        tag + "second frame from 0",
+        tag + bodies[1],
+        tag + "second frame from 1",
+        tag + bodies[2],
+        tag + "second frame from 2",
+      ]
+      expected.sort()
+      let got = []
+      for _ in 0..<6 {
+        match recv_frame(requester) {
+          @core.From(from=sender, body=body) => {
+            assert_true(sender.has_prefix("sender-"), msg="unexpected sender \{sender}")
+            got.push(body)
+          }
+          other => abort("expected a sender's frame at the requester, got \{other}")
+        }
+      }
+      got.sort()
+      assert_eq(got, expected)
+      // And every sender got the requester's broadcast.
+      for ws in senders {
+        match recv_frame(ws) {
+          @core.From(from=sender, body=body) =>
+            {
+              assert_eq(sender, "requester")
+              assert_eq(body, request)
+            }
+          other => abort("expected the request at a sender, got \{other}")
+        }
+      }
+      @async.sleep(130)
+    }
+    requester.close()
+    for ws in senders {
+      ws.close()
+    }
+  }
+}

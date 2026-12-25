@@ -308,7 +308,7 @@ RELAY_TOKEN=dev moon run --target native cmd/relay -- --addr 127.0.0.1:18090
 验收入口（都在仓库根目录）：
 
 ```bash
-# 1. 单元 + 集成测试（12 条，native 目标；数量由 tools/check_relay_tests.py 断言）
+# 1. 单元 + 集成测试（13 条，native 目标；数量由 tools/check_relay_tests.py 断言）
 python3 tools/check_relay_tests.py
 # 2. 可执行级烟测：驱动真实 relay 进程（auth / 广播 / 定向 / 房间隔离 /
 #    顶替 / SIGKILL 重启后重连），26 项断言，输出 `# all assertions held`
@@ -340,7 +340,7 @@ moon run --target native cmd/relayclient -- --addr ws://127.0.0.1:18090/ws \
 ```bash
 # 1. CLI 客户端测试（11 条，native 目标；数量由 tools/check_relay_tests.py 断言）
 python3 tools/check_relay_tests.py --suite relayclient
-# 2. relay 门禁（12 条）与一致性门禁（默认 wasm-gc，数量见 README）不变
+# 2. relay 门禁（13 条）与一致性门禁（默认 wasm-gc，数量见 README）不变
 python3 tools/check_relay_tests.py && python3 tools/check_consistency.py
 # 3. 浏览器 relay 烟测（五段 [ok]，含被动读者收敛、交换终止与写者叫 __proto__）
 NODE_PATH=<playwright-core-node_modules> node tools/web_relay_smoke.cjs http://localhost:8765 "<chrome.exe>"
