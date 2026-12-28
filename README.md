@@ -9,7 +9,8 @@
 > behave as specified, and that shows its own teeth when it does not.
 
 [![license](https://img.shields.io/badge/license-Apache--2.0-blue)](LICENSE)
-[![moon](https://img.shields.io/badge/moon-0.1.20261126-informational)](https://www.moonbitlang.com/download/)
+[![moon](https://img.shields.io/badge/moon-0.1.20261218-informational)](https://www.moonbitlang.com/download/)
+[![moonc](https://img.shields.io/badge/moonc-1.0.0--rc3-informational)](https://www.moonbitlang.com/download/)
 [![author](https://img.shields.io/badge/author-kkkkikun-8250df)](https://github.com/kkkkikun)
 
 ---

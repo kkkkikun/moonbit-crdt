@@ -30,17 +30,17 @@
   <tr>
     <td><code>PNCounter</code></td>
     <td>两个只增计数器相减</td>
-    <td><code>inc(replica, n)</code> · <code>dec(replica, n)</code> · <code>value()</code></td>
+    <td><code>pinc(replica, delta)</code> · <code>ninc(replica, delta)</code> · <code>value()</code></td>
   </tr>
   <tr>
     <td><code>ORSet</code></td>
     <td>dot 并集 + 墓碑并集，减去被墓碑覆盖的 dot</td>
-    <td><code>add(replica, e)</code> · <code>remove(replica, e)</code> · <code>elements()</code></td>
+    <td><code>add(replica, e)</code> · <code>remove(e)</code> · <code>elements()</code></td>
   </tr>
   <tr>
     <td><code>LWWRegister</code></td>
     <td><code>(wall, counter, node)</code> 全序取大</td>
-    <td><code>set(node, v, wall, counter)</code> · <code>merge(a, b)</code> · <code>get()</code></td>
+    <td><code>set(node, key, value, wall, counter)</code> · <code>merge(a, b)</code> · <code>get(key)</code></td>
   </tr>
 </table>
 <p class="muted">
@@ -61,7 +61,7 @@
   <tr><td><code>export_snapshot()</code> · <code>receive_snapshot(text)</code></td><td>交换用快照（v1/v2 均可读）；不同 doc id 拒绝合并</td></tr>
   <tr><td><code>save_local()</code> · <code>decode_local(text)</code> + <code>Session::restore(record)</code></td><td>本机恢复记录（含写者身份与时钟）</td></tr>
   <tr><td><code>sync_request()</code> · <code>answer_sync_v2(request)</code> · <code>apply_sync_reply(reply)</code></td><td>增量同步：<code>have</code> 水位、按卡变更、断档回退全量（协议见下）</td></tr>
-  <tr><td><code>compact(barrier)</code></td><td>宿主认证屏障下回收墓碑、裁剪变更日志；屏障未满足则整体拒绝</td></tr>
+  <tr><td><code>certify_and_compact(members)</code> · <code>compact(barrier)</code></td><td>默认在同一次调用中认证成员报告并压缩；<code>compact</code> 为底层原语，屏障未满足则整体拒绝</td></tr>
   <tr><td><code>export_snapshot_v2()</code> · <code>reset_dropped_edits()</code></td><td>携带屏障的快照；回归重置丢弃计数（删除胜）</td></tr>
 </table>
 
