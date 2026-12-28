@@ -1,17 +1,17 @@
 # moonbit-crdt — provenance of the G05 evidence
 
-date(UTC)   : 2026-12-25 05:26:04
-moon        : moon 0.1.20261126 (ccd306a 2026-11-26) ~/.moon/bin/moon
+date(UTC)   : 2026-12-28 11:48:19
+moon        : moon 0.1.20261218 (6ec65ea 2026-12-18) ~/.moon/bin/moon
 python      : Python 3.10.12
 uname       : Linux 5.15.167.4-microsoft-standard-WSL2 x86_64
 cpu         : 16 cores
-commit      : a68256888a2cc67808b8df3f96aaeeb4de0ead76
+commit      : c7bd51f2a7e7c752dc1361ad50941e5c53919b46
 commit-state: base commit of the checkout this tree was copied from; the working tree may carry uncommitted changes — the code fingerprint below is the authoritative identity of the tree
-code-fp     : 00fcff1469adc1950b797e009d5a73ac45474d3de9520485cea1351c472eb03b
+code-fp     : 5ba3b4d1c0464b7b26bf724b973e9fdeb5b4e6eb2b3c1cfaef94cbdbb168f7d2
 written-by  : bash tools/regenerate_g05_evidence.sh
 
 # sha256 of the engine binary and of the files that decide every number here
-73502a66a12ca04128030102ac5ee97a90ff98d3a419f99465e06c0c0a5d2d0d  _build/native/release/build/cmd/stress/stress.exe
+0679b5599b3644f148388369d92b3aaf026006c2db43b1ca974d7665f3d9f294  _build/native/release/build/cmd/stress/stress.exe
 c9f28ed90bcd9f23fe7f91265f173ac6e5d61c092359c46b0ab55839adc1638d  tools/regenerate_g05_evidence.sh
 897d5c901ff5d38f281d737572a1a112e5fcf9d4148cdb677fab8a49f4a361b1  tools/joint_diff.py
 730cec14d4c8279a853efcd2658abc61ea8250a14c0e4edd57d395e4a2884d5e  tools/reference_v2.py
@@ -31,13 +31,13 @@ eb6388ed23405d5c3768fe7bc8461ef9e5c470b07bcfe4d6669c667c69fe047c  cmd/stress/cor
 65eddd34e806246c3b34ad60d758e5a954ae4dfa5dcd08df850fe91393b83068  cmd/stress/core/joint_test.mbt
 
 # when each stage last finished on this tree (local time) and its exit code
-build    2026-12-25 11:24:19  rc=0
-fixed    2026-12-25 11:26:05  rc=0
-ci       2026-12-25 11:24:30  rc=0
-medium   2026-12-25 11:44:08  rc=0
-long     2026-12-25 12:22:09  rc=0
-sweep    2026-12-25 12:01:31  rc=0
-hash     2026-12-25 11:25:41  rc=0
-fault    2026-12-25 11:27:04  rc=0
-growth   2026-12-25 12:58:55  rc=0
-deep     2026-12-25 13:26:04  rc=0
+build    2026-12-28 17:46:24  rc=0
+fixed    2026-12-28 17:48:25  rc=0
+ci       2026-12-28 17:46:36  rc=0
+medium   2026-12-28 18:06:48  rc=0
+long     2026-12-28 18:43:01  rc=0
+sweep    2026-12-28 18:22:56  rc=0
+hash     2026-12-28 17:47:58  rc=0
+fault    2026-12-28 17:49:25  rc=0
+growth   2026-12-28 19:20:33  rc=0
+deep     2026-12-28 19:48:19  rc=0

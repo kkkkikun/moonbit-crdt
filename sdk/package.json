@@ -1,6 +1,6 @@
 {
   "name": "@moonbit-crdt/sdk",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "description": "JS/TS SDK for the moonbit-crdt offline-first board: the core MoonBit merge and sync engine behind a small stateful wrapper.",
   "type": "module",
   "main": "index.js",

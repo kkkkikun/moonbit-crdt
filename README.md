@@ -227,10 +227,10 @@ python3 tools/coverage_report.py --cases 2500 --seed 20261124
 Using it from another MoonBit project:
 
 ```sh
-moon add kkkkikun/moonbit-crdt@0.2.0
+moon add kkkkikun/moonbit-crdt@0.2.1
 ```
 
-[0.2.0](https://github.com/kkkkikun/moonbit-crdt/releases/tag/v0.2.0) is available on Mooncakes. See [migration notes](CHANGELOG.md) for the change to `Board.deleted`.
+[0.2.1](https://github.com/kkkkikun/moonbit-crdt/releases/tag/v0.2.1) is available on Mooncakes. See [CHANGELOG.md](CHANGELOG.md) for release notes and migration details from `0.1.0` (`Board.deleted`).
 
 Tried it from a fresh directory? The ten-minute script is
 [`docs/TRIAL.md`](docs/TRIAL.md); please tell us how long it took and where
@@ -1073,16 +1073,16 @@ full exchange followed by every device compacting under one certification
 
 ## 5. Benchmarks
 
-`moon bench` (MoonBit 0.1.20261126, WSL2 x86-64, `wasm-gc` backend) measures
+`moon bench` (MoonBit 0.1.20261218, WSL2 x86-64, `wasm-gc` backend) measures
 the merge paths — the operations that dominate the cost of a replicated
 application, because a merge happens on every sync.
 
 | Benchmark | Time (mean ± σ) |
 |---|---|
-| `gcounter merge` (1000 entries) | **81.12 µs ± 5.89 µs** |
-| `orset merge` (1000 elements) | **210.64 µs ± 11.11 µs** |
-| `orset add` (1000 sequential adds) | **9.23 ms ± 731.14 µs** |
-| `lwwregister merge` (1000 keys) | **97.08 µs ± 4.14 µs** |
+| `gcounter merge` (1000 entries) | **81.60 µs ± 4.74 µs** |
+| `orset merge` (1000 elements) | **193.70 µs ± 9.57 µs** |
+| `orset add` (1000 sequential adds) | **8.18 ms ± 503.16 µs** |
+| `lwwregister merge` (1000 keys) | **93.71 µs ± 6.31 µs** |
 
 The benchmark names above are the ones `moon bench` prints. "1000 entries" means 1000
 distinct replica keys (one increment each) — a counter with a single key would make the
@@ -1096,7 +1096,7 @@ verbatim from `evidence/bench.log`; regenerate them with `bash tools/regenerate_
 > fingerprint, so a log can always be traced to the tree that produced it.
 >
 > The load the machine was under during this particular run is recorded in
-> `evidence/environment.txt` as `load-average`; this run was taken at **0.36**
+> `evidence/environment.txt` as `load-average`; this run was taken at **0.06**
 > on a 16-core WSL2 host. Earlier recorded runs on a shared 32-core server at a
 > load average around 120 were roughly twice as slow for the same code, so the
 > absolute numbers are only comparable within one log. **If you re-run

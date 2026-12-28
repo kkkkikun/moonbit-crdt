@@ -42,6 +42,31 @@ Install with `moon add kkkkikun/moonbit-crdt@0.1.0`.
 - Columns are ordered by `(column, card id)`; no drag-and-drop ordering.
 - External user trials have not happened yet.
 
+## 0.2.1 — 宿主认证压缩、整数边界安全、relay 并发修复与联合压力测试 (2026-12-28)
+
+Install with `moon add kkkkikun/moonbit-crdt@0.2.1`.
+
+> 逐里程碑的详细记录与实测数据见下方 G04 / G04-A / G04-B / G04-C / G05 / H12 条目。0.2.0 的公开 MoonBit API、SDK 接口、信封与 `toJSON()` 形状保持向后兼容。
+
+### Added
+
+- **默认安全的宿主认证压缩**（G04 / G04-A）：`Session::certify_and_compact(members) -> CertifiedCompaction`、`sdk/` `Session.certifyAndCompact(reports)` 与浏览器宿主 `?compact=1` 认证面板；新增 `cmd/certify` 示例、`sdk/examples/compact.mjs` / `compact.html`。
+- **整数边界上具名拒绝的 checked 写入**（G04-C）：`WriteRefusal` 与 `Session::try_create_card` / `try_rename_card` / `try_move_card` / `try_add_tag` / `try_remove_tag` / `try_delete_card`；全部序列号与逻辑时钟按非负 `Int64` 严格校验，越界或负数拒绝解码且状态不变。
+- **多副本联合故障压力测试**（G05）：原生回放引擎 `cmd/stress`、`tools/joint_diff.py`、11 份固定样本、快速/中等/长时三层矩阵与 `tools/regenerate_g05_evidence.sh` 证据门禁（`docs/G05_JOINT_RELIABILITY.md`）。
+
+### Fixed
+
+- **同步回退/找回本写者操作后的变更日志回写**：`cmd/sdk/core/compact.mbt`、`cmd/web/main.mbt`、`sdk/index.js` 与 `web/host.js` 在 `sync_apply_report` 发生回归重置或找回本写者操作时同步回写更新后的 `history`（含 `floor` / `lost`）；`cmd/web/entry` 增补对应回归测试（20/20），`cmd/sdk/core` 增补 1 例（21/21）；`web/sw.js` 缓存版本升至 `moonbit-crdt-web-v6`。
+- **relay 并发写帧 panic**（H12）：`cmd/relay/core/server.mbt` 为每个连接槽位加 `@async.Mutex` 串行化 `send_text`，消除多成员并发应答同一请求者时的 `start_message` 崩溃。
+- **JS SDK 特殊写者名与安全整数边界**（G04-B）：无原型对象避免 `__proto__` 等写者名丢失，超出 `Number.MAX_SAFE_INTEGER` 时抛 `RangeError` 而不是静默舍入；同时补齐 `delete` / `deleteCard` 导出名。
+- **会话恢复与墓碑回收边界**（G05）：修复空裁剪日志恢复 `floor`、崩溃后丢失区间 `lost <seq>` 保护、找回操作同步抬高时钟、以及创建未被屏障覆盖时过早回收墓碑等五处缺陷。
+- **`moonc 1.0.0-rc3` 编译警告与文档站同步**：清理 `cmd/sdk/core` 中全部 `Warning: [0025]` 未限定包名警告；修正 `docs/site/api.html` 原语签名、同步 `docs/PROPOSAL_ALIGNMENT.md` 与 `docs/site/` 说明，并在 `moon 0.1.20261218` / `moonc 1.0.0-rc3` 下重新生成根证据与 G05 全套证据（代码指纹 `5ba3b4d1…`）。
+
+### Verification
+
+- `moon check`（根包 + 所有子包）零错误、零警告；`moon test` 132/132，`cmd/web/entry` 20/20，`cmd/sdk/core` 21/21，`cmd/relay/core` 13/13，`cmd/stress/core` 11/11，`cmd/relayclient/core` 11/11（合计 208/208）。
+- 根证据（`evidence/`）与 G05 证据（`evidence/g05/`）全部基于 `moon 0.1.20261218` / `moonc 1.0.0-rc3` 与代码指纹 `5ba3b4d1…` 重新生成；`python3 tools/check_consistency.py`、`python3 tools/consistency_selftest.py`、`python3 tools/joint_fill_doc.py --check` 与全部 SHA-256 清单通过。
+
 ## Unreleased — 宿主认证接入 SDK 与浏览器（G04，2026-12-21）
 
 未发布，基于 0.2.0（`main@23c3c29`）。0.2.0 的公开 MoonBit API、SDK 函数、信封与 `toJSON()` 形状不变，以下均为新增；一处 SDK 包注册缺陷的修复见 Fixed。契约说明在 [`docs/SYNC_DELETE_METADATA.md` §7](docs/SYNC_DELETE_METADATA.md)。
