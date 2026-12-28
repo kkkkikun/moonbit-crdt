@@ -392,7 +392,7 @@ fn reply_outcome(
       }
     }
   }
-  (fallback, regressed)
+  (fallback, fallback && regressed)
 }
 
 ///|

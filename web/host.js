@@ -593,8 +593,9 @@
   }
 
   // G04: applies a reply, learns the responder's capability from a v2 header
-  // and records what the reply did.  The retained change log stays the
-  // host's, as before: the engine reads it only to count dropped edits.
+  // and records what the reply did.  The retained change log is updated from
+  // the envelope so a regression reset or re-acquired own operation persists
+  // its trimmed log and floor.
   async function applyReply(from, reply) {
     if (reply.startsWith("moonboard-sync-reply-v2")) peerV2.add(from);
     let outcome = null;
@@ -604,7 +605,7 @@
       );
       outcome = parseApplyEnvelope(envelope);
       if (!outcome.ok) return null;
-      return { record: outcome.record, progress: outcome.progress, history: previous.history };
+      return { record: outcome.record, progress: outcome.progress, history: outcome.history };
     });
     if (!outcome || !outcome.ok) {
       status("sync rejected: " + (outcome ? outcome.error : "unknown"));

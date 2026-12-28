@@ -702,3 +702,31 @@ test "G04-A: a writer learned after a certification was shown makes the next cer
   assert_eq(fresh.a.board().tombstone_count(), 0)
   assert_true(fresh.a.view().render().contains(z))
 }
+
+///|
+test "regression: sync_apply_report reports regressed=false on a non-fallback v2 reply" {
+  let a = g04_session("g04-reg", "A")
+  let b = g04_session("g04-reg", "B")
+  let x = a.create_card("X", "todo")
+  assert_true(@moonbit-crdt.sync_pair(a, b))
+  assert_true(a.delete_card(x))
+  assert_true(@moonbit-crdt.sync_pair(a, b))
+  let roster = v2_report(a) + v2_report(b)
+  match @entry.certify_and_compact(a, roster) {
+    HostCertifiedCompaction(_, tombstones, _) => assert_eq(tombstones, 1)
+    HostCertifyRefused(reason) => fail("compaction was refused: " + reason)
+  }
+  let y = a.create_card("Y", "todo")
+  // B is already past the barrier and receives a non-fallback incremental v2 reply.
+  let inc_reply = a.answer_sync_v2(b.sync_request())
+  assert_true(inc_reply.contains("fallback 0"))
+  assert_true(inc_reply.contains("compact A 2"))
+  let report = match @entry.sync_apply_report(b, inc_reply) {
+    ReportApplied(r) => r
+    ReportRejected(reason) => fail("incremental reply was rejected: " + reason)
+  }
+  assert_false(report.fallback)
+  assert_false(report.regressed)
+  assert_eq(report.dropped_edits, 0)
+  assert_true(b.view().render().contains(y))
+}

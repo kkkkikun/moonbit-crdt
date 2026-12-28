@@ -251,6 +251,7 @@ pub fn sync_answer_for(
 /// regressed <0|1>
 /// dropped <n>
 /// <progress block>
+/// history <payload>
 /// record
 /// <local record>
 /// ```
@@ -258,10 +259,10 @@ pub fn sync_answer_for(
 /// `regressed` is 1 when this replica was below the reply's barrier and was
 /// reset (RFC §5.1); `dropped` counts its own post-barrier edits on cards the
 /// compacted world no longer shows (§5.3) — for this application only, so a
-/// caller that wants a running total adds the values up.  The count comes
-/// from the retained change log, so pass the stored `history`; the log itself
-/// is the caller's to keep, exactly as with `syncApply`.  A rejected reply is
-/// `error <reason>` and leaves the triple untouched.
+/// caller that wants a running total adds the values up.  The retained change
+/// log is passed in and returned updated so a regression reset or re-acquired
+/// own operation persists its trimmed log and floor alongside the record.  A
+/// rejected reply is `error <reason>` and leaves the triple untouched.
 pub fn sync_apply_report(
   record : String,
   progress : String,
@@ -269,22 +270,20 @@ pub fn sync_apply_report(
   reply : String,
 ) -> String {
   match prepare(record, progress, history) {
-    Some(session) => {
-      @entry.seed_progress(session, progress)
+    Some(session) =>
       match @entry.sync_apply_report(session, reply) {
         @entry.SyncApplyReport::ReportApplied(report) =>
-          "ok\nfallback " +
-          flag(report.fallback) +
-          "\nregressed " +
-          flag(report.regressed) +
-          "\ndropped \{report.dropped_edits}\n" +
-          @entry.progress_text(session) +
-          "record\n" +
-          report.record
+          envelope(
+            "ok\nfallback " +
+            flag(report.fallback) +
+            "\nregressed " +
+            flag(report.regressed) +
+            "\ndropped \{report.dropped_edits}\n",
+            session,
+          )
         @entry.SyncApplyReport::ReportRejected(reason) =>
           "error " + reason + "\n"
       }
-    }
     None => "error undecodable record\n"
   }
 }

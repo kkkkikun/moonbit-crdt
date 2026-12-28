@@ -402,8 +402,7 @@ export class Session {
     const parsed = parseOk(
       sdk.syncApplyReport(this.record, this.progress, this.history, reply),
     );
-    this.record = parsed.record;
-    this.progress = parsed.progress;
+    this._take(parsed);
     const report = {
       fallback: parsed.fallback === 1,
       regressed: parsed.regressed === 1,

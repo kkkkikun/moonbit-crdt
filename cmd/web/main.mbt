@@ -699,13 +699,14 @@ fn sync_answer_for_of(
 /// regressed <0|1>
 /// dropped <n>
 /// progress <writer> <seq>
+/// history <payload>
 /// record
 /// <local record>
 /// ```
 ///
-/// or `error <reason>`.  The retained change log is passed in because the
-/// dropped count is read from it; the host keeps its own copy, as with
-/// `moonSyncApply`.
+/// or `error <reason>`.  The retained change log is passed in and returned
+/// updated so a regression reset or re-acquired own operation persists its
+/// trimmed log and floor alongside the record.
 fn sync_apply_report_of(
   record : String,
   fallback_writer : String,
@@ -727,6 +728,7 @@ fn sync_apply_report_of(
       (if report.regressed { "1" } else { "0" }) +
       "\ndropped \{report.dropped_edits}\n" +
       @entry.progress_text(session) +
+      "history " + @entry.history_payload(session) + "\n" +
       "record\n" +
       report.record
     @entry.SyncApplyReport::ReportRejected(message) => "error " + message + "\n"

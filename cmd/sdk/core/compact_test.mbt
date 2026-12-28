@@ -809,3 +809,47 @@ test "G04-A: a device learned after a certification was shown is refused, and it
   assert_true(dev_view(world.a).contains(z))
   assert_true(!@core.snapshot_v2(world.a.record).contains("del "))
 }
+
+///|
+test "regression: sync_apply_report returns the updated history after a regression reset" {
+  let world = g04_sdk_world()
+  // B saves a pre-compaction state, then A compacts under a complete roster
+  // covering B's own card creation B@2.
+  let b_old = Dev::{
+    record: world.b.record,
+    progress: world.b.progress,
+    history: world.b.history,
+  }
+  assert_true(
+    @core.diagnostics(b_old.record, b_old.progress, b_old.history).contains("history 1"),
+  )
+  let run = g04_parse(
+    @core.certify_and_compact(
+      world.a.record, world.a.progress, world.a.history, g04_sdk_roster(world),
+    ),
+  )
+  assert_true(run.ok)
+  dev_take(world.a, run)
+  // Simulate a stale B that is below the barrier (progress A 1): its own
+  // retained log entry B@2 is covered by barrier B 2 and must be trimmed by
+  // the regression reset, and `sync_apply_report` must return the trimmed log.
+  let reply = @core.sync_answer(
+    world.a.record,
+    world.a.progress,
+    world.a.history,
+    "moonboard-sync-request-v1\ndoc g04\nhave A 1\nend\n",
+  )
+  assert_true(reply.contains("fallback 1"))
+  let applied = g04_parse(
+    @core.sync_apply_report(b_old.record, "progress A 1\n", b_old.history, reply),
+  )
+  assert_true(applied.ok)
+  assert_eq(applied.fallback, 1)
+  assert_eq(applied.regressed, 1)
+  assert_true(applied.history != "")
+  assert_true(applied.history != b_old.history)
+  dev_take(b_old, applied)
+  assert_true(
+    @core.diagnostics(b_old.record, b_old.progress, b_old.history).contains("history 0"),
+  )
+}
