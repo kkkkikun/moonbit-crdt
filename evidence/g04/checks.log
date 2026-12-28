@@ -1,0 +1,14 @@
+# G04 type checks
+# date(UTC): 2026-12-21 14:18:33  moon: moon 0.1.20261126  python: Python 3.10.12  node(WSL): v18.20.8
+$ moon check
+Finished. moon: no work to do
+# exit: 0
+$ moon check --target js cmd/web
+Finished. moon: no work to do
+# exit: 0
+$ moon check --target js cmd/sdk
+Finished. moon: ran 3 tasks, now up to date
+# exit: 0
+$ moon check --target native
+Finished. moon: ran 26 tasks, now up to date
+# exit: 0

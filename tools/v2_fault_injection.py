@@ -36,10 +36,8 @@ MUTANTS = [
     {
         "name": "premature-reclaim",
         "file": "board.mbt",
-        "old": (
-            "    if covered && tomb.seq > 0L {"
-        ),
-        "new": "    let _ = covered\n    if tomb.seq > 0L {",
+        "old": "    if covered && created && tomb.seq > 0L {",
+        "new": "    let _ = covered\n    let _ = created\n    if tomb.seq > 0L {",
         "trace": "samples/trace_v2_uncovered_delete.txt",
         "expect_class": "compact:tombstones",
         "what": "a barrier that does not cover a delete reclaims it anyway",

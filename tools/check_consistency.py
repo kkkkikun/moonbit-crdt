@@ -33,7 +33,12 @@ answered "README agrees".  The gate now therefore
     * additionally cross-checks the README's benchmark and coverage numbers
       against the recorded evidence, and the evidence's code fingerprint
       against the current sources (a stale evidence set is a failure, not a
-      detail).
+      detail), and
+    * checks the G05 evidence the same way (``check_g05_evidence``): every file
+      of evidence/g05/ present, its PROVENANCE.txt fingerprint the current
+      one, SHA256SUMS matching the files, every fixed joint sample replayed
+      by CI and agreeing in the recorded run, and the seven result tables of
+      docs/G05_JOINT_RELIABILITY.md equal to what the evidence says.
 
 Measured facts about ``moon test`` (MoonBit 0.1.20261119, verified on the
 server — see ``README.md`` §4.7):
@@ -81,7 +86,7 @@ from pathlib import Path
 # The environment variable EXPECTED_TESTS overrides it, which is how the
 # "what if the README and the suite drifted apart?" experiments are run.
 # --------------------------------------------------------------------------
-EXPECTED_TESTS = 101
+EXPECTED_TESTS = 132
 
 # "37 tests", "37 tests." — the way the README declares a count.
 README_COUNT_RE = re.compile(r"(\d+)\s+tests")
@@ -577,6 +582,113 @@ def check_evidence_manifest(evidence_dir: Path) -> list[str]:
     return problems
 
 
+# --- G05: the joint-fault evidence ------------------------------------------
+# The root evidence has been checked since rounds seven and eight (fingerprint,
+# manifest, README numbers).  The G05 evidence written by
+# tools/regenerate_g05_evidence.sh had no such check: a log could be edited, a
+# fixed sample added without CI replaying it, or the JSON regenerated without
+# the document's result tables following — and the gate stayed green.
+G05_DIR = "evidence/g05"
+
+# What the script writes besides PROVENANCE.txt and SHA256SUMS.  The three
+# notes written by hand (generator_stall.txt, generator_memory_before_after.txt,
+# long_first_run_aborted.txt) are historical records, not required here.
+G05_FILES = (
+    "fixed_samples.log", "stress_suite.log", "campaign_tombstones.txt",
+    "ci.log", "ci.json", "medium.log", "medium.json",
+    "long_n3.log", "long_n3.json", "long_n5.log", "long_n5.json",
+    "long_n10.log", "long_n10.json", "run.log", "long_time.txt",
+    "generator_sweep.log", "joint_hash_order.log", "joint_hash_order_layers.log",
+    "joint_fault_injection.log", "v2_fault_injection.log",
+    "sync_fault_injection.log", "compaction_fault_injection.log",
+    "tombstone_growth.txt", "summary.md",
+)
+
+
+def check_g05_evidence(root: Path) -> list[str]:
+    """evidence/g05/ must be complete, intact, of this tree, and in step with
+    the document and the fixed samples.
+
+    Every problem carries a machine code: ``g05-missing``, ``g05-stale``,
+    ``g05-manifest``, ``g05-sample``, ``g05-doc-table``.
+    """
+    problems: list[str] = []
+    directory = root / "evidence" / "g05"
+    if not directory.is_dir():
+        return [problem("g05-missing", f"{G05_DIR}/ is missing — the G05 evidence cannot be checked")]
+
+    provenance = directory / "PROVENANCE.txt"
+    if not provenance.is_file():
+        return [problem("g05-missing", f"{G05_DIR}/PROVENANCE.txt is missing — run "
+                       "bash tools/regenerate_g05_evidence.sh")]
+    text, err = read_text_safe(provenance)
+    if text is None:
+        return [problem("g05-missing", f"{G05_DIR}/PROVENANCE.txt: {err}")]
+    recorded = FP_RE.findall(text)
+    current = current_fingerprint(root)
+    if current is None:
+        problems.append(problem("g05-stale", "could not compute the current code fingerprint "
+                                 "(tools/provenance.py failed)"))
+    elif not recorded:
+        problems.append(problem("g05-stale", f"{G05_DIR}/PROVENANCE.txt carries no code fingerprint"))
+    elif any(found != current for found in recorded):
+        problems.append(problem(
+            "g05-stale", f"{G05_DIR} was produced by a different source tree (recorded "
+            f"{recorded[0][:12]}…, current {current[:12]}…) — the evidence is stale, run "
+            "bash tools/regenerate_g05_evidence.sh"))
+
+    for name in G05_FILES:
+        if not (directory / name).is_file():
+            problems.append(problem("g05-missing", f"{G05_DIR}/{name} is missing"))
+
+    # SHA256SUMS: every file of the directory is listed, and listed means intact.
+    manifest = directory / "SHA256SUMS"
+    if not manifest.is_file():
+        problems.append(problem("g05-manifest", f"{G05_DIR}/SHA256SUMS is missing — the "
+                               "evidence files are not protected against being edited"))
+    else:
+        listed: dict[str, str] = {}
+        for raw in manifest.read_text(encoding="utf-8").splitlines():
+            parts = raw.split(None, 1)
+            if len(parts) == 2:
+                listed[parts[1].strip().lstrip("*")] = parts[0].strip()
+        present = sorted(path.name for path in directory.iterdir()
+                         if path.is_file() and path.name != "SHA256SUMS")
+        for name in present:
+            if name not in listed:
+                problems.append(problem("g05-manifest", f"{G05_DIR}/SHA256SUMS does not list {name}"))
+                continue
+            actual = hashlib.sha256((directory / name).read_bytes()).hexdigest()
+            if actual != listed[name]:
+                problems.append(problem(
+                    "g05-manifest", f"{G05_DIR}/{name} does not match SHA256SUMS (manifest "
+                    f"{listed[name][:12]}…, actual {actual[:12]}…) — the file was changed "
+                    "after the evidence was written"))
+        for name in sorted(listed):
+            if name not in present:
+                problems.append(problem("g05-manifest", f"{G05_DIR}/SHA256SUMS lists a file "
+                                       f"that is missing: {name}"))
+
+    # Every fixed joint sample is replayed by CI and agrees in the recorded run.
+    workflow = read_text_safe(root / ".github" / "workflows" / "ci.yml")[0] or ""
+    replayed = read_text_safe(directory / "fixed_samples.log")[0] or ""
+    for sample in sorted((root / "samples").glob("joint_v3_*.txt")):
+        if f"--trace samples/{sample.name}" not in workflow:
+            problems.append(problem("g05-sample", f"samples/{sample.name} is not replayed by "
+                                   "the joint harness step of .github/workflows/ci.yml"))
+        if f"[ok] samples/{sample.name}:" not in replayed:
+            problems.append(problem("g05-sample", f"samples/{sample.name} is not an agreeing "
+                                   f"line of {G05_DIR}/fixed_samples.log"))
+
+    # The seven result tables of the document are the evidence's.
+    sys.path.insert(0, str(root / "tools"))
+    import joint_fill_doc  # noqa: E402  — the same check its --check runs
+
+    problems += [problem("g05-doc-table", found)
+                 for found in joint_fill_doc.problems(root)]
+    return problems
+
+
 def triple_signature(match: re.Match) -> tuple[str, ...]:
     """The **content** of a "N word, N word, N word" triple.
 
@@ -1061,6 +1173,22 @@ def check(
                 "sources, and keep the README's numbers in step with it.",
                 file=sys.stderr,
             )
+        # The G05 evidence lives in the repository whatever --evidence-dir
+        # points at (the evidence script passes its own output directory).
+        g05_problems = check_g05_evidence(root)
+        if g05_problems:
+            print("error: the G05 evidence (evidence/g05) disagrees with the tree:",
+                  file=sys.stderr)
+            for p in g05_problems:
+                print(f"  - {p}", file=sys.stderr)
+            print(
+                "       Re-run bash tools/regenerate_g05_evidence.sh after changing the "
+                "sources; it also refills the result tables of "
+                "docs/G05_JOINT_RELIABILITY.md.  A new fixed sample must be listed in "
+                "the joint harness step of .github/workflows/ci.yml.",
+                file=sys.stderr,
+            )
+        if extra_problems or g05_problems:
             return EXIT_MISMATCH
 
     print(

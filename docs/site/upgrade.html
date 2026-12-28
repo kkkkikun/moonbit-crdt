@@ -28,7 +28,7 @@
   <li><strong>同步应答</strong>：新增 <code>moonboard-sync-reply-v2</code>；v1 请求者
       收到降级应答（无 <code>compact</code> 行、不触发回归重置——文档化降级）。
       请求格式不变。</li>
-  <li><strong>墓碑升级</strong>：删除墓碑带写者与序号；旧式墓碑（写者为空）永不回收。</li>
+  <li><strong>墓碑升级与公开字段变更</strong>：删除墓碑带写者与序号（旧式墓碑写者为空，永不回收）；<code>Board.deleted</code> 从 <code>Map[String, Bool]</code> 变为 <code>Map[String, Tombstone]</code> 并新增 <code>Board.compact</code>，直接读取这两个字段的 0.1.0 调用方请改用 <code>Board::is_deleted</code>、<code>Board::tombstone</code> 与 <code>Board::compact_barrier</code>。</li>
   <li><strong>公共原语未变</strong>：四种 CRDT 的公开 API、<code>replay</code> 协议、
       既有快照 v1 语义均保留。</li>
 </ul>

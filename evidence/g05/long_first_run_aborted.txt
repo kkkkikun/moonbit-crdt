@@ -1,0 +1,23 @@
+# The first long-layer run (G05, 2026-12-22, morning) — aborted, no log kept
+#
+# Generator of that moment; 3 replicas x 120,000 steps as three parallel
+# processes.  Twelve minutes into its first trajectory the model process had
+# a resident set of 5.5 GB and was still growing; it was stopped.  The raw
+# output of that run was not kept, so nothing below comes from it.
+#
+# The causes were measured afterwards on one 30,000-step trajectory with a
+# sampler thread reading /proc/self/status, before and after the three
+# generator fixes: see generator_memory_before_after.txt (peak 2,547 MB
+# before, 38 MB after; 271 s before, 93 s after).
+#
+# Two later findings of the long layer are recorded separately:
+#   generator_stall.txt       the first "3 x 120,000" that passed was dead
+#                             after about step 13,000 (discarded);
+#   the rollback resync       a rolled-back device handed its incomplete
+#                             state back too early; with a campaign after
+#                             every convergence phase the model did not
+#                             converge on seed 20264221 at 20,000 steps
+#                             (fixed by quarantining the device until every
+#                             replica has handed it its state; the boundary
+#                             itself is pinned by
+#                             samples/joint_v3_rollback_progress.txt).

@@ -68,11 +68,17 @@ GLOBS = (
     "cmd/certify/*.mbt",
     "cmd/growth/moon.pkg",
     "cmd/growth/*.mbt",
+    "cmd/stress/moon.pkg",
+    "cmd/stress/*.mbt",
+    "cmd/stress/core/moon.pkg",
+    "cmd/stress/core/*.mbt",
     "tools/*.py",
-    # The script that *writes* the evidence must be inside the fingerprint too:
-    # if it changes, the logs it produces are not the same logs.
+    # The scripts that *write* the evidence must be inside the fingerprint
+    # too: if one changes, the logs it produces are not the same logs.
     "tools/regenerate_evidence.sh",
     "tools/growth_bench.sh",
+    "tools/regenerate_g05_evidence.sh",
+    "tools/joint_growth.sh",
 )
 
 # Directories that must never contribute (build output, caches, vendored data).

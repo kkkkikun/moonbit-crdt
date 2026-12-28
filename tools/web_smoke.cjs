@@ -18,7 +18,24 @@
 //   * the incremental sync path (S1-4): a reply carries one changed card and no
 //     full snapshot, a re-delivered reply and an out-of-order reply change
 //     nothing, a restarted replica gets one full snapshot and the next change
-//     is incremental again.
+//     is incremental again;
+//   * certified compaction (G04, `?compact=1`): a roster without one device or
+//     with an unknown / v1 adapter is refused and changes nothing, a stale
+//     report keeps the tombstone, a complete one reclaims it, a requester
+//     that announced v2 gets v2 replies while an unknown one gets v1, and an
+//     old backup restored on a new device resets through one full snapshot —
+//     the edit on the deleted card is dropped and counted, edits on live
+//     cards survive, and the next exchange is incremental again;
+//   * G04-A: Certify is a preview.  A device that joins the room after the
+//     preview, or a report removed from the roster since, makes Compact and
+//     Trim refuse on the state and roster as they are at the click — the
+//     barrier shown is never applied as shown, and a refusal leaves every
+//     stored byte untouched;
+//   * G04-C: a stored record whose clock is the largest Int64 still reads
+//     after a restart and refuses every write by name ("not saved: error
+//     clock exhausted: …"), and a stored record whose clock is beyond Int64
+//     does not decode: the page says so, and a click on Add leaves the
+//     record byte for byte as it was — it is never replaced by a fresh board.
 
 const { chromium } = require("playwright-core");
 const assert = require("assert");
@@ -475,6 +492,539 @@ function waitForCards(page, count) {
   assert.ok(resumedChanges[0].includes("inc-a@"), "the resumed change is the restarted card");
   assert.strictEqual(await incA.textContent("#view"), await incB.textContent("#view"));
 
+  // G04: certified compaction in the browser host (the panel is opt-in with
+  // `?compact=1`).  Devices A and B share a board; A deletes a card; the
+  // operator certifies with pasted device reports and reclaims the tombstone
+  // only when every device confirmed through a verified v2 adapter.  Device
+  // D restores the old snapshot, edits the deleted card offline and
+  // reconnects: one full snapshot, the edit on the deleted card is dropped
+  // and counted, the edits on live cards survive, and the next exchange is
+  // incremental again.  Posted messages are recorded, so the reply versions a
+  // v2 peer and an unknown ("legacy") requester get are checked on the wire.
+  const ctxK = await browser.newContext();
+  const kA = await ctxK.newPage();
+  const kB = await ctxK.newPage();
+  const kD = await ctxK.newPage();
+  watch(kA);
+  watch(kB);
+  watch(kD);
+  for (const page of [kA, kB, kD]) await page.addInitScript(recordMessages);
+  await kA.goto(`${base}/?writer=k-a&sync=1&compact=1`, { waitUntil: "load" });
+  await kB.goto(`${base}/?writer=k-b&sync=1&compact=1`, { waitUntil: "load" });
+  await kA.waitForFunction(() => document.querySelector("#writer").textContent === "k-a");
+  await kB.waitForFunction(() => document.querySelector("#writer").textContent === "k-b");
+  await kA.waitForFunction(() => !document.getElementById("compact-panel").hidden);
+  // Without the switch the page is exactly the 0.2.0 one.
+  const plain = await ctxK.newPage();
+  watch(plain);
+  await plain.goto(`${base}/?writer=k-plain`, { waitUntil: "load" });
+  await plain.waitForFunction(() => document.querySelector("#writer").textContent === "k-plain");
+  assert.strictEqual(
+    await plain.evaluate(() => document.getElementById("compact-panel").hidden),
+    true,
+    "without ?compact=1 the panel stays hidden"
+  );
+  await plain.close();
+
+  const textOf = (page, selector) => page.textContent(selector);
+  const waitText = (page, selector, needle) =>
+    page.waitForFunction(
+      ([s, n]) => (document.querySelector(s) || { textContent: "" }).textContent.includes(n),
+      [selector, needle]
+    );
+  const waitSaved = (page) =>
+    page.waitForFunction(() =>
+      document.querySelector("#status").textContent.startsWith("saved locally")
+    );
+  const clearText = (page, selector) =>
+    page.evaluate((s) => { document.querySelector(s).textContent = ""; }, selector);
+  const snapshotV2Of = (page) =>
+    page.evaluate(() => {
+      const writer = document.querySelector("#writer").textContent;
+      return new Promise((resolve, reject) => {
+        const request = indexedDB.open("moonbit-crdt-web-" + writer);
+        request.onerror = () => reject(request.error);
+        request.onsuccess = () => {
+          const db = request.result;
+          const get = db.transaction("state", "readonly").objectStore("state").get("record");
+          get.onerror = () => reject(get.error);
+          get.onsuccess = () =>
+            resolve(globalThis.moonSnapshotV2(get.result || "", writer));
+        };
+      });
+    });
+  // A device report as the operator copies it: every line ends with "\n".
+  const reportOf = async (page) => {
+    await clearText(page, "#device-report-out");
+    await page.click("#device-report");
+    await waitText(page, "#device-report-out", "member ");
+    return (await textOf(page, "#device-report-out")).trimEnd() + "\n";
+  };
+  const certifyWith = async (page, roster) => {
+    await page.fill("#roster", roster);
+    await clearText(page, "#certify-result");
+    await page.click("#certify");
+    await waitText(page, "#certify-result", "e");
+    return (await textOf(page, "#certify-result")).trim();
+  };
+  const diagOf = (page) => textOf(page, "#diagnostics");
+
+  // A shared board with one card; its snapshot is the old backup; A deletes.
+  await kA.click("#add"); // k-a@1
+  await waitSaved(kA);
+  await waitForCards(kA, 1);
+  await waitForCards(kB, 1);
+  const backup = await snapshotV2Of(kA);
+  assert.ok(backup.includes("card k-a@1"), "the backup still shows the card");
+  await clearText(kA, "#diagnostics");
+  await kA.click("#delete-first"); // k-a@2, a tombstone
+  await waitSaved(kA);
+  await waitText(kA, "#diagnostics", "tombstones 1");
+  assert.strictEqual(await textOf(kA, "#view"), "", "the deleted card is hidden on A");
+  const reportB0 = await reportOf(kB);
+  assert.ok(reportB0.includes("progress k-a 2"), `B must have applied the delete: ${reportB0}`);
+  assert.strictEqual(await textOf(kB, "#view"), "", "the deleted card is hidden on B");
+  const reportA0 = await reportOf(kA);
+  assert.ok(reportA0.startsWith("member k-a v2\n"), `A's report names its writer: ${reportA0}`);
+  const beforeCertify = await snapshotV2Of(kA);
+  assert.ok(beforeCertify.includes("del k-a@1 k-a 2"), "the tombstone names its writer");
+
+  // 2. A missing confirmation is refused and nothing changes.
+  const missing = await certifyWith(kA, reportA0);
+  assert.strictEqual(
+    missing,
+    "refused no confirmation from writer k-b: the confirmed writer set is not closed",
+    "a roster without B is refused and names B"
+  );
+  assert.ok(await kA.isDisabled("#compact"), "compact stays disabled after a refusal");
+
+  // 3. An unknown or v1 adapter is refused — for that exact reason.
+  const unknown = await certifyWith(
+    kA, reportA0 + reportB0.replace("member k-b v2", "member k-b unknown")
+  );
+  assert.strictEqual(unknown, "refused adapter capability unknown for member k-b");
+  const legacy = await certifyWith(
+    kA, reportA0 + reportB0.replace("member k-b v2", "member k-b v1")
+  );
+  assert.strictEqual(
+    legacy,
+    "refused member k-b runs a v1 adapter that cannot apply compaction barriers"
+  );
+  // A label that is not one of the three is never read as "capable".
+  const typo = await certifyWith(kA, reportA0 + reportB0.replace("member k-b v2", "member k-b maybe"));
+  assert.ok(
+    typo.startsWith("refused invalid roster:"),
+    `a typo is an invalid roster, not a confirmation: ${typo}`
+  );
+  assert.ok(await kA.isDisabled("#compact"), "compact stays disabled after a typo");
+  // Pasting reports without the newline between them still reads correctly.
+  const glued = await certifyWith(kA, (reportA0 + reportB0).replace("\nmember k-b", "member k-b"));
+  assert.ok(
+    glued.startsWith("authorized") && glued.includes("barrier k-a 2"),
+    `reports glued together are still two reports: ${glued}`
+  );
+  await clearText(kA, "#certify-result");
+  await kA.fill("#roster", "");
+  await kA.click("#certify");
+  await waitText(kA, "#certify-result", "refused");
+  assert.ok(await kA.isDisabled("#compact"), "an empty roster is refused");
+  assert.strictEqual(await snapshotV2Of(kA), beforeCertify, "refusals keep every byte");
+  assert.ok((await diagOf(kA)).includes("tombstones 1"), "the tombstone stays");
+
+  // A stale report authorizes a lower barrier; the delete is outside it.
+  const stale = await certifyWith(
+    kA, reportA0 + reportB0.replace("progress k-a 2", "progress k-a 1")
+  );
+  assert.ok(
+    stale.startsWith("authorized") && stale.includes("barrier k-a 1"),
+    `a stale report lowers the barrier: ${stale}`
+  );
+  await clearText(kA, "#compact-report");
+  await kA.click("#compact");
+  await waitText(kA, "#compact-report", "compact:");
+  assert.ok(
+    (await textOf(kA, "#compact-report")).includes("tombstones=0"),
+    "a delete outside the barrier is not reclaimed"
+  );
+  await waitText(kA, "#diagnostics", "barrier k-a 1");
+  assert.ok((await diagOf(kA)).includes("tombstones 1"), "the tombstone is still there");
+  assert.ok(await kA.isDisabled("#compact"), "a used certification cannot be reused");
+
+  // G04-A: the barrier Compact applies is certified at the click, never the
+  // one Certify showed.  The operator previews a complete certification;
+  // before Compact is clicked a third device joins the board, writes a card
+  // of its own and deletes it, and A has learned its writer.  The previewed
+  // barrier covers the delete and knows nothing about k-e: applied as shown
+  // it would reclaim the tombstone while k-e confirmed nothing.  Compact
+  // certifies again on the stored state as it is and refuses; every stored
+  // byte stays as it was.
+  const shownComplete = await certifyWith(
+    kA, (await reportOf(kA)) + (await reportOf(kB))
+  );
+  assert.ok(
+    shownComplete.startsWith("authorized") && shownComplete.includes("barrier k-a 2"),
+    `the roster as it was previews the delete: ${shownComplete}`
+  );
+  assert.ok(shownComplete.includes("preview only"), "the panel says the barrier is a preview");
+  assert.ok(!(await kA.isDisabled("#compact")), "compact is enabled after an authorized preview");
+  // `progress <writer> <n>` as the device reports it, or null.
+  const progressOf = (text, writer) => {
+    const match = new RegExp(`^progress ${writer} (\\d+)$`, "m").exec(text);
+    return match ? Number(match[1]) : null;
+  };
+  const kE = await ctxK.newPage();
+  watch(kE);
+  await kE.addInitScript(recordMessages);
+  await kE.goto(`${base}/?writer=k-e&sync=1&compact=1`, { waitUntil: "load" });
+  await kE.waitForFunction(() => document.querySelector("#writer").textContent === "k-e");
+  await waitForCards(kE, 0);
+  // E's first sync is done before it writes, so every id below is fixed:
+  // E's clock is 2 (A's), its card is k-e@3 and its delete k-e@4.
+  await waitText(kE, "#diagnostics", "progress k-a ");
+  await kE.click("#add"); // k-e@3, kE's own card
+  await waitSaved(kE);
+  await waitForCards(kA, 1);
+  await kE.click("#delete-first"); // k-e@4: a tombstone of its own
+  await waitSaved(kE);
+  await waitForCards(kA, 0);
+  await waitForCards(kB, 0);
+  // A learned kE as a writer; B confirms kE's writer once it pulled from kE.
+  await waitText(kA, "#diagnostics", "progress k-e ");
+  await kB.click("#sync");
+  await waitText(kB, "#diagnostics", "progress k-e ");
+  const eSeen = progressOf(await diagOf(kA), "k-e");
+  const reportE = await reportOf(kE);
+  const reportB = await reportOf(kB);
+  assert.ok(eSeen >= 1, `A learned k-e as a writer: ${await diagOf(kA)}`);
+  assert.ok(reportE.startsWith("member k-e v2\n"), `E's report names its writer: ${reportE}`);
+  assert.strictEqual(progressOf(reportB, "k-e"), eSeen, "B's report confirms E's writer as far as A saw it");
+  await kE.close();
+  await waitText(kA, "#diagnostics", "tombstones 2");
+  const beforeStaleClick = await snapshotV2Of(kA);
+  await clearText(kA, "#compact-report");
+  await kA.click("#compact");
+  await waitText(kA, "#compact-report", "compact refused:");
+  assert.strictEqual(
+    (await textOf(kA, "#compact-report")).trim(),
+    "compact refused: no confirmation from writer k-e: the confirmed writer set is not closed" +
+      " (stored state unchanged)",
+    "the roster as shown is certified again on the state as it is"
+  );
+  assert.strictEqual(await snapshotV2Of(kA), beforeStaleClick, "a refused compaction keeps every stored byte");
+  assert.ok((await diagOf(kA)).includes("tombstones 2"), "both tombstones stay");
+  assert.ok(await kA.isDisabled("#compact"), "a refused preview is spent");
+
+  // The roster is read again at the click as well: preview the complete
+  // three-device roster, then drop E's report from the textarea.  Compact
+  // and Trim both refuse on the roster as it reads then.
+  const rosterThree = (await reportOf(kA)) + reportB + reportE;
+  const shownThree = await certifyWith(kA, rosterThree);
+  assert.ok(
+    shownThree.startsWith("authorized") && shownThree.includes("barrier k-a 2") &&
+      shownThree.includes(`barrier k-e ${eSeen}`),
+    `every device's report covers both deletes: ${shownThree}`
+  );
+  await kA.fill("#roster", rosterThree.replace(reportE, ""));
+  await clearText(kA, "#compact-report");
+  await kA.click("#compact");
+  await waitText(kA, "#compact-report", "compact refused:");
+  assert.ok(
+    (await textOf(kA, "#compact-report")).includes("no confirmation from writer k-e"),
+    `a report removed since the preview is refused: ${await textOf(kA, "#compact-report")}`
+  );
+  await kA.fill("#roster", rosterThree.replace(reportE, ""));
+  await clearText(kA, "#compact-report");
+  await kA.click("#trim");
+  await waitText(kA, "#compact-report", "trim refused:");
+  assert.ok(
+    (await textOf(kA, "#compact-report")).includes("no confirmation from writer k-e"),
+    `trim certifies again too: ${await textOf(kA, "#compact-report")}`
+  );
+  assert.strictEqual(await snapshotV2Of(kA), beforeStaleClick, "the refusals changed no stored byte");
+  assert.ok((await diagOf(kA)).includes("tombstones 2"), "both tombstones still stay");
+
+  // 1. Every device confirmed through a verified v2 adapter: reclaimed —
+  // under the barrier certified at the click, which now names k-e too.
+  const complete = await certifyWith(kA, rosterThree);
+  assert.ok(
+    complete.startsWith("authorized") && complete.includes("barrier k-a 2"),
+    `the complete roster covers the delete: ${complete}`
+  );
+  const barrierShown = complete
+    .split("\n")
+    .filter((line) => line.startsWith("barrier "))
+    .map((line) => line.slice("barrier ".length))
+    .join(", ");
+  assert.ok(barrierShown.includes(`k-e ${eSeen}`), `the certified barrier names the device that joined: ${barrierShown}`);
+  await clearText(kA, "#compact-report");
+  await kA.click("#compact");
+  await waitText(kA, "#compact-report", "compact:");
+  const compactLine = (await textOf(kA, "#compact-report")).trim();
+  assert.ok(
+    compactLine.startsWith("compact: tombstones=2 log_entries=") && compactLine.endsWith(`(barrier ${barrierShown})`),
+    `both tombstones go, under the barrier certified at the click: ${compactLine}`
+  );
+  await waitText(kA, "#diagnostics", "tombstones 0");
+  const afterCompact = await snapshotV2Of(kA);
+  assert.ok(
+    !afterCompact.includes("del k-a@1") && afterCompact.includes("compact k-a 2"),
+    "the stored snapshot carries the barrier, not the tombstone"
+  );
+  assert.ok(
+    !afterCompact.includes("del k-e@") && afterCompact.includes(`compact k-e ${eSeen}`),
+    "the joined device's tombstone is gone under its own barrier entry"
+  );
+  // Trim now certifies the complete roster and finds nothing left to drop:
+  // the compaction already trimmed the log to the same floor.
+  await clearText(kA, "#compact-report");
+  await kA.click("#trim");
+  await waitText(kA, "#compact-report", "trim to ");
+  assert.ok(
+    (await textOf(kA, "#compact-report")).includes("trim to k-a@2: log_entries=0 tombstones=0"),
+    `trim uses the floor certified at its own click: ${await textOf(kA, "#compact-report")}`
+  );
+
+  // On the wire: a v2 peer gets v2 replies, a requester that never announced
+  // its capability gets the v1 reply.  The announcement is sent once per
+  // connection, before the first request — never per request (the relay
+  // limits a connection to 20 frames per second).
+  const kBBootLog = await logOf(kB);
+  assert.ok(
+    kBBootLog.length >= 2 &&
+      kBBootLog[0].kind === "hello" && kBBootLog[0].proto === 2 && kBBootLog[0].from === "k-b" &&
+      kBBootLog[1].kind === "sync-request",
+    `B announces its capability once, before its first request: ${JSON.stringify(kBBootLog.slice(0, 3).map((m) => m.kind))}`
+  );
+  assert.strictEqual(
+    kBBootLog.filter((message) => message.kind === "hello").length,
+    1,
+    "the announcement is not repeated with later requests"
+  );
+  await clearLog(kA);
+  await clearLog(kB);
+  await kB.click("#sync");
+  await pause(600);
+  const kALog = await logOf(kA);
+  assert.ok(
+    !kALog.some((message) => message.kind === "hello") &&
+      !(await logOf(kB)).some((message) => message.kind === "hello"),
+    "a plain sync sends no announcement"
+  );
+  const toB = kALog.filter((message) => message.kind === "sync-reply" && message.to === "k-b");
+  assert.ok(toB.length > 0, "A answers B");
+  assert.ok(
+    toB[toB.length - 1].reply.startsWith("moonboard-sync-reply-v2\n"),
+    "a peer that announced v2 gets the v2 reply"
+  );
+  await clearLog(kA);
+  await kB.evaluate(() => {
+    new BroadcastChannel("moonbit-crdt-transport-v1").postMessage({
+      kind: "sync-request",
+      from: "legacy-x",
+      request: "moonboard-sync-request-v1\ndoc web-board\nhave k-a 2\nend\n",
+    });
+  });
+  await pause(600);
+  const toLegacy = (await logOf(kA)).filter(
+    (message) => message.kind === "sync-reply" && message.to === "legacy-x"
+  );
+  assert.ok(toLegacy.length > 0, "A answers the legacy requester");
+  for (const message of toLegacy) {
+    assert.ok(
+      message.reply.startsWith("moonboard-sync-reply-v1\n") && !message.reply.includes("compact "),
+      `an unknown requester gets the v1 reply: ${message.reply.split("\n")[0]}`
+    );
+  }
+
+  // A keeps working on a live card while the backup device is away.  A has
+  // seen k-e@4, so its next operations are k-a@5 and k-a@6.
+  await kA.click("#add"); // k-a@5
+  await waitSaved(kA);
+  await kA.click("#move"); // k-a@6, to doing
+  await waitSaved(kA);
+  await waitText(kB, "#view", "doing\tk-a@5\tCard 1\t");
+  assert.strictEqual(
+    await textOf(kA, "#view"),
+    "doing\tk-a@5\tCard 1\t",
+    "A shows the live card in its new column"
+  );
+
+  // 6/7/9. The old backup on a new device (no transport yet), edited offline.
+  await kD.goto(`${base}/?writer=k-d&compact=1`, { waitUntil: "load" });
+  await kD.waitForFunction(() => document.querySelector("#writer").textContent === "k-d");
+  await kD.fill("#backup-text", backup);
+  await kD.click("#import-backup");
+  await waitText(kD, "#compact-report", "import: merged");
+  await waitForCards(kD, 1);
+  assert.strictEqual(await textOf(kD, "#view"), "todo\tk-a@1\tCard 1\t", "the backup shows the deleted card");
+  assert.notStrictEqual(await textOf(kD, "#writer"), await textOf(kA, "#writer"));
+  await kD.click("#rename"); // k-d@2: an edit on the deleted card
+  await waitSaved(kD);
+  await kD.click("#add"); // k-d@3
+  await waitSaved(kD);
+  await waitForCards(kD, 2);
+  assert.ok((await textOf(kD, "#view")).includes("Renamed"), "D edited the deleted card offline");
+  assert.ok((await textOf(kD, "#view")).includes("Card 2"), "D added a live card offline");
+
+  // 4/5/8. D reconnects: one full snapshot, a reset, a counted dropped edit.
+  await kB.close();
+  await clearLog(kA);
+  await kD.goto(`${base}/?writer=k-d&sync=1&compact=1`, { waitUntil: "load" });
+  await waitText(kD, "#sync-report", "fallback=1 regressed=1 dropped=1");
+  assert.strictEqual(await textOf(kD, "#writer"), "k-d", "the restarted device keeps its identity");
+  const recoveredView = "doing\tk-a@5\tCard 1\t\ntodo\tk-d@3\tCard 2\t";
+  await kD.waitForFunction(
+    (expected) => document.querySelector("#view").textContent === expected,
+    recoveredView
+  );
+  await kA.waitForFunction(
+    (expected) => document.querySelector("#view").textContent === expected,
+    recoveredView
+  );
+  assert.ok(!(await textOf(kD, "#view")).includes("k-a@1"), "the deleted card did not come back on D");
+  assert.ok(!(await textOf(kD, "#view")).includes("Renamed"), "the edit on the deleted card is gone");
+  assert.ok((await textOf(kD, "#sync-report")).includes("dropped=1 total=1"), "the diagnostic is readable");
+
+  // Back to incremental: D writes and A receives one per-card change.
+  await clearLog(kA);
+  await kD.click("#add"); // k-d@7: D's clock is A's, 6, after the reset
+  await waitSaved(kD);
+  await waitForCards(kA, 3);
+  await waitForCards(kD, 3);
+  const afterRecovery = repliesTo(await logOf(kD), "k-a");
+  const incrementalK = afterRecovery[afterRecovery.length - 1];
+  assert.ok(
+    incrementalK.reply.includes("fallback 0") && !incrementalK.reply.includes("snapshot "),
+    "the exchange after the reset is incremental"
+  );
+  assert.strictEqual(
+    (incrementalK.reply.match(/^change /gm) || []).length,
+    1,
+    "one changed card travels after the reset"
+  );
+  assert.ok(incrementalK.reply.includes("k-d@7"), "the new device writes under its own identity");
+  const finalK = "doing\tk-a@5\tCard 1\t\ntodo\tk-d@3\tCard 2\t\ntodo\tk-d@7\tCard 3\t";
+  assert.strictEqual(await textOf(kA, "#view"), finalK, "A's board after recovery");
+  assert.strictEqual(await textOf(kD, "#view"), finalK, "D's board after recovery");
+  assert.deepStrictEqual(
+    cardIds(finalK).map((id) => id.split("@")[0]),
+    ["k-a", "k-d", "k-d"],
+    "each card carries its writer's identity"
+  );
+
+  // G04-C: a stored record the engine cannot read is never written over, and
+  // a writer that has run out of numbers says so.  Both records are seeded
+  // straight into IndexedDB for a dedicated device — where a damaged file or
+  // an edited backup would sit — by replacing the clock line of a record the
+  // host itself wrote.
+  const ctxG = await browser.newContext();
+  const recordOf = (page) =>
+    page.evaluate(
+      () =>
+        new Promise((resolve, reject) => {
+          const writer = document.querySelector("#writer").textContent;
+          const request = indexedDB.open("moonbit-crdt-web-" + writer);
+          request.onerror = () => reject(request.error);
+          request.onsuccess = () => {
+            const get = request.result
+              .transaction("state", "readonly")
+              .objectStore("state")
+              .get("record");
+            get.onerror = () => reject(get.error);
+            get.onsuccess = () => resolve(get.result || "");
+          };
+        })
+    );
+  const storeRecord = (page, record) =>
+    page.evaluate(
+      (text) =>
+        new Promise((resolve, reject) => {
+          const writer = document.querySelector("#writer").textContent;
+          const request = indexedDB.open("moonbit-crdt-web-" + writer);
+          request.onerror = () => reject(request.error);
+          request.onsuccess = () => {
+            const tx = request.result.transaction("state", "readwrite");
+            tx.objectStore("state").put(text, "record");
+            tx.oncomplete = () => resolve();
+            tx.onerror = () => reject(tx.error);
+          };
+        }),
+      record
+    );
+  const atClock = (record, clock) => record.replace(/^clock \d+$/m, "clock " + clock);
+  const exhausted =
+    "not saved: error clock exhausted: the logical clock is at the largest Int64 and this writer has no later time";
+  const spentView = "todo\tg04c-spent@1\tCard 1\t";
+
+  // A writer at the largest Int64 clock: the board still reads, and every
+  // own write is refused by name with the stored record untouched.
+  const spent = await ctxG.newPage();
+  watch(spent);
+  await spent.goto(`${base}/?writer=g04c-spent`, { waitUntil: "load" });
+  await spent.waitForFunction(() => document.querySelector("#writer").textContent === "g04c-spent");
+  await spent.click("#add");
+  await waitSaved(spent);
+  const written = await recordOf(spent);
+  const spentRecord = atClock(written, "9223372036854775807");
+  assert.notStrictEqual(spentRecord, written, "the clock line was found and replaced");
+  await storeRecord(spent, spentRecord);
+  await spent.reload({ waitUntil: "load" });
+  await waitSaved(spent);
+  assert.strictEqual(
+    await textOf(spent, "#status"),
+    "saved locally (writer g04c-spent, clock 9223372036854775807)",
+    "the largest clock is a legal state: the board reads after a restart"
+  );
+  assert.strictEqual(await textOf(spent, "#view"), spentView, "the saved card is still there");
+  for (const selector of ["#add", "#rename", "#move"]) {
+    await clearText(spent, "#status");
+    await spent.click(selector);
+    await spent.waitForFunction(() => document.querySelector("#status").textContent.startsWith("not saved: "));
+    assert.strictEqual(await textOf(spent, "#status"), exhausted, `${selector} must be refused by name`);
+    assert.strictEqual(await recordOf(spent), spentRecord, `${selector} refused leaves the stored record as it was`);
+    assert.strictEqual(await textOf(spent, "#view"), spentView, `${selector} refused changes nothing on the board`);
+    assert.strictEqual(await textOf(spent, "#writer"), "g04c-spent", `${selector} refused does not change the identity`);
+  }
+  await spent.reload({ waitUntil: "load" });
+  await waitSaved(spent);
+  assert.strictEqual(await textOf(spent, "#view"), spentView, "after another restart the board is the same");
+
+  // A stored record whose clock is beyond Int64 — which the old parser read
+  // with wrap-around — does not decode.  The page says so instead of showing
+  // an empty board as saved, and Add is refused with every byte kept.
+  const broken = await ctxG.newPage();
+  watch(broken);
+  await broken.goto(`${base}/?writer=g04c-broken`, { waitUntil: "load" });
+  await broken.waitForFunction(() => document.querySelector("#writer").textContent === "g04c-broken");
+  await broken.click("#add");
+  await waitSaved(broken);
+  const brokenRecord = atClock(await recordOf(broken), "9223372036854775808");
+  await storeRecord(broken, brokenRecord);
+  await broken.reload({ waitUntil: "load" });
+  await broken.waitForFunction(() =>
+    document.querySelector("#status").textContent.includes("the stored record cannot be read")
+  );
+  const unreadable = await textOf(broken, "#status");
+  assert.ok(unreadable.includes("undecodable record"), `the page says what is wrong: ${unreadable}`);
+  assert.ok(!unreadable.includes("saved locally"), `an unreadable record is not shown as saved: ${unreadable}`);
+  assert.strictEqual(await textOf(broken, "#view"), "", "no card is shown for an unreadable record");
+  assert.strictEqual(await textOf(broken, "#writer"), "g04c-broken", "the device keeps its identity");
+  await clearText(broken, "#status");
+  await broken.click("#add");
+  await broken.waitForFunction(() => document.querySelector("#status").textContent.startsWith("not saved: "));
+  const refused = await textOf(broken, "#status");
+  assert.ok(
+    refused.startsWith("not saved: error undecodable record ("),
+    `Add must be refused by name: ${refused}`
+  );
+  assert.strictEqual(await recordOf(broken), brokenRecord, "the unreadable record was not written over");
+  assert.strictEqual(await textOf(broken, "#view"), "", "no card was added over it");
+  await broken.reload({ waitUntil: "load" });
+  await broken.waitForFunction(() =>
+    document.querySelector("#status").textContent.includes("the stored record cannot be read")
+  );
+  assert.strictEqual(await recordOf(broken), brokenRecord, "after a restart the record is still as it was");
+
   assert.deepStrictEqual(errors, [], `page errors: ${errors.join(" | ")}`);
   console.log("[ok] web smoke: isolated writers; atomic two-tab times; failed tx rolled back; offline add");
   console.log(
@@ -484,6 +1034,12 @@ function waitForCards(page, count) {
   console.log("[ok] recovery smoke: browser download equals the fixed sample; preview records reason, dropped count and fields");
   console.log(
     "[ok] incremental smoke: incremental reply / duplicate / out-of-order / history-gap fallback / incremental again"
+  );
+  console.log(
+    "[ok] certify smoke: refusal without a confirmation / v1 reply for unknown requesters / stale vs complete certification / a device that joined since the preview makes Compact and Trim refuse without changing a stored byte / old backup resets once without resurrecting the deleted card / incremental again"
+  );
+  console.log(
+    "[ok] integer smoke: the largest clock reads after a restart and refuses Add, Rename and Move by name; a stored clock beyond Int64 is reported and never written over"
   );
   console.log(`     ids online : ${JSON.stringify(ids)}`);
   console.log(`     ids offline: ${JSON.stringify(offlineIds)}`);

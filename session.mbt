@@ -82,6 +82,12 @@ pub struct Session {
   // The highest own sequence number known to have left `history`: the log is
   // complete above it.  See `Session::raise_history_floor` in sync.mbt.
   priv mut history_floor : Int64
+  // Own sequence numbers up to this one may be missing from `history`: a
+  // session restored from its record alone has its board but not its log
+  // (G05).  The empty log already forces the full-snapshot fallback; this
+  // keeps forcing it when a reset, a compaction or a trim later raises the
+  // floor into the lost range.  Importing the stored log clears it.
+  priv mut lost_through : Int64
 }
 
 ///|
@@ -100,6 +106,7 @@ pub fn Session::start(board : Board, identity : ReplicaIdentity) -> Session {
     seen: Map([]),
     reset_dropped: 0,
     history_floor: 0L,
+    lost_through: 0L,
   }
 }
 
@@ -115,6 +122,7 @@ pub fn Session::restore(record : LocalRecord) -> Session {
   // clock, so this is a safe progress watermark even though the change log
   // itself is not persisted.
   session.seen.set(record.writer, record.clock)
+  session.lost_through = record.clock
   session
 }
 
@@ -134,19 +142,69 @@ pub fn Session::board(self : Session) -> Board {
 }
 
 ///|
+/// The largest time an `Int64` can hold.
+const INT64_MAX : Int64 = 9223372036854775807L
+
+///|
+/// Why a write did not happen (`Session::try_create_card` and the other
+/// `try_` writes).  A refusal leaves the session exactly as it was.
+#derive(Eq, Debug)
+pub(all) enum WriteRefusal {
+  /// The logical clock is at the largest time an `Int64` can hold, so no
+  /// later time exists for this writer.  The session still reads and exports.
+  /// Nothing here resets the clock, changes the writer or discards data: a
+  /// host decides what to do with a writer that has run out of times.
+  ClockExhausted
+  /// The logical clock is negative: the session was assembled from a board
+  /// or an identity that carries a negative time.  No persisted format can
+  /// hold one any more, so this is a programming error rather than stored
+  /// data.
+  ClockInvalid
+  /// This writer's tag counter is at the largest `Int64`: one more tag would
+  /// need a dot number that does not exist.
+  CounterExhausted
+  /// No card has this id.
+  MissingCard
+  /// The card is deleted; a deleted card does not come back.
+  DeletedCard
+}
+
+///|
+/// The refusal in words, for a log or a status line.
+pub fn WriteRefusal::message(self : WriteRefusal) -> String {
+  match self {
+    ClockExhausted =>
+      "clock exhausted: the logical clock is at the largest Int64 and this writer has no later time"
+    ClockInvalid => "clock invalid: the logical clock is negative"
+    CounterExhausted =>
+      "tag counter exhausted: this writer's tag counter is at the largest Int64"
+    MissingCard => "no such card"
+    DeletedCard => "the card is deleted"
+  }
+}
+
+///|
 /// Reserves the next logical write time and records it in the document's
-/// clock hint.
-fn Session::reserve_time(self : Session) -> Int64 {
+/// clock hint, or says why none can be reserved: the clock is at the
+/// largest `Int64` (`ClockExhausted`) or negative (`ClockInvalid`).  The
+/// clock and the hint move only on success (G04-C).
+fn Session::reserve_time(self : Session) -> Result[Int64, WriteRefusal] {
   let hint = self.board.clock_hint
   let base = if self.clock > hint {
     self.clock
   } else {
     hint
   }
+  if base < 0L {
+    return Err(WriteRefusal::ClockInvalid)
+  }
+  if base == INT64_MAX {
+    return Err(WriteRefusal::ClockExhausted)
+  }
   let next = base + 1L
   self.clock = next
   self.board = self.board.with_clock_hint(next)
-  next
+  Ok(next)
 }
 
 ///|
@@ -165,95 +223,200 @@ fn Session::record_delete(self : Session, id : String, seq : Int64) -> Unit {
 }
 
 ///|
-/// Creates a card and returns its stable id (`writer@time`).
+/// Creates a card and returns its stable id (`writer@time`).  When no time
+/// can be reserved the id is empty and nothing changed; `try_create_card`
+/// says why (G04-C).
 pub fn Session::create_card(self : Session, title : String, column : String) -> String {
-  let time = self.reserve_time()
+  match self.try_create_card(title, column) {
+    Ok(id) => id
+    Err(_) => ""
+  }
+}
+
+///|
+/// Creates a card and returns its stable id (`writer@time`), or the reason
+/// no card was created.  A refusal leaves the session exactly as it was.
+pub fn Session::try_create_card(
+  self : Session,
+  title : String,
+  column : String,
+) -> Result[String, WriteRefusal] {
+  let time = match self.reserve_time() {
+    Ok(t) => t
+    Err(refusal) => return Err(refusal)
+  }
   let id = self.writer + "@" + "\{time}"
   let card = Card::new(title, column, time, self.writer)
   self.board = self.board.with_card(id, card)
   self.record_card(id, time)
-  id
+  Ok(id)
 }
 
 ///|
+/// Renames a card; false when the card is missing or deleted, or when no
+/// time can be reserved (`try_rename_card` says which).
 pub fn Session::rename_card(self : Session, id : String, title : String) -> Bool {
+  self.try_rename_card(id, title) is Ok(_)
+}
+
+///|
+/// Renames a card, or says why it was not renamed.  A refusal leaves the
+/// session exactly as it was.
+pub fn Session::try_rename_card(
+  self : Session,
+  id : String,
+  title : String,
+) -> Result[Unit, WriteRefusal] {
   if self.board.is_deleted(id) {
-    return false
+    return Err(WriteRefusal::DeletedCard)
   }
   match self.board.card(id) {
     Some(card) => {
-      let time = self.reserve_time()
+      let time = match self.reserve_time() {
+        Ok(t) => t
+        Err(refusal) => return Err(refusal)
+      }
       self.board = self.board.with_card(id, card.with_title(title, time, self.writer))
       self.record_card(id, time)
-      true
+      Ok(())
     }
-    None => false
+    None => Err(WriteRefusal::MissingCard)
   }
 }
 
 ///|
+/// Moves a card to another column; false when the card is missing or
+/// deleted, or when no time can be reserved.
 pub fn Session::move_card(self : Session, id : String, column : String) -> Bool {
+  self.try_move_card(id, column) is Ok(_)
+}
+
+///|
+/// Moves a card to another column, or says why it was not moved.  A refusal
+/// leaves the session exactly as it was.
+pub fn Session::try_move_card(
+  self : Session,
+  id : String,
+  column : String,
+) -> Result[Unit, WriteRefusal] {
   if self.board.is_deleted(id) {
-    return false
+    return Err(WriteRefusal::DeletedCard)
   }
   match self.board.card(id) {
     Some(card) => {
-      let time = self.reserve_time()
+      let time = match self.reserve_time() {
+        Ok(t) => t
+        Err(refusal) => return Err(refusal)
+      }
       self.board = self.board.with_card(id, card.with_column(column, time, self.writer))
       self.record_card(id, time)
-      true
+      Ok(())
     }
-    None => false
+    None => Err(WriteRefusal::MissingCard)
   }
 }
 
 ///|
+/// Adds a tag; false when the card is missing or deleted, when no time can
+/// be reserved, or when this writer's tag counter is at the largest `Int64`.
 pub fn Session::add_tag(self : Session, id : String, tag : String) -> Bool {
+  self.try_add_tag(id, tag) is Ok(_)
+}
+
+///|
+/// Adds a tag, or says why it was not added.  A tag dot is numbered by this
+/// writer's tag counter, so that counter is checked before a time is
+/// reserved.  A refusal leaves the session exactly as it was.
+pub fn Session::try_add_tag(
+  self : Session,
+  id : String,
+  tag : String,
+) -> Result[Unit, WriteRefusal] {
   if self.board.is_deleted(id) {
-    return false
+    return Err(WriteRefusal::DeletedCard)
   }
   match self.board.card(id) {
     Some(card) => {
-      let time = self.reserve_time()
+      match card.tags.counters.get(self.writer) {
+        Some(counter) => if counter == INT64_MAX {
+          return Err(WriteRefusal::CounterExhausted)
+        }
+        None => ()
+      }
+      let time = match self.reserve_time() {
+        Ok(t) => t
+        Err(refusal) => return Err(refusal)
+      }
       self.board = self.board.with_card(id, card.with_tag_added(self.writer, tag))
       self.record_card(id, time)
-      true
+      Ok(())
     }
-    None => false
+    None => Err(WriteRefusal::MissingCard)
   }
 }
 
 ///|
+/// Removes a tag; false when the card is missing or deleted, or when no
+/// time can be reserved.
 pub fn Session::remove_tag(self : Session, id : String, tag : String) -> Bool {
+  self.try_remove_tag(id, tag) is Ok(_)
+}
+
+///|
+/// Removes a tag, or says why it was not removed.  A refusal leaves the
+/// session exactly as it was.
+pub fn Session::try_remove_tag(
+  self : Session,
+  id : String,
+  tag : String,
+) -> Result[Unit, WriteRefusal] {
   if self.board.is_deleted(id) {
-    return false
+    return Err(WriteRefusal::DeletedCard)
   }
   match self.board.card(id) {
     Some(card) => {
-      let time = self.reserve_time()
+      let time = match self.reserve_time() {
+        Ok(t) => t
+        Err(refusal) => return Err(refusal)
+      }
       self.board = self.board.with_card(id, card.with_tag_removed(tag))
       self.record_card(id, time)
-      true
+      Ok(())
     }
-    None => false
+    None => Err(WriteRefusal::MissingCard)
   }
 }
 
 ///|
 /// Permanently hides a card.  The tombstone is part of the merged state, so
-/// later merges cannot bring the card back.
+/// later merges cannot bring the card back.  False when the card is missing
+/// or when no time can be reserved; an already deleted card stays deleted.
 pub fn Session::delete_card(self : Session, id : String) -> Bool {
+  self.try_delete_card(id) is Ok(_)
+}
+
+///|
+/// Permanently hides a card, or says why it was not deleted.  Deleting a
+/// card that is already deleted is not a refusal: nothing needs to happen.  A
+/// refusal leaves the session exactly as it was.
+pub fn Session::try_delete_card(
+  self : Session,
+  id : String,
+) -> Result[Unit, WriteRefusal] {
   if self.board.is_deleted(id) {
-    return true
+    return Ok(())
   }
   match self.board.card(id) {
     Some(_) => {
-      let time = self.reserve_time()
+      let time = match self.reserve_time() {
+        Ok(t) => t
+        Err(refusal) => return Err(refusal)
+      }
       self.board = self.board.with_deleted_by(id, self.writer, time)
       self.record_delete(id, time)
-      true
+      Ok(())
     }
-    None => false
+    None => Err(WriteRefusal::MissingCard)
   }
 }
 
@@ -318,6 +481,13 @@ pub fn CompactResult::refusal_reason(self : CompactResult) -> String {
 /// together with the hidden card data.
 pub fn Session::compact(self : Session, barrier : Map[String, Int64]) -> CompactResult {
   for (writer, seq) in barrier.iter() {
+    // A negative entry would be written into the v2 snapshot, where no
+    // reader accepts it (G04-C): refuse it before anything changes.
+    if seq < 0L {
+      return CompactResult::Refused(
+        "compaction barrier must not be negative for " + writer,
+      )
+    }
     if self.synced_through_value(writer) < seq {
       return CompactResult::Refused(
         "compaction barrier not satisfied for " + writer + ": " + "\{seq}" +
@@ -375,9 +545,11 @@ pub fn Session::merge_board(self : Session, remote : Board) -> ReceiveResult {
   if remote.doc_id != self.board.doc_id {
     return ReceiveResult::Rejected(SnapshotError::WrongDocument(remote.doc_id))
   }
+  let watch = self.watch_reacquired([remote])
   let barrier = remote.compact_barrier()
   if !self.is_past_barrier(barrier) {
     self.reset_for_barrier(barrier, remote)
+    self.note_reacquired(watch)
     return ReceiveResult::Merged
   }
   self.board = Board::merge(self.board, remote)
@@ -385,6 +557,7 @@ pub fn Session::merge_board(self : Session, remote : Board) -> ReceiveResult {
   if hint > self.clock {
     self.clock = hint
   }
+  self.note_reacquired(watch)
   ReceiveResult::Merged
 }
 

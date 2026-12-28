@@ -38,11 +38,33 @@ numbers out of text.
 
 from __future__ import annotations
 
+import re
 import string
 
 # --------------------------------------------------------------------------
 # Shared helpers
 # --------------------------------------------------------------------------
+# The largest Int64.  The engine holds a clock, a sequence number, a dot or a
+# count in an Int64; Python integers are unbounded, so the models state the
+# engine's two rules about that edge themselves (G04-C):
+#
+# * a number read from text is a non-negative Int64 and nothing else — never
+#   negative, never past the largest, never "+12", " 12" or "1_000" (which
+#   `int()` alone would take) — and the replay answers the engine's own
+#   refusal code for it;
+# * a writer whose clock is at the largest Int64 has no later time: its
+#   writes are refused and change nothing, as the engine refuses them.  The
+#   engine also refuses one more tag when a writer's tag counter is at the
+#   largest Int64; that counter is the model's unbounded dot, and no fixed or
+#   seeded trace reaches it.
+INT64_MAX = 9223372036854775807
+_COUNT_RE = re.compile(r"\d{1,19}")
+
+
+def is_count(text: str) -> bool:
+    """True when `text` is a non-negative Int64 in decimal digits."""
+    return bool(_COUNT_RE.fullmatch(text)) and int(text) <= INT64_MAX
+
 
 LETTERS = string.ascii_lowercase
 

@@ -452,6 +452,9 @@ fn report(world : World, steps : Int, policy : Policy) -> Unit {
 }
 
 ///|
+/// A non-negative decimal integer that fits an `Int`, or `fallback`.  A
+/// number too large for an `Int` used to wrap around here (G04-C); it is the
+/// fallback now, like any other text that is not a number.
 fn parse_int(text : String, fallback : Int) -> Int {
   if text.length() == 0 {
     return fallback
@@ -464,7 +467,11 @@ fn parse_int(text : String, fallback : Int) -> Int {
     if d < 48 || d > 57 {
       return fallback
     }
-    value = value * 10 + (d.to_int() - 48)
+    let add = d.to_int() - 48
+    if value > (2147483647 - add) / 10 {
+      return fallback
+    }
+    value = value * 10 + add
     i = i + 1
   }
   value

@@ -8,14 +8,14 @@
 |---|---|---|
 | 四种状态型 CRDT、`Int64`、dot+墓碑、`(wall, counter, node)` 全序 | 全部实现 | `gcounter.mbt`、`pncounter.mbt`、`orset.mbt`、`lwwregister.mbt` |
 | `canonical` 确定性输出 + `cmd/main` + `cmd/replay` | 已实现，旧 replay 协议未破坏 | `canonical.mbt`；差分 harness 仍通过 |
-| 37 个测试（16 单元 + 10 属性 + 11 回归） | 77 个（43 单元 + 10 属性 + 24 回归） | `moon test` 77/77 |
+| 37 个测试（16 单元 + 10 属性 + 11 回归） | 132 个根套件（46 单元 + 10 属性 + 76 回归），另加 JS/Native 子包测试共 208 个 | `moon test` 132/132；entry 20/20；SDK 21/21；relay 13/13；stress 11/11；relayclient 11/11 |
 | 4 项 `moon bench` | 4 项 | `evidence/bench.log` |
 | 18,000+ 差分用例零分歧、失败自动缩减 | 保持 | `tools/regenerate_evidence.sh`；CI 跑 1,200 例子集 |
 | 故障注入与覆盖率门禁 | 保持，并新增同步与压缩故障注入 | `tools/fault_injection.py`、`tools/sync_fault_injection.py`、`tools/compaction_fault_injection.py`、`tools/coverage_report.py` |
 | 仅依赖标准库、不绑定传输/存储/前端 | 核心库仍无第三方依赖；同步协议与浏览器宿主为适配层与示例 | `moon.mod` 无第三方 import |
 | 多后端（wasm-gc / JS / native） | 实测通过 | `moon build`、`moon build --target js cmd/web`、`moon check --target native` |
 | GitHub Actions CI | 覆盖 check、build、test、bench、差分、故障注入 | `.github/workflows/ci.yml` |
-| 发布到 mooncakes.io | `kkkkikun/moonbit-crdt@0.1.0`；0.2.0 候选已备好发布材料 | registry 构建 `success`；CHANGELOG 0.2.0 节 |
+| 发布到 mooncakes.io | `kkkkikun/moonbit-crdt@0.1.0` 与 `@0.2.0` 均已发布 | registry 构建 `success`；GitHub Release `v0.2.0` |
 
 ## 二、三个预期使用场景的可运行证据
 
@@ -75,5 +75,5 @@ bash tools/build_web.sh && python3 -m http.server 8765 --directory web
 
 - 不做 Yjs 兼容富文本或序列 CRDT；不做 EG-Walker 操作日志；不做数据库行级同步（见 [ECOSYSTEM.md](ECOSYSTEM.md)）。
 - 浏览器宿主已接入增量同步；跨设备经 relay 同步已实现并验收（`tools/cross_device_smoke.cjs`，2026-12-11），尚未经真人试用。
-- 长期离线历史未压缩；列内无拖拽排序。
+- 列内无拖拽排序（按 `(列, 卡片 ID)` 稳定排序）。
 - 尚无外部试用与真实下游接入。

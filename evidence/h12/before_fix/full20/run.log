@@ -1,0 +1,26 @@
+[run 1/20] ok (15.9 s)  converge + offline + restart + passive + proto
+[run 2/20] ok (15.4 s)  converge + offline + restart + passive + proto
+[run 3/20] FAILED (45.8 s) at proto: page.waitForFunction: Timeout 30000ms exceeded.
+     scene kept in C:\Users\kikun\AppData\Local\Temp\g05tools\h12_diag_full20\failure-01
+[run 4/20] ok (17.8 s)  converge + offline + restart + passive + proto
+[run 5/20] ok (14.3 s)  converge + offline + restart + passive + proto
+[run 6/20] ok (14.2 s)  converge + offline + restart + passive + proto
+[run 7/20] ok (13.2 s)  converge + offline + restart + passive + proto
+[run 8/20] FAILED (47.9 s) at proto: page.waitForFunction: Timeout 30000ms exceeded.
+     scene kept in C:\Users\kikun\AppData\Local\Temp\g05tools\h12_diag_full20\failure-02
+[run 9/20] ok (15.8 s)  converge + offline + restart + passive + proto
+[run 10/20] ok (18.2 s)  converge + offline + restart + passive + proto
+[run 11/20] ok (14.8 s)  converge + offline + restart + passive + proto
+[run 12/20] ok (16.9 s)  converge + offline + restart + passive + proto
+[run 13/20] ok (15.7 s)  converge + offline + restart + passive + proto
+[run 14/20] FAILED (44.1 s) at proto: page.waitForFunction: Timeout 30000ms exceeded.
+     scene kept in C:\Users\kikun\AppData\Local\Temp\g05tools\h12_diag_full20\failure-03
+[run 15/20] ok (17.4 s)  converge + offline + restart + passive + proto
+[run 16/20] FAILED (45.6 s) at proto: page.waitForFunction: Timeout 30000ms exceeded.
+     scene kept in C:\Users\kikun\AppData\Local\Temp\g05tools\h12_diag_full20\failure-04
+[run 17/20] ok (13.8 s)  converge + offline + restart + passive + proto
+[run 18/20] ok (16.9 s)  converge + offline + restart + passive + proto
+[run 19/20] ok (16.7 s)  converge + offline + restart + passive + proto
+[run 20/20] ok (13.8 s)  converge + offline + restart + passive + proto
+[summary] full run: 20 run(s), 16 ok, 4 failed; total 434.3 s, per run 13.2–47.9 s
+[summary] first failure: run 3, scene in C:\Users\kikun\AppData\Local\Temp\g05tools\h12_diag_full20\failure-01

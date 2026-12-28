@@ -1,0 +1,40 @@
+moonboard-trace-v3
+doc	tombstone-returns
+start	A	0
+start	B	0
+create	A	X	todo
+push	A	m0
+apply	B	m0
+delete	A	A@1
+push	A	m1
+apply	B	m1
+expect-gone	B	A@1
+expect-tombstones	A	1
+expect-tombstones	B	1
+pull	B	A	m2
+answer	m2
+apply	B	m2
+certify	A	B
+compact	A
+expect-tombstones	A	0
+expect-gone	A	A@1
+push	B	m3
+apply	A	m3
+expect-tombstones	A	1
+expect-gone	A	A@1
+certify	B	A
+compact	B
+expect-tombstones	B	0
+push	B	m4
+apply	A	m4
+expect-tombstones	B	0
+expect-tombstones	A	1
+certify	A	B
+compact	A
+expect-tombstones	A	0
+push	A	m5
+apply	B	m5
+expect-tombstones	B	0
+expect-gone	A	A@1
+expect-gone	B	A@1
+expect-converged	A	B

@@ -1,0 +1,176 @@
+moonboard-trace-v3
+doc	recovery
+start	A	0
+start	B	0
+start	C	5
+create	A	Alpha	todo
+create	B	Beta	doing
+pull	B	A	m1
+answer	m1
+apply	B	m1
+expect-card	B	todo	A@1	Alpha	-
+pull	A	B	m2
+answer	m2
+apply	A	m2
+expect-card	A	doing	B@1	Beta	-
+start	E	0
+pull	E	B	m2b
+answer	m2b
+apply	E	m2b
+expect-card	E	doing	B@1	Beta	-
+expect-card	E	todo	A@1	Alpha	-
+expect-progress	E	B	1
+expect-progress	E	A	0
+rename	A	A@1	Alfa
+pull	B	A	m3
+answer	m3
+apply	B	m3
+expect-card	B	todo	A@1	Alfa	-
+expect-progress	B	A	2
+delete	B	A@1
+pull	A	B	m4
+answer	m4
+apply	A	m4
+expect-gone	A	A@1
+expect-tombstones	A	1
+save	A	s1
+create	A	Gamma	done
+expect-clock	A	4
+expect-card	A	done	A@4	Gamma	-
+restart	A
+expect-history	A	3
+expect-clock	A	4
+pull	B	A	m5
+answer	m5
+apply	B	m5
+expect-card	B	done	A@4	Gamma	-
+crash	A
+expect-history	A	0
+expect-clock	A	4
+pull	C	A	m6
+answer	m6
+apply	C	m6
+expect-card	C	done	A@4	Gamma	-
+expect-progress	C	A	4
+backup	A	b1
+delete	B	B@1
+push	B	m7
+apply	A	m7
+push	A	m8
+apply	C	m8
+rename	A	A@4	Gamma2
+push	A	m9
+apply	C	m9
+expect-card	C	done	A@4	Gamma2	-
+rollback	A	s1
+expect-card	A	doing	B@1	Beta	-
+expect-history	A	2
+expect-progress	A	A	3
+expect-progress	A	B	3
+push	C	m10
+apply	A	m10
+expect-card	A	done	A@4	Gamma2	-
+expect-gone	A	B@1
+expect-progress	A	A	6
+expect-clock	A	6
+expect-history	A	2
+pull	B	A	m11
+answer	m11
+apply	B	m11
+expect-progress	B	A	6
+start	D	0
+import	D	b1
+expect-card	D	doing	B@1	Beta	-
+expect-card	D	done	A@4	Gamma	-
+expect-clock	D	4
+expect-progress	D	A	0
+pull	D	A	m12
+answer	m12
+apply	D	m12
+expect-card	D	done	A@4	Gamma2	-
+expect-gone	D	B@1
+pull	D	B	m13
+answer	m13
+apply	D	m13
+expect-progress	D	B	6
+expect-progress	D	A	6
+create	D	Delta	todo
+expect-card	D	todo	D@7	Delta	-
+push	D	m14
+dup	m14	m15
+dup	m14	m16
+apply	A	m14
+apply	C	m15
+apply	B	m16
+expect-card	A	todo	D@7	Delta	-
+expect-progress	A	D	0
+pull	A	B	m17
+answer	m17
+apply	A	m17
+expect-progress	A	B	5
+pull	A	D	m17b
+answer	m17b
+apply	A	m17b
+expect-progress	A	D	7
+pull	B	D	m17c
+answer	m17c
+apply	B	m17c
+expect-progress	B	D	7
+certify	A	B
+certify	A	B	D@v1
+certify	A	B	D@unknown
+certify	A	B	D
+compact	A
+expect-tombstones	A	0
+expect-history	A	0
+rename	E	B@1	BetaOld
+create	E	Epsilon	todo
+expect-card	E	todo	E@3	Epsilon	-
+pull	E	A	m18
+answer	m18
+apply	E	m18
+expect-gone	E	B@1
+expect-dropped	E	1
+expect-card	E	todo	E@3	Epsilon	-
+expect-card	E	done	A@4	Gamma2	-
+expect-progress	E	A	7
+expect-progress	E	B	5
+expect-progress	E	E	3
+trim	B	4
+expect-history	B	1
+pull	C	B	m19
+answer	m19
+apply	C	m19
+expect-card	C	todo	D@7	Delta	-
+forget	C
+expect-history	C	0
+pull	C	A	m20
+answer	m20
+apply	C	m20
+trim	B	5
+expect-history	B	0
+pull	C	B	m21
+answer	m21
+apply	C	m21
+pull	B	A	m21b
+answer	m21b
+apply	B	m21b
+pull	D	A	m22
+answer	m22
+apply	D	m22
+pull	A	E	m23
+answer	m23
+apply	A	m23
+pull	C	E	m24
+answer	m24
+apply	C	m24
+pull	B	E	m25
+answer	m25
+apply	B	m25
+pull	D	E	m26
+answer	m26
+apply	D	m26
+pull	E	D	m27
+answer	m27
+apply	E	m27
+expect-converged	A	B	C	D	E

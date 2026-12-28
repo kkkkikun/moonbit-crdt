@@ -1,0 +1,63 @@
+# Generator stall found by the long layer (G05, 2026-12-22)
+#
+# The first "3 replicas x 120,000 steps" long trajectory passed (engine and
+# model agreed) but its measurements showed only 4,425 local writes in
+# 124,330 events.  A probe of the generator showed why: after about step
+# 13,000 every device was waiting for a clock above the highest number it
+# had ever issued, and no clock can rise unless some device writes.  The
+# trajectory was dead from then on; it was discarded and not reported.
+#
+# BEFORE the fix -- generator of that moment (a rolled-back device stayed
+# "frozen" until a later full resync found its clock high enough), seed
+# 20267221, 3 replicas, 24,000 steps, sampled every 2,000 steps.  "frozen"
+# lists the devices not allowed to write, "floor" the highest number each
+# device ever issued, "ops" the local writes so far; "..." stands for the
+# tombstone and live-card counts of each device, left out here.
+#
+nodes=3 steps=24000 seed=20267221 tallies={'local_steps': 8678, 'local_writes': 4420, 'no_writer_frozen': 4258, 'no_writer_clock': 0}
+stats: {'local_ops': 4420, 'creates': 1235, 'deletes': 1182, 'edits': 1588, 'rollbacks': 114, 'rollback_skipped': 126, 'compactions': 1551, 'certified': 1802, 'certify_refused': 513}
+{'step': 1999, 'frozen': [], 'mesh': [], 'offline': ['B'], 'clock': {'A': 295, 'B': 292, 'C': 292}, 'floor': {'A': 203, 'C': 265, 'B': 282}, 'ops': 677, ...}
+{'step': 3999, 'frozen': ['C'], 'mesh': [], 'offline': [], 'clock': {'A': 567, 'B': 572, 'C': 565}, 'floor': {'A': 554, 'C': 557, 'B': 509}, 'ops': 1235, ...}
+{'step': 5999, 'frozen': [], 'mesh': [], 'offline': [], 'clock': {'A': 1032, 'B': 1034, 'C': 1032}, 'floor': {'A': 986, 'C': 988, 'B': 936}, 'ops': 2031, ...}
+{'step': 7999, 'frozen': [], 'mesh': [], 'offline': [], 'clock': {'A': 1316, 'B': 1315, 'C': 1322}, 'floor': {'A': 1282, 'C': 1304, 'B': 1298}, 'ops': 2702, ...}
+{'step': 9999, 'frozen': [], 'mesh': [], 'offline': [], 'clock': {'A': 1614, 'B': 1612, 'C': 1618}, 'floor': {'A': 1606, 'C': 1609, 'B': 1598}, 'ops': 3375, ...}
+{'step': 11999, 'frozen': [], 'mesh': [], 'offline': [], 'clock': {'A': 1907, 'B': 1909, 'C': 1911}, 'floor': {'A': 1882, 'C': 1816, 'B': 1895}, 'ops': 4026, ...}
+{'step': 13999, 'frozen': ['A', 'B', 'C'], 'mesh': [], 'offline': [], 'clock': {'A': 2090, 'B': 2090, 'C': 2090}, 'floor': {'A': 2094, 'C': 2090, 'B': 2091}, 'ops': 4420, ...}
+{'step': 15999, 'frozen': ['A', 'B', 'C'], 'mesh': [], 'offline': [], 'clock': {'A': 2090, 'B': 2090, 'C': 2090}, 'floor': {'A': 2094, 'C': 2090, 'B': 2091}, 'ops': 4420, ...}
+{'step': 17999, 'frozen': ['A', 'B', 'C'], 'mesh': [], 'offline': [], 'clock': {'A': 2090, 'B': 2090, 'C': 2090}, 'floor': {'A': 2094, 'C': 2090, 'B': 2091}, 'ops': 4420, ...}
+{'step': 19999, 'frozen': ['A', 'B', 'C'], 'mesh': [], 'offline': [], 'clock': {'A': 2090, 'B': 2090, 'C': 2090}, 'floor': {'A': 2094, 'C': 2090, 'B': 2091}, 'ops': 4420, ...}
+{'step': 21999, 'frozen': ['A', 'B', 'C'], 'mesh': [], 'offline': [], 'clock': {'A': 2090, 'B': 2090, 'C': 2090}, 'floor': {'A': 2094, 'C': 2090, 'B': 2091}, 'ops': 4420, ...}
+{'step': 23999, 'frozen': ['A', 'B', 'C'], 'mesh': [], 'offline': [], 'clock': {'A': 2090, 'B': 2090, 'C': 2090}, 'floor': {'A': 2094, 'C': 2090, 'B': 2091}, 'ops': 4420, ...}
+#
+# (In the 120,000-step trajectory the same state was reached at about step
+# 13,000: local_ops 4,425, creates 1,266 for the whole run, i.e. nothing
+# after that point.  It is the rule of RFC 5.5, second boundary, followed to
+# the letter: the lost operations of each device left no trace in any board,
+# so only another device's writes could raise its clock.)
+#
+# AFTER the fixes (tools/joint_diff.py: a rolled-back device is released as
+# soon as its resync is complete and its clock is past its floor, checked
+# whenever a write is picked; the host never rolls back the last device
+# that can still write; devices waiting at the same time are taken in fleet
+# order, so the seed gives this trace in any process).  Same seed, same
+# length, same independent schedule:
+#
+#   python3 tools/joint_progress.py 3 24000 20267221 0 2000
+#
+# 10,416 local writes up to the last step, 171 rollbacks.  (The probe ran
+# while the final batch was using every core, so its per-step times are not
+# comparable with the unloaded machine.)
+step=  1999 t=    4.4s creates=207 deletes=124 rollbacks=21 skipped=2 campaigns=0 tombstones=9..37 live=92..93 lines=2617 pending=4
+step=  3999 t=   12.4s creates=493 deletes=394 rollbacks=30 skipped=13 campaigns=0 tombstones=37..195 live=112..131 lines=5035 pending=0
+step=  5999 t=   29.8s creates=727 deletes=651 rollbacks=46 skipped=16 campaigns=0 tombstones=81..81 live=127..127 lines=7589 pending=0
+step=  7999 t=   38.2s creates=981 deletes=936 rollbacks=54 skipped=19 campaigns=0 tombstones=68..143 live=118..122 lines=10003 pending=0
+step=  9999 t=   52.9s creates=1254 deletes=1231 rollbacks=66 skipped=21 campaigns=0 tombstones=24..109 live=120..121 lines=12515 pending=9
+step= 11999 t=   65.1s creates=1440 deletes=1432 rollbacks=83 skipped=22 campaigns=0 tombstones=83..215 live=124..125 lines=15092 pending=8
+step= 13999 t=   79.0s creates=1641 deletes=1643 rollbacks=103 skipped=25 campaigns=0 tombstones=73..311 live=119..127 lines=17821 pending=0
+step= 15999 t=   98.7s creates=1966 deletes=1990 rollbacks=107 skipped=43 campaigns=0 tombstones=102..399 live=118..122 lines=20122 pending=4
+step= 17999 t=  118.7s creates=2206 deletes=2239 rollbacks=123 skipped=47 campaigns=0 tombstones=80..203 live=122..125 lines=22646 pending=9
+step= 19999 t=  137.4s creates=2445 deletes=2495 rollbacks=138 skipped=47 campaigns=0 tombstones=304..305 live=120..121 lines=25233 pending=4
+step= 21999 t=  155.7s creates=2654 deletes=2704 rollbacks=160 skipped=47 campaigns=0 tombstones=158..175 live=122..126 lines=27894 pending=4
+step= 23999 t=  169.5s creates=2949 deletes=3020 rollbacks=171 skipped=51 campaigns=0 tombstones=281..398 live=121..124 lines=30343 pending=0
+step= 24000 t=  169.9s creates=2950 deletes=3020 rollbacks=171 skipped=51 campaigns=0 tombstones=417..417 live=128..128 lines=30392 pending=0
+done: lines=30392 wall=169.9s local_ops=10416 creates=2950 deletes=3020 edits=3393 rollbacks=171 rollback_skipped=51 campaigns=0 campaign_compactions=0 import_compactions=0 certified=1846 certify_refused=534 compactions=1581 max_tombstones_any=637 offline_periods=338 convergence_phases=7

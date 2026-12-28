@@ -28,7 +28,7 @@ import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
-from reference_crdt import LWWRegister, ORSet, sort_key  # noqa: E402
+from reference_crdt import INT64_MAX, LWWRegister, ORSet, is_count, sort_key  # noqa: E402
 
 TRACE_VERSION = "moonboard-trace-v1"
 
@@ -100,8 +100,14 @@ class Session:
         self.node = node
         self.clock = max(clock, self.board.hint)
 
-    def reserve(self) -> int:
-        nxt = max(self.clock, self.board.hint) + 1
+    def reserve(self) -> int | None:
+        # The next time, or `None` when this writer has none left (G04-C):
+        # at the largest Int64 the engine refuses the write and nothing
+        # changes.
+        base = max(self.clock, self.board.hint)
+        if base >= INT64_MAX:
+            return None
+        nxt = base + 1
         self.clock = nxt
         self.board.hint = nxt
         return nxt
@@ -119,40 +125,45 @@ class Session:
         cards[card_id] = card
         self.board.cards = cards
 
-    def create(self, title: str, column: str) -> None:
+    def create(self, title: str, column: str) -> bool:
         time = self.reserve()
+        if time is None:
+            return False
         card_id = f"{self.node}@{time}"
         self._replace(card_id, Card.new(self.node, title, column, time))
+        return True
 
     def rename(self, card_id: str, title: str) -> bool:
         card = self.card(card_id)
-        if card is None:
+        time = self.reserve() if card is not None else None
+        if card is None or time is None:
             return False
-        title_reg = card.title.set(self.node, "title", title, self.reserve(), 0)
+        title_reg = card.title.set(self.node, "title", title, time, 0)
         self._replace(card_id, Card(title_reg, card.column, card.tags))
         return True
 
     def move(self, card_id: str, column: str) -> bool:
         card = self.card(card_id)
-        if card is None:
+        time = self.reserve() if card is not None else None
+        if card is None or time is None:
             return False
-        column_reg = card.column.set(self.node, "column", column, self.reserve(), 0)
+        column_reg = card.column.set(self.node, "column", column, time, 0)
         self._replace(card_id, Card(card.title, column_reg, card.tags))
         return True
 
     def add_tag(self, card_id: str, tag: str) -> bool:
         card = self.card(card_id)
-        if card is None:
+        time = self.reserve() if card is not None else None
+        if card is None or time is None:
             return False
-        self.reserve()
         self._replace(card_id, Card(card.title, card.column, card.tags.add(self.node, tag)))
         return True
 
     def remove_tag(self, card_id: str, tag: str) -> bool:
         card = self.card(card_id)
-        if card is None:
+        time = self.reserve() if card is not None else None
+        if card is None or time is None:
             return False
-        self.reserve()
         self._replace(card_id, Card(card.title, card.column, card.tags.remove(tag)))
         return True
 
@@ -161,7 +172,8 @@ class Session:
             return True
         if card_id not in self.board.cards:
             return False
-        self.reserve()
+        if self.reserve() is None:
+            return False
         self.board.deleted.add(card_id)
         return True
 
@@ -206,11 +218,11 @@ def replay_trace(text: str) -> str:
             node = parts[1]
             if node in sessions:
                 return _fail(index, "duplicate-node")
-            try:
-                clock = int(parts[2])
-            except ValueError:
+            # A clock is a non-negative Int64, as the engine reads one
+            # (G04-C); `int()` alone would also take "-1" or " 12".
+            if not is_count(parts[2]):
                 return _fail(index, "bad-clock")
-            sessions[node] = Session(doc, node, clock)
+            sessions[node] = Session(doc, node, int(parts[2]))
             order.append(node)
         elif verb == "create":
             if len(parts) != 4:
@@ -218,7 +230,8 @@ def replay_trace(text: str) -> str:
             session = sessions.get(parts[1])
             if session is None:
                 return _fail(index, "unknown-node")
-            session.create(parts[2], parts[3])
+            if not session.create(parts[2], parts[3]):
+                return _fail(index, "op-rejected")
         elif verb in ("rename", "move", "tag", "untag"):
             if len(parts) != 4:
                 return _fail(index, "bad-arity")

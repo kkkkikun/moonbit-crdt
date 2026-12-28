@@ -116,15 +116,24 @@ test "S1-4: a seeded history block restores incremental answers" {
 }
 
 ///|
-test "S1-4: without a seeded history the answer falls back to a snapshot" {
+test "S1-4: without a seeded history a peer behind the saved clock falls back to a snapshot" {
   let a = entry_session("web-a")
   let _ = a.create_card("First", "todo")
+  let _ = a.create_card("Second", "todo")
   let b = entry_session("web-b")
-  @entry.seed_progress(b, @entry.progress_text(a))
+  // B has applied the first change only.
+  @entry.seed_progress(b, "progress web-a 1\n")
   let restored = entry_restored(a)
   let reply = @entry.sync_answer(restored, @entry.sync_request(b))
   assert_true(reply.contains("fallback 1"))
   assert_true(reply.contains("snapshot "))
+  // A peer that has applied everything up to the saved clock already has
+  // every change the lost log held: it keeps the incremental path (G05).
+  let caught_up = entry_session("web-c")
+  @entry.seed_progress(caught_up, @entry.progress_text(a))
+  let empty = @entry.sync_answer(restored, @entry.sync_request(caught_up))
+  assert_true(empty.contains("fallback 0"))
+  assert_true(!empty.contains("snapshot "))
   // A malformed payload is ignored and the history stays empty.
   @entry.seed_history(restored, "not-a-log")
   let again = @entry.sync_answer(restored, @entry.sync_request(b))

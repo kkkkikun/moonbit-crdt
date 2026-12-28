@@ -235,34 +235,34 @@ fn split_fields(line : String) -> Array[String] {
 }
 
 ///|
+/// A non-negative decimal integer that fits an `Int64`, or `None` for
+/// anything else: a minus sign, a value beyond `9223372036854775807`, another
+/// character or an empty text.  Until G04-C the digits accumulated with
+/// wrap-around, so 2^63 read as the negative minimum and 2^64 + 1 as 1.
+/// Every number in the snapshot, local-record, change-log and sync formats
+/// is a time, a sequence number or a count, so one strict parser covers them
+/// all and each caller reports the malformed text through its own error.
 fn parse_i64(s : String) -> Int64? {
   let units = s.code_units()
   if units.length() == 0 {
     return None
   }
   let mut i = 0
-  let mut negative = false
-  if units[0] == 45 {
-    negative = true
-    i = 1
-  }
-  if i >= units.length() {
-    return None
-  }
   let mut value = 0L
   while i < units.length() {
     let d = units[i]
     if d < 48 || d > 57 {
       return None
     }
+    // `value * 10 + digit` must stay within Int64: refuse the digit that
+    // would carry past the maximum instead of letting it wrap.
+    if value > (9223372036854775807L - (d.to_int64() - 48L)) / 10L {
+      return None
+    }
     value = value * 10L + (d.to_int64() - 48L)
     i = i + 1
   }
-  if negative {
-    Some(-value)
-  } else {
-    Some(value)
-  }
+  Some(value)
 }
 
 ///|

@@ -1,0 +1,25 @@
+# G04-C — the relay client (cmd/relayclient --record <file>) on a record file whose clock line is
+# replaced by 9223372036854775808 after a first, normal run.  2026-12-25 09:12:49 +0800
+
+=== before_fix (/tmp/g04c-base, 5b20de0)
+--- first run: add, quit (writes the record file)
+relay client cli-1798161169926 -> ws://127.0.0.1:8090/ws (room web-board)
+todo	cli-1798161169926@1	Card 1	
+--- record clock line seeded to: clock 9223372036854775808
+--- second run on that file: add, quit
+relay client cli-1798161169926 -> ws://127.0.0.1:8090/ws (room web-board)
+todo	cli-1798161169926@1	Card 1	
+todo	cli-1798161169926@2	Card 2	
+--- clock line afterwards: clock 2
+--- record file unchanged: NO (overwritten)
+
+=== after_fix (/home/kikun/Competition/moonbit-crdt, 5b20de0 + uncommitted G04-C changes)
+--- first run: add, quit (writes the record file)
+relay client cli-1798161434617 -> ws://127.0.0.1:8090/ws (room web-board)
+todo	cli-1798161434617@1	Card 1	
+--- record clock line seeded to: clock 9223372036854775808
+--- second run on that file: add, quit
+relay client: the record file /tmp/g04c_relay_after_fix.txt cannot be read: undecodable record (snapshot is truncated or malformed)
+relay client: it was left as it is, nothing was saved over it
+--- clock line afterwards: clock 9223372036854775808
+--- record file unchanged: yes

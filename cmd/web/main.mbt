@@ -31,6 +31,17 @@
 /// decides when to call them.  `moonSyncApply` answers with an envelope whose
 /// first line is `ok` or `error <reason>`, so a rejected reply can never be
 /// mistaken for a successful one.
+///
+/// G04 registers the certified-compaction entry points next to them
+/// (`moonDeviceReport`, `moonSnapshotV2`, `moonDiagnostics`, `moonCandidate`,
+/// `moonCertify`, `moonCertifyAndCompact`, `moonCompact`, `moonTrimHistory`,
+/// `moonImportSnapshot`, `moonSyncAnswerFor`, `moonSyncApplyReport`).  They
+/// are the text contract of `cmd/web/entry/compact.mbt` over the stored
+/// triple; the 0.2.0 names keep their envelopes.  The host — never the
+/// engine — supplies the roster of device reports a certification needs, and
+/// picks the reply version by the capability it verified for the requester.
+/// `moonCertifyAndCompact` (G04-A) is the one the panel compacts with: it
+/// certifies the roster and applies the certified barrier in the same call.
 
 const DOC_ID : String = "web-board"
 
@@ -129,6 +140,46 @@ extern "js" fn register_sync_seen(
   #| function(f) { globalThis.moonSyncSeen = f; }
 
 ///|
+/// G04: the certified-compaction entry points.  Registered as separate
+/// globals so the 0.2.0 names above are untouched.
+extern "js" fn register_compaction(
+  device_report : (String, String, String, String) -> String,
+  snapshot_v2 : (String, String) -> String,
+  diagnostics : (String, String, String, String) -> String,
+  candidate : (String, String, String) -> String,
+  certify : (String, String, String, String) -> String,
+  certify_and_compact : (String, String, String, String, String) -> String,
+  compact : (String, String, String, String, String) -> String,
+  trim_history : (String, String, String, String, String) -> String,
+  import_snapshot : (String, String, String, String, String) -> String,
+  sync_answer_for : (String, String, String, String, String, Bool) -> String,
+  sync_apply_report : (String, String, String, String, String) -> String,
+) -> Unit =
+  #| function(deviceReport, snapshotV2, diagnostics, candidate, certify, certifyAndCompact, compact, trimHistory, importSnapshot, syncAnswerFor, syncApplyReport) {
+  #|   globalThis.moonDeviceReport = deviceReport;
+  #|   globalThis.moonSnapshotV2 = snapshotV2;
+  #|   globalThis.moonDiagnostics = diagnostics;
+  #|   globalThis.moonCandidate = candidate;
+  #|   globalThis.moonCertify = certify;
+  #|   globalThis.moonCertifyAndCompact = certifyAndCompact;
+  #|   globalThis.moonCompact = compact;
+  #|   globalThis.moonTrimHistory = trimHistory;
+  #|   globalThis.moonImportSnapshot = importSnapshot;
+  #|   globalThis.moonSyncAnswerFor = syncAnswerFor;
+  #|   globalThis.moonSyncApplyReport = syncApplyReport;
+  #| }
+
+///|
+/// The adapter capability a label names; anything else is "unknown", which
+/// makes the host answer with the v1 reply.
+fn capability(label : String) -> @moonbit-crdt.AdapterCapability {
+  match @entry.capability_of(label) {
+    Some(found) => found
+    None => @moonbit-crdt.CompactionCapabilityUnknown
+  }
+}
+
+///|
 fn choose_writer() -> String {
   let injected = query_param("writer")
   if injected != "" {
@@ -162,27 +213,79 @@ fn session_from(record : String, fallback_writer : String) -> @moonbit-crdt.Sess
 }
 
 ///|
+/// Why the host must leave `record` as it is: empty when there is nothing to
+/// object to — the record decodes, or there is none yet — and otherwise what
+/// is wrong with it.  A stored record that does not decode is never replaced
+/// by a fresh board (G04-C): every operation whose result the host stores
+/// answers with this reason instead, and the read-only ones say so too
+/// rather than describe an empty board.
+fn record_refusal(record : String) -> String {
+  if record == "" {
+    return ""
+  }
+  match @moonbit-crdt.decode_local(record) {
+    @moonbit-crdt.LocalResult::Restored(_) => ""
+    @moonbit-crdt.LocalResult::LocalFailed(e) =>
+      "undecodable record (" + e.message() + ")"
+  }
+}
+
+///|
+/// The stored record as a session, for an operation whose result the host
+/// stores — or the reason the record must be left alone.
+fn stored_session(
+  record : String,
+  fallback_writer : String,
+) -> Result[@moonbit-crdt.Session, String] {
+  let refusal = record_refusal(record)
+  if refusal != "" {
+    return Err(refusal)
+  }
+  Ok(session_from(record, fallback_writer))
+}
+
+///|
 fn render(session : @moonbit-crdt.Session) -> Unit {
   set_text("writer", session.writer())
   set_text("view", session.view().render())
 }
 
 ///|
-fn apply_op(session : @moonbit-crdt.Session, op : Int) -> Unit {
+/// One local operation, through the checked writes (G04-C): a writer with no
+/// number left is refused by name instead of being skipped silently, and a
+/// board without a card leaves nothing to do.
+fn apply_op(
+  session : @moonbit-crdt.Session,
+  op : Int,
+) -> Result[Unit, @moonbit-crdt.WriteRefusal] {
   if op == 0 {
     let next = session.view().length() + 1
-    let _ = session.create_card("Card \{next}", "todo")
+    match session.try_create_card("Card \{next}", "todo") {
+      Ok(_) => Ok(())
+      Err(refusal) => Err(refusal)
+    }
   } else if op == 1 {
     let cards = session.view().cards()
     if cards.length() > 0 {
-      let _ = session.rename_card(cards[0].id(), "Renamed")
+      return session.try_rename_card(cards[0].id(), "Renamed")
     }
+    Ok(())
   } else if op == 2 {
     let cards = session.view().cards()
     if cards.length() > 0 {
       let next_column = if cards[0].column() == "doing" { "todo" } else { "doing" }
-      let _ = session.move_card(cards[0].id(), next_column)
+      return session.try_move_card(cards[0].id(), next_column)
     }
+    Ok(())
+  } else if op == 3 {
+    // G04: delete the first card, so the compaction panel has a tombstone.
+    let cards = session.view().cards()
+    if cards.length() > 0 {
+      return session.try_delete_card(cards[0].id())
+    }
+    Ok(())
+  } else {
+    Ok(())
   }
 }
 
@@ -190,6 +293,10 @@ fn apply_op(session : @moonbit-crdt.Session, op : Int) -> Unit {
 /// Applies one local operation and returns the state envelope the host
 /// stores: progress, the retained change log, and the local record.  The
 /// envelope matches `moonSyncApply`'s so one host-side parser serves both.
+///
+/// `error <reason>` alone — the writer has no number left, or the stored
+/// record does not decode — means the host keeps every stored byte as it
+/// was (G04-C).
 fn mutate_state(
   record : String,
   fallback_writer : String,
@@ -197,18 +304,37 @@ fn mutate_state(
   history : String,
   op : Int,
 ) -> String {
-  let session = session_from(record, fallback_writer)
+  let session = match stored_session(record, fallback_writer) {
+    Ok(session) => session
+    Err(refusal) => return "error " + refusal + "\n"
+  }
   @entry.seed_progress(session, progress)
   @entry.seed_history(session, history)
-  apply_op(session, op)
-  "ok\n" +
-    @entry.progress_text(session) +
-    "history " + @entry.history_payload(session) + "\n" +
-    "record\n" + session.save_local()
+  match apply_op(session, op) {
+    Ok(_) =>
+      "ok\n" +
+      @entry.progress_text(session) +
+      "history " + @entry.history_payload(session) + "\n" +
+      "record\n" + session.save_local()
+    Err(refusal) => "error " + refusal.message() + "\n"
+  }
 }
 
 ///|
 fn render_record(record : String, fallback_writer : String, saved : Bool) -> Unit {
+  // G04-C: a stored record that does not decode is said so where the user
+  // looks for the state of the board — it is not shown as an empty board.
+  let refusal = record_refusal(record)
+  if refusal != "" {
+    set_text("writer", session_from(record, fallback_writer).writer())
+    set_text("view", "")
+    set_text(
+      "status",
+      "the stored record cannot be read: " + refusal +
+      "; it has been left as it is, nothing was written over it",
+    )
+    return
+  }
   let session = session_from(record, fallback_writer)
   render(session)
   if saved {
@@ -230,29 +356,50 @@ fn writer_of(record : String, fallback_writer : String) -> String {
 }
 
 ///|
+/// The v1 exchange snapshot; empty for a stored record that does not decode,
+/// so that nothing is handed out as a backup of an empty board (G04-C).
 fn snapshot_of(record : String, fallback_writer : String) -> String {
-  session_from(record, fallback_writer).export_snapshot()
+  match stored_session(record, fallback_writer) {
+    Ok(session) => session.export_snapshot()
+    Err(_) => ""
+  }
 }
 
 ///|
+/// The 0.2.0 merge of a snapshot into the stored record, returned as the
+/// record to store.  A stored record that does not decode is returned as it
+/// is: this function has no way to say why, so it says nothing and changes
+/// nothing (G04-C).  The host page merges through `moonSyncApply` instead.
 fn merge_records(record : String, fallback_writer : String, remote : String) -> String {
-  let session = session_from(record, fallback_writer)
-  let _ = session.receive_snapshot(remote)
-  session.save_local()
+  match stored_session(record, fallback_writer) {
+    Ok(session) => {
+      let _ = session.receive_snapshot(remote)
+      session.save_local()
+    }
+    Err(_) => record
+  }
 }
 
 ///|
+/// The sync request; empty for a stored record that does not decode — there
+/// is nothing to ask with, and the host sends nothing (G04-C).
 fn sync_request_of(
   record : String,
   fallback_writer : String,
   progress : String,
 ) -> String {
-  let session = session_from(record, fallback_writer)
-  @entry.seed_progress(session, progress)
-  @entry.sync_request(session)
+  match stored_session(record, fallback_writer) {
+    Ok(session) => {
+      @entry.seed_progress(session, progress)
+      @entry.sync_request(session)
+    }
+    Err(_) => ""
+  }
 }
 
 ///|
+/// The 0.2.0 answer; empty for a stored record that does not decode, so that
+/// a fresh empty board never answers a peer (G04-C).
 fn sync_answer_of(
   record : String,
   fallback_writer : String,
@@ -260,10 +407,14 @@ fn sync_answer_of(
   progress : String,
   history : String,
 ) -> String {
-  let session = session_from(record, fallback_writer)
-  @entry.seed_progress(session, progress)
-  @entry.seed_history(session, history)
-  @entry.sync_answer(session, request)
+  match stored_session(record, fallback_writer) {
+    Ok(session) => {
+      @entry.seed_progress(session, progress)
+      @entry.seed_history(session, history)
+      @entry.sync_answer(session, request)
+    }
+    Err(_) => ""
+  }
 }
 
 ///|
@@ -287,7 +438,10 @@ fn sync_apply_of(
   reply : String,
   progress : String,
 ) -> String {
-  let session = session_from(record, fallback_writer)
+  let session = match stored_session(record, fallback_writer) {
+    Ok(session) => session
+    Err(refusal) => return "error " + refusal + "\n"
+  }
   @entry.seed_progress(session, progress)
   match @entry.sync_apply(session, reply) {
     @entry.ApplyOutcome::Applied(next) =>
@@ -306,6 +460,279 @@ fn sync_seen_of(
   let session = session_from(record, fallback_writer)
   @entry.seed_progress(session, progress)
   "\{@entry.sync_seen(session, writer)}"
+}
+
+///|
+/// G04: this device's report for the operator; `error <reason>` for a stored
+/// record that does not decode, like the panel's other readings (G04-C).
+fn device_report_of(
+  record : String,
+  fallback_writer : String,
+  progress : String,
+  adapter : String,
+) -> String {
+  let session = match stored_session(record, fallback_writer) {
+    Ok(session) => session
+    Err(refusal) => return "error " + refusal + "\n"
+  }
+  @entry.seed_progress(session, progress)
+  @entry.device_report(session, capability(adapter))
+}
+
+///|
+/// G04: the v2 exchange snapshot (barrier and tombstone writers included);
+/// empty for a stored record that does not decode, as `snapshot_of`.
+fn snapshot_v2_of(record : String, fallback_writer : String) -> String {
+  match stored_session(record, fallback_writer) {
+    Ok(session) => session.export_snapshot_v2()
+    Err(_) => ""
+  }
+}
+
+///|
+/// G04: writer, clock, tombstone and history counts, progress and barrier —
+/// or `error <reason>` for a stored record that does not decode (G04-C).
+fn diagnostics_of(
+  record : String,
+  fallback_writer : String,
+  progress : String,
+  history : String,
+) -> String {
+  let session = match stored_session(record, fallback_writer) {
+    Ok(session) => session
+    Err(refusal) => return "error " + refusal + "\n"
+  }
+  @entry.seed_progress(session, progress)
+  @entry.seed_history(session, history)
+  @entry.diagnostics_text(session)
+}
+
+///|
+/// G04: the barrier this replica may assume, as `barrier` lines — or
+/// `error <reason>` for a stored record that does not decode (G04-C).
+fn candidate_of(
+  record : String,
+  fallback_writer : String,
+  progress : String,
+) -> String {
+  let session = match stored_session(record, fallback_writer) {
+    Ok(session) => session
+    Err(refusal) => return "error " + refusal + "\n"
+  }
+  @entry.seed_progress(session, progress)
+  @entry.candidate_text(session)
+}
+
+///|
+/// G04: `authorized` plus barrier lines, or `refused <reason>`.  Read-only.
+/// A stored record that does not decode is refused by name (G04-C).
+fn certify_of(
+  record : String,
+  fallback_writer : String,
+  progress : String,
+  roster : String,
+) -> String {
+  let session = match stored_session(record, fallback_writer) {
+    Ok(session) => session
+    Err(refusal) => return "refused " + refusal + "\n"
+  }
+  @entry.seed_progress(session, progress)
+  @entry.certify(session, roster)
+}
+
+///|
+/// G04-A: certify the roster and compact under the certified barrier in the
+/// same operation, on the stored state as it is given.  The success envelope
+/// is the 0.2.0 mutation grammar with `report` and then the `barrier` lines
+/// right after `ok`; `refused <reason>` leaves the stored triple as it was
+/// — also for a stored record that does not decode (G04-C).
+fn certify_and_compact_of(
+  record : String,
+  fallback_writer : String,
+  progress : String,
+  history : String,
+  roster : String,
+) -> String {
+  let session = match stored_session(record, fallback_writer) {
+    Ok(session) => session
+    Err(refusal) => return "refused " + refusal + "\n"
+  }
+  @entry.seed_progress(session, progress)
+  @entry.seed_history(session, history)
+  match @entry.certify_and_compact(session, roster) {
+    @entry.HostCertifyCompact::HostCertifiedCompaction(barrier, tombstones, log_entries) =>
+      "ok\nreport tombstones \{tombstones} log_entries \{log_entries}\n" +
+      (if barrier.length() > 0 {
+        barrier + "\n"
+      } else {
+        ""
+      }) +
+      @entry.progress_text(session) +
+      "history " + @entry.history_payload(session) + "\n" +
+      "record\n" + session.save_local()
+    @entry.HostCertifyCompact::HostCertifyRefused(reason) => "refused " + reason + "\n"
+  }
+}
+
+///|
+/// The mutation envelope with a `report` line right after `ok` — the 0.2.0
+/// grammar with one addition the host's parser reads explicitly.
+fn report_envelope(
+  tombstones : Int,
+  log_entries : Int,
+  session : @moonbit-crdt.Session,
+) -> String {
+  "ok\nreport tombstones \{tombstones} log_entries \{log_entries}\n" +
+  @entry.progress_text(session) +
+  "history " + @entry.history_payload(session) + "\n" +
+  "record\n" + session.save_local()
+}
+
+///|
+/// G04: the trusted primitive — compact under a barrier the host certified
+/// elsewhere.  A refusal is `error <reason>` and the stored triple must stay
+/// as it was.  The panel compacts through `certify_and_compact_of`, which
+/// certifies again on the state as it is now.
+fn compact_of(
+  record : String,
+  fallback_writer : String,
+  progress : String,
+  history : String,
+  barrier_text : String,
+) -> String {
+  let session = match stored_session(record, fallback_writer) {
+    Ok(session) => session
+    Err(refusal) => return "error " + refusal + "\n"
+  }
+  @entry.seed_progress(session, progress)
+  @entry.seed_history(session, history)
+  match @entry.compact(session, barrier_text) {
+    @entry.HostCompact::HostCompacted(tombstones, log_entries) =>
+      report_envelope(tombstones, log_entries, session)
+    @entry.HostCompact::HostRefused(reason) => "error " + reason + "\n"
+  }
+}
+
+///|
+/// G04: trim the retained change log to a floor the peers confirmed.
+fn trim_history_of(
+  record : String,
+  fallback_writer : String,
+  progress : String,
+  history : String,
+  floor_text : String,
+) -> String {
+  let session = match stored_session(record, fallback_writer) {
+    Ok(session) => session
+    Err(refusal) => return "error " + refusal + "\n"
+  }
+  @entry.seed_progress(session, progress)
+  @entry.seed_history(session, history)
+  match @entry.trim(session, floor_text) {
+    @entry.HostTrim::HostTrimmed(dropped) =>
+      report_envelope(0, dropped, session)
+    @entry.HostTrim::HostTrimRefused(reason) => "error " + reason + "\n"
+  }
+}
+
+///|
+/// G04: merge an exchangeable snapshot — how a new device starts from a
+/// backup while keeping its own identity.  The envelope adds `dropped <n>`
+/// after `ok`.
+fn import_snapshot_of(
+  record : String,
+  fallback_writer : String,
+  progress : String,
+  history : String,
+  remote : String,
+) -> String {
+  let session = match stored_session(record, fallback_writer) {
+    Ok(session) => session
+    Err(refusal) => return "error " + refusal + "\n"
+  }
+  @entry.seed_progress(session, progress)
+  @entry.seed_history(session, history)
+  match session.receive_snapshot(remote) {
+    @moonbit-crdt.ReceiveResult::Merged =>
+      "ok\ndropped \{session.reset_dropped_edits()}\n" +
+      @entry.progress_text(session) +
+      "history " + @entry.history_payload(session) + "\n" +
+      "record\n" + session.save_local()
+    @moonbit-crdt.ReceiveResult::Rejected(e) => "error " + e.message() + "\n"
+  }
+}
+
+///|
+/// G04: answer with the version the requester's adapter can apply; empty for
+/// a stored record that does not decode, as `sync_answer_of` (G04-C).
+fn sync_answer_for_of(
+  record : String,
+  fallback_writer : String,
+  request : String,
+  progress : String,
+  history : String,
+  peer_v2 : Bool,
+) -> String {
+  let session = match stored_session(record, fallback_writer) {
+    Ok(session) => session
+    Err(_) => return ""
+  }
+  @entry.seed_progress(session, progress)
+  @entry.seed_history(session, history)
+  @entry.sync_answer_for(
+    session,
+    request,
+    if peer_v2 {
+      @moonbit-crdt.CompactionCapable
+    } else {
+      @moonbit-crdt.CompactionCapabilityUnknown
+    },
+  )
+}
+
+///|
+/// G04: apply a reply and report what it did:
+///
+/// ```
+/// ok
+/// fallback <0|1>
+/// regressed <0|1>
+/// dropped <n>
+/// progress <writer> <seq>
+/// history <payload>
+/// record
+/// <local record>
+/// ```
+///
+/// or `error <reason>`.  The retained change log is passed in and returned
+/// updated so a regression reset or re-acquired own operation persists its
+/// trimmed log and floor alongside the record.
+fn sync_apply_report_of(
+  record : String,
+  fallback_writer : String,
+  reply : String,
+  progress : String,
+  history : String,
+) -> String {
+  let session = match stored_session(record, fallback_writer) {
+    Ok(session) => session
+    Err(refusal) => return "error " + refusal + "\n"
+  }
+  @entry.seed_progress(session, progress)
+  @entry.seed_history(session, history)
+  match @entry.sync_apply_report(session, reply) {
+    @entry.SyncApplyReport::ReportApplied(report) =>
+      "ok\nfallback " +
+      (if report.fallback { "1" } else { "0" }) +
+      "\nregressed " +
+      (if report.regressed { "1" } else { "0" }) +
+      "\ndropped \{report.dropped_edits}\n" +
+      @entry.progress_text(session) +
+      "history " + @entry.history_payload(session) + "\n" +
+      "record\n" +
+      report.record
+    @entry.SyncApplyReport::ReportRejected(message) => "error " + message + "\n"
+  }
 }
 
 ///|
@@ -373,4 +800,93 @@ fn main {
   ) -> String {
     sync_seen_of(record, fallback_writer, writer, progress)
   })
+  register_compaction(
+    fn(
+      record : String,
+      fallback_writer : String,
+      progress : String,
+      adapter : String,
+    ) -> String {
+      device_report_of(record, fallback_writer, progress, adapter)
+    },
+    fn(record : String, fallback_writer : String) -> String {
+      snapshot_v2_of(record, fallback_writer)
+    },
+    fn(
+      record : String,
+      fallback_writer : String,
+      progress : String,
+      history : String,
+    ) -> String {
+      diagnostics_of(record, fallback_writer, progress, history)
+    },
+    fn(record : String, fallback_writer : String, progress : String) -> String {
+      candidate_of(record, fallback_writer, progress)
+    },
+    fn(
+      record : String,
+      fallback_writer : String,
+      progress : String,
+      roster : String,
+    ) -> String {
+      certify_of(record, fallback_writer, progress, roster)
+    },
+    fn(
+      record : String,
+      fallback_writer : String,
+      progress : String,
+      history : String,
+      roster : String,
+    ) -> String {
+      certify_and_compact_of(record, fallback_writer, progress, history, roster)
+    },
+    fn(
+      record : String,
+      fallback_writer : String,
+      progress : String,
+      history : String,
+      barrier_text : String,
+    ) -> String {
+      compact_of(record, fallback_writer, progress, history, barrier_text)
+    },
+    fn(
+      record : String,
+      fallback_writer : String,
+      progress : String,
+      history : String,
+      floor_text : String,
+    ) -> String {
+      trim_history_of(record, fallback_writer, progress, history, floor_text)
+    },
+    fn(
+      record : String,
+      fallback_writer : String,
+      progress : String,
+      history : String,
+      remote : String,
+    ) -> String {
+      import_snapshot_of(record, fallback_writer, progress, history, remote)
+    },
+    fn(
+      record : String,
+      fallback_writer : String,
+      request : String,
+      progress : String,
+      history : String,
+      peer_v2 : Bool,
+    ) -> String {
+      sync_answer_for_of(
+        record, fallback_writer, request, progress, history, peer_v2,
+      )
+    },
+    fn(
+      record : String,
+      fallback_writer : String,
+      reply : String,
+      progress : String,
+      history : String,
+    ) -> String {
+      sync_apply_report_of(record, fallback_writer, reply, progress, history)
+    },
+  )
 }

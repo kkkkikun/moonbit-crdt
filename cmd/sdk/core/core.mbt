@@ -12,6 +12,10 @@
 /// * mutations — `ok` / `error undecodable record` first line, then the
 ///   progress block, a `history <payload>` line and `record` + the updated
 ///   local record; `create` adds one `card <id>` line right after `ok`;
+/// * a write the engine could not make because this writer has no number
+///   left — `error <reason>` alone (G04-C): the caller's record, progress
+///   and history stay as they are.  A missing or deleted card is not such a
+///   failure: that write returns `ok` with an unchanged record, as before;
 /// * `sync_apply` — `ok` + progress + record, or `error <reason>` alone
 ///   (the caller keeps its record and progress untouched).
 ///
@@ -24,6 +28,120 @@ pub fn restore(record : String) -> @moonbit-crdt.Session? {
     @moonbit-crdt.LocalResult::Restored(saved) => Some(@moonbit-crdt.Session::restore(saved))
     @moonbit-crdt.LocalResult::LocalFailed(_) => None
   }
+}
+
+///|
+/// `Some("error <reason>")` for a write this writer has no number left for
+/// (G04-C); `None` when the write simply had nothing to do — the card is
+/// missing or deleted — which keeps the `ok` envelope the 0.2.0 SDK returned.
+fn write_error(refusal : @moonbit-crdt.WriteRefusal) -> String? {
+  match refusal {
+    ClockExhausted | ClockInvalid | CounterExhausted =>
+      Some("error " + refusal.message() + "\n")
+    MissingCard | DeletedCard => None
+  }
+}
+
+///|
+fn mutate_envelope(
+  record : String,
+  progress : String,
+  history : String,
+  op : (@moonbit-crdt.Session) -> Result[Unit, @moonbit-crdt.WriteRefusal],
+) -> String {
+  match prepare(record, progress, history) {
+    Some(session) =>
+      match op(session) {
+        Ok(_) => envelope("ok\n", session)
+        Err(refusal) =>
+          match write_error(refusal) {
+            Some(error) => error
+            None => envelope("ok\n", session)
+          }
+      }
+    None => "error undecodable record\n"
+  }
+}
+
+///|
+pub fn create(
+  record : String,
+  progress : String,
+  history : String,
+  title : String,
+  column : String,
+) -> String {
+  match prepare(record, progress, history) {
+    Some(session) =>
+      match session.try_create_card(title, column) {
+        Ok(id) => envelope("ok\ncard " + id + "\n", session)
+        Err(refusal) =>
+          match write_error(refusal) {
+            Some(error) => error
+            None => envelope("ok\n", session)
+          }
+      }
+    None => "error undecodable record\n"
+  }
+}
+
+///|
+pub fn rename(
+  record : String,
+  progress : String,
+  history : String,
+  id : String,
+  title : String,
+) -> String {
+  mutate_envelope(record, progress, history, fn(session) -> Result[Unit, @moonbit-crdt.WriteRefusal] {
+    return session.try_rename_card(id, title)
+  })
+}
+
+///|
+pub fn delete(record : String, progress : String, history : String, id : String) -> String {
+  mutate_envelope(record, progress, history, fn(session) -> Result[Unit, @moonbit-crdt.WriteRefusal] {
+    return session.try_delete_card(id)
+  })
+}
+
+///|
+pub fn move_card(
+  record : String,
+  progress : String,
+  history : String,
+  id : String,
+  column : String,
+) -> String {
+  mutate_envelope(record, progress, history, fn(session) -> Result[Unit, @moonbit-crdt.WriteRefusal] {
+    return session.try_move_card(id, column)
+  })
+}
+
+///|
+pub fn add_tag(
+  record : String,
+  progress : String,
+  history : String,
+  id : String,
+  tag : String,
+) -> String {
+  mutate_envelope(record, progress, history, fn(session) -> Result[Unit, @moonbit-crdt.WriteRefusal] {
+    return session.try_add_tag(id, tag)
+  })
+}
+
+///|
+pub fn remove_tag(
+  record : String,
+  progress : String,
+  history : String,
+  id : String,
+  tag : String,
+) -> String {
+  mutate_envelope(record, progress, history, fn(session) -> Result[Unit, @moonbit-crdt.WriteRefusal] {
+    return session.try_remove_tag(id, tag)
+  })
 }
 
 ///|
@@ -56,98 +174,6 @@ fn envelope(prefix : String, session : @moonbit-crdt.Session) -> String {
     @entry.progress_text(session) +
     "history " + @entry.history_payload(session) + "\n" +
     "record\n" + session.save_local()
-}
-
-///|
-fn mutate_envelope(
-  record : String,
-  progress : String,
-  history : String,
-  op : (@moonbit-crdt.Session) -> Unit,
-) -> String {
-  match prepare(record, progress, history) {
-    Some(session) => {
-      op(session)
-      envelope("ok\n", session)
-    }
-    None => "error undecodable record\n"
-  }
-}
-
-///|
-pub fn create(
-  record : String,
-  progress : String,
-  history : String,
-  title : String,
-  column : String,
-) -> String {
-  match prepare(record, progress, history) {
-    Some(session) => {
-      let id = session.create_card(title, column)
-      envelope("ok\ncard " + id + "\n", session)
-    }
-    None => "error undecodable record\n"
-  }
-}
-
-///|
-pub fn rename(
-  record : String,
-  progress : String,
-  history : String,
-  id : String,
-  title : String,
-) -> String {
-  mutate_envelope(record, progress, history, fn(session) {
-    let _ = session.rename_card(id, title)
-  })
-}
-
-///|
-pub fn delete(record : String, progress : String, history : String, id : String) -> String {
-  mutate_envelope(record, progress, history, fn(session) {
-    let _ = session.delete_card(id)
-  })
-}
-
-///|
-pub fn move_card(
-  record : String,
-  progress : String,
-  history : String,
-  id : String,
-  column : String,
-) -> String {
-  mutate_envelope(record, progress, history, fn(session) {
-    let _ = session.move_card(id, column)
-  })
-}
-
-///|
-pub fn add_tag(
-  record : String,
-  progress : String,
-  history : String,
-  id : String,
-  tag : String,
-) -> String {
-  mutate_envelope(record, progress, history, fn(session) {
-    let _ = session.add_tag(id, tag)
-  })
-}
-
-///|
-pub fn remove_tag(
-  record : String,
-  progress : String,
-  history : String,
-  id : String,
-  tag : String,
-) -> String {
-  mutate_envelope(record, progress, history, fn(session) {
-    let _ = session.remove_tag(id, tag)
-  })
 }
 
 ///|

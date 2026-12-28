@@ -1,0 +1,34 @@
+moonboard-trace-v3
+doc	stale-backup
+start	A	0
+start	B	0
+create	A	Alpha	todo
+create	B	Beta	doing
+pull	A	B	m1
+answer	m1
+apply	A	m1
+expect-card	A	doing	B@1	Beta	-
+pull	B	A	m2
+answer	m2
+apply	B	m2
+expect-card	B	todo	A@1	Alpha	-
+save	B	s1
+delete	B	A@1
+backup	B	b1
+expect-gone	B	A@1
+rollback	B	s1
+expect-card	B	todo	A@1	Alpha	-
+import	A	b1
+expect-gone	A	A@1
+pull	B	A	m3
+answer	m3
+apply	B	m3
+pull	A	B	m4
+answer	m4
+apply	A	m4
+expect-card	B	todo	A@1	Alpha	-
+expect-gone	A	A@1
+expect-progress	B	A	1
+expect-progress	A	B	1
+expect-tombstones	A	1
+expect-tombstones	B	0

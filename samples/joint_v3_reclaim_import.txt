@@ -1,0 +1,40 @@
+moonboard-trace-v3
+doc	reclaim-import
+start	A	0
+start	B	0
+start	C	0
+create	C	Gamma	todo
+expect-card	C	todo	C@1	Gamma	-
+push	C	m0
+apply	B	m0
+expect-card	B	todo	C@1	Gamma	-
+expect-progress	B	C	0
+backup	C	b1
+delete	B	C@1
+expect-gone	B	C@1
+pull	C	B	m1
+answer	m1
+apply	C	m1
+expect-gone	C	C@1
+pull	A	B	m2
+answer	m2
+apply	A	m2
+expect-gone	A	C@1
+certify	C	B
+compact	C
+certify	A	B
+compact	A
+certify	B	A
+compact	B
+expect-tombstones	C	1
+expect-tombstones	A	1
+expect-tombstones	B	1
+import	C	b1
+expect-gone	C	C@1
+push	C	m3
+dup	m3	m4
+apply	A	m3
+apply	B	m4
+expect-gone	A	C@1
+expect-gone	B	C@1
+expect-converged	A	B	C

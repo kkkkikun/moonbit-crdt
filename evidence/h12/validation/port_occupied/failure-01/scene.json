@@ -1,0 +1,106 @@
+{
+ "step": "converge",
+ "error": "page.waitForFunction: Timeout 60000ms exceeded.",
+ "relayPortOpen": true,
+ "scene": {
+  "startedAt": 1798168175205,
+  "takenAt": 1798168236537,
+  "ops": [],
+  "pages": [
+   {
+    "page": "relay-a",
+    "pageErrors": [],
+    "console": [
+     {
+      "at": 1798168176434,
+      "type": "error",
+      "text": "Failed to load resource: the server responded with a status of 404 (File not found)",
+      "url": "http://127.0.0.1:8765/favicon.ico"
+     }
+    ],
+    "url": "http://127.0.0.1:8765/?writer=relay-a&relay=ws://127.0.0.1:18091/ws&relaytoken=smoke-relay",
+    "readErrors": [],
+    "status": "not saved yet (writer relay-a, clock 0)",
+    "statusTrail": [
+     {
+      "at": 1798168176432,
+      "status": "not saved yet (writer relay-a, clock 0)",
+      "transport": "relay connecting"
+     }
+    ],
+    "applied": {
+     "relay-a": "0"
+    },
+    "sockets": [
+     {
+      "url": "ws://127.0.0.1:18091/ws",
+      "ageMs": 60091,
+      "readyState": 0,
+      "state": "CONNECTING"
+     }
+    ],
+    "transport": "relay connecting",
+    "online": true,
+    "syncReport": "",
+    "renderedCards": 0,
+    "renderedRows": [],
+    "storedCards": [],
+    "storedTombstones": [],
+    "storedClock": null,
+    "storedProgress": "",
+    "storedHistoryChars": 0,
+    "frames": [
+     {
+      "at": 1798168176432,
+      "event": "connecting",
+      "url": "ws://127.0.0.1:18091/ws"
+     }
+    ]
+   },
+   {
+    "page": "relay-b",
+    "pageErrors": [],
+    "console": [],
+    "url": "http://127.0.0.1:8765/?writer=relay-b&relay=ws://127.0.0.1:18091/ws&relaytoken=smoke-relay",
+    "readErrors": [],
+    "status": "not saved yet (writer relay-b, clock 0)",
+    "statusTrail": [
+     {
+      "at": 1798168176479,
+      "status": "not saved yet (writer relay-b, clock 0)",
+      "transport": "relay connecting"
+     }
+    ],
+    "applied": {
+     "relay-b": "0"
+    },
+    "sockets": [
+     {
+      "url": "ws://127.0.0.1:18091/ws",
+      "ageMs": 60052,
+      "readyState": 0,
+      "state": "CONNECTING"
+     }
+    ],
+    "transport": "relay connecting",
+    "online": true,
+    "syncReport": "",
+    "renderedCards": 0,
+    "renderedRows": [],
+    "storedCards": [],
+    "storedTombstones": [],
+    "storedClock": null,
+    "storedProgress": "",
+    "storedHistoryChars": 0,
+    "frames": [
+     {
+      "at": 1798168176479,
+      "event": "connecting",
+      "url": "ws://127.0.0.1:18091/ws"
+     }
+    ]
+   }
+  ]
+ },
+ "relayLog": "@socket.TcpServer::new(): Address already in use\n"
+}

@@ -1,0 +1,18 @@
+moonboard-trace-v3
+doc	rollback-reuse-seq
+start	A	0
+start	B	0
+create	A	X	todo
+save	A	s1
+create	A	Y	todo
+pull	B	A	m1
+answer	m1
+apply	B	m1
+rollback	A	s1
+create	A	Z	todo
+expect-card	A	todo	A@2	Z	-
+pull	B	A	m2
+answer	m2
+apply	B	m2
+expect-card	B	todo	A@2	Y	-
+expect-progress	B	A	2

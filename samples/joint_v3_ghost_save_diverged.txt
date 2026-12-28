@@ -1,0 +1,52 @@
+moonboard-trace-v3
+doc	ghost-save-diverged
+start	A	0
+start	B	0
+create	A	X	todo
+pull	B	A	m1
+answer	m1
+apply	B	m1
+create	A	Y	doing
+pull	B	A	m2
+answer	m2
+apply	B	m2
+certify	A	B
+compact	A
+save	A	s1
+delete	A	A@1
+save	A	s2
+rollback	A	s1
+expect-card	A	todo	A@1	X	-
+push	B	m3
+apply	A	m3
+create	B	Beta	done
+create	B	Gamma	doing
+push	B	m4
+apply	A	m4
+create	A	Z	todo
+pull	B	A	m5
+answer	m5
+apply	B	m5
+pull	A	B	m6
+answer	m6
+apply	A	m6
+certify	B	A
+compact	B
+rollback	A	s2
+expect-tombstones	A	1
+push	B	m7
+apply	A	m7
+expect-tombstones	A	0
+expect-gone	A	A@1
+push	A	m8
+apply	B	m8
+expect-card	B	todo	A@1	X	-
+pull	B	A	m9
+answer	m9
+apply	B	m9
+pull	A	B	m10
+answer	m10
+apply	A	m10
+expect-card	B	todo	A@1	X	-
+expect-gone	A	A@1
+expect-tombstones	B	0

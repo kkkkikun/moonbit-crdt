@@ -307,3 +307,205 @@ test "F01: a restored backup writes under the new device identity" {
   assert_true(world.backup.contains(world.x))
   assert_true(world.backup.contains(world.w))
 }
+
+///|
+/// The whole stored state of a session, to compare before and after a call
+/// that must change nothing (G04-A).
+struct G04aState {
+  snapshot : String
+  record : String
+  history : Int
+  writers : Array[String]
+  progress : Array[Int64]
+  tombstones : Int
+}
+
+///|
+fn g04a_state(s : @moonbit-crdt.Session) -> G04aState {
+  let writers = s.progress_writers()
+  let progress = []
+  for writer in writers.iter() {
+    progress.push(s.synced_through(writer))
+  }
+  G04aState::{
+    snapshot: s.export_snapshot_v2(),
+    record: s.save_local(),
+    history: s.history_length(),
+    writers: writers,
+    progress: progress,
+    tombstones: s.board().tombstone_count(),
+  }
+}
+
+///|
+fn g04a_unchanged(s : @moonbit-crdt.Session, before : G04aState) -> Unit raise Error {
+  assert_eq(s.export_snapshot_v2(), before.snapshot)
+  assert_eq(s.save_local(), before.record)
+  assert_eq(s.history_length(), before.history)
+  assert_eq(s.board().tombstone_count(), before.tombstones)
+  let writers = s.progress_writers()
+  assert_eq(writers.length(), before.writers.length())
+  for i = 0; i < writers.length(); i = i + 1 {
+    assert_eq(writers[i], before.writers[i])
+    assert_eq(s.synced_through(writers[i]), before.progress[i])
+  }
+}
+
+///|
+/// Everyone's confirmation as the host would collect it.  `stale` keeps the
+/// reports of B and C from before they saw the delete.
+fn g04a_members(
+  world : F01World,
+  b : @moonbit-crdt.AdapterCapability,
+  c : @moonbit-crdt.AdapterCapability,
+) -> Array[@moonbit-crdt.MemberConfirmation] {
+  [
+    confirm(world.a, @moonbit-crdt.CompactionCapable),
+    confirm(world.b, b),
+    confirm(world.c, c),
+  ]
+}
+
+///|
+/// G04-A: the case the acceptance reproduced.  Alice deletes X, Bob has not
+/// confirmed; nothing may be reclaimed and not one byte may change — for a
+/// missing confirmation, an unknown adapter and a v1 adapter alike.
+test "G04-A: certify_and_compact refuses a missing, unknown or v1 confirmation and changes nothing" {
+  let world = f01_shared_world()
+  let capable = @moonbit-crdt.CompactionCapable
+  let before = g04a_state(world.a)
+  assert_eq(before.tombstones, 1)
+  // B and C both wrote cards, so a roster of A alone leaves the writer set open.
+  let missing = world.a.certify_and_compact([
+    confirm(world.a, capable),
+  ])
+  assert_false(missing.is_compacted())
+  assert_eq(
+    missing.refusal_reason(),
+    "no confirmation from writer B: the confirmed writer set is not closed",
+  )
+  assert_eq(missing.barrier().length(), 0)
+  assert_eq(missing.report().tombstones(), 0)
+  assert_eq(missing.report().log_entries(), 0)
+  g04a_unchanged(world.a, before)
+  let unknown = world.a.certify_and_compact(
+    g04a_members(world, @moonbit-crdt.CompactionCapabilityUnknown, capable),
+  )
+  assert_false(unknown.is_compacted())
+  assert_eq(unknown.refusal_reason(), "adapter capability unknown for member B")
+  let legacy = world.a.certify_and_compact(
+    g04a_members(world, @moonbit-crdt.CompactionLegacyV1, capable),
+  )
+  assert_false(legacy.is_compacted())
+  assert_eq(
+    legacy.refusal_reason(),
+    "member B runs a v1 adapter that cannot apply compaction barriers",
+  )
+  let nobody = world.a.certify_and_compact([])
+  assert_true(nobody.refusal_reason().has_prefix("no member confirmation"))
+  g04a_unchanged(world.a, before)
+  // The candidate is what A alone may assume — through its own delete,
+  // which is A@4 after the merges; it confirms nothing.
+  assert_eq(world.a.compaction_candidate().get("A"), Some(4L))
+  // `compact` stays the trusted primitive and still does not certify: handed
+  // that candidate, it reclaims the delete nobody confirmed.  That is why a
+  // host's default is `certify_and_compact`, and why `compact` is only for a
+  // host that certifies elsewhere.
+  let unconfirmed = world.a.compact(world.a.compaction_candidate())
+  assert_true(unconfirmed.is_ok())
+  match unconfirmed.report() {
+    Some(report) => {
+      assert_eq(report.tombstones(), 1)
+      assert_eq(report.log_entries(), 2)
+    }
+    None => fail("the trusted primitive did not compact")
+  }
+}
+
+///|
+/// G04-A: a stale report lowers the barrier inside the same call — the
+/// delete outside it is kept — and a complete report reclaims it.
+test "G04-A: a stale report keeps the tombstone and a complete one reclaims it, each in one call" {
+  let world = f01_shared_world()
+  let capable = @moonbit-crdt.CompactionCapable
+  // B and C have not seen the delete: their A watermark is 1, the delete is A@4.
+  let stale = world.a.certify_and_compact(g04a_members(world, capable, capable))
+  assert_true(stale.is_compacted())
+  assert_eq(stale.refusal_reason(), "")
+  assert_eq(stale.barrier().get("A"), Some(1L))
+  assert_eq(stale.report().tombstones(), 0)
+  // Only the change below the barrier (the creation of X) leaves the log.
+  assert_eq(stale.report().log_entries(), 1)
+  assert_eq(world.a.board().tombstone_count(), 1)
+  assert_true(world.a.board().is_deleted(world.x))
+  assert_eq(world.a.history_length(), 1)
+  // Everyone has the delete: the tombstone is reclaimed and the log is empty.
+  assert_true(@moonbit-crdt.sync_pair(world.a, world.b))
+  assert_true(@moonbit-crdt.sync_pair(world.a, world.c))
+  let complete = world.a.certify_and_compact(g04a_members(world, capable, capable))
+  assert_true(complete.is_compacted())
+  assert_eq(complete.barrier().get("A"), Some(4L))
+  assert_eq(complete.report().tombstones(), 1)
+  assert_eq(complete.report().log_entries(), 1)
+  assert_eq(world.a.board().tombstone_count(), 0)
+  assert_eq(world.a.history_length(), 0)
+  assert_false(world.a.board().is_deleted(world.x))
+  assert_eq(
+    world.a.view().render(),
+    "todo\t" + world.y + "\tY\t\ntodo\t" + world.w + "\tW\t",
+  )
+  // Y and W are intact on the peer that has not compacted.
+  assert_true(@moonbit-crdt.sync_pair(world.a, world.b))
+  assert_eq(world.b.view().render(), world.a.view().render())
+  assert_false(world.b.view().render().contains(world.x))
+}
+
+///|
+/// G04-A: what a certification showed earlier is not applied later.  A writer
+/// this replica has learned about since makes the same call refuse; with that
+/// writer's confirmation it reclaims.
+test "G04-A: a writer learned after a certification was shown makes the next call refuse" {
+  let world = f01_shared_world()
+  let capable = @moonbit-crdt.CompactionCapable
+  assert_true(@moonbit-crdt.sync_pair(world.a, world.b))
+  assert_true(@moonbit-crdt.sync_pair(world.a, world.c))
+  let shown = world.a.certify_compaction(g04a_members(world, capable, capable))
+  assert_true(shown.is_authorized())
+  // A learns a fourth writer after that.
+  let d = @moonbit-crdt.Session::start(
+    @moonbit-crdt.Board::new("f01"),
+    @moonbit-crdt.ReplicaIdentity::new("D", 0L),
+  )
+  let z = d.create_card("Z", "todo")
+  assert_true(@moonbit-crdt.sync_pair(world.a, d))
+  let before = g04a_state(world.a)
+  assert_eq(before.tombstones, 1)
+  let refused = world.a.certify_and_compact(
+    g04a_members(world, capable, capable),
+  )
+  assert_false(refused.is_compacted())
+  assert_eq(
+    refused.refusal_reason(),
+    "no confirmation from writer D: the confirmed writer set is not closed",
+  )
+  g04a_unchanged(world.a, before)
+  // With D's confirmation the same call reclaims.  B and C have not seen D,
+  // so the barrier has no entry for D; the delete is A's, and A@4 is covered.
+  let complete = world.a.certify_and_compact([
+    confirm(world.a, capable),
+    confirm(world.b, capable),
+    confirm(world.c, capable),
+    confirm(d, capable),
+  ])
+  assert_true(complete.is_compacted())
+  // B and C have not seen D, so no entry covers D; the delete is A's and A@4
+  // is covered.
+  assert_eq(complete.barrier().get("D"), None)
+  assert_eq(complete.barrier().get("A"), Some(4L))
+  assert_eq(complete.report().tombstones(), 1)
+  assert_eq(world.a.board().tombstone_count(), 0)
+  assert_eq(
+    world.a.view().render(),
+    "todo\t" + world.y + "\tY\t\ntodo\t" + world.w + "\tW\t\ntodo\t" + z + "\tZ\t",
+  )
+}

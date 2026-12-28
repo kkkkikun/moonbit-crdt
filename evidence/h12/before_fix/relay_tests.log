@@ -1,0 +1,37 @@
+Warning: [0020]
+     ╭─[ /home/kikun/Competition/moonbit-crdt/cmd/relay/core/integration_test.mbt:306:13 ]
+     │
+ 306 │   let buf = StringBuilder::new()
+     │             ─────────┬────────  
+     │                      ╰────────── Warning (deprecated): Use `StringBuilder()` instead
+─────╯
+cannot start a new message before the last message end
+PanicError
+    at @moonbitlang/core/async/websocket.Conn::start_message (/home/kikun/.moon/lib/core/async/websocket/conn.mbt:674)
+    at @moonbitlang/core/async/websocket.Conn::send_text (/home/kikun/.moon/lib/core/async/websocket/conn.mbt:771)
+    at @kkkkikun/moonbit-crdt/cmd/relay/core.send_frame.*async_driver (/home/kikun/Competition/moonbit-crdt/cmd/relay/core/server.mbt:39)
+    at @kkkkikun/moonbit-crdt/cmd/relay/core.send_frame (/home/kikun/Competition/moonbit-crdt/cmd/relay/core/server.mbt:36)
+    at @kkkkikun/moonbit-crdt/cmd/relay/core.serve_with.*async_driver (/home/kikun/Competition/moonbit-crdt/cmd/relay/core/server.mbt:211)
+    at @kkkkikun/moonbit-crdt/cmd/relay/core.serve_with.anon (/home/kikun/Competition/moonbit-crdt/cmd/relay/core/server.mbt:107)
+    at impl @moonbitlang/core/async/io.TextReader for @moonbitlang/core/async/io.Utf8Reader with read_all.anon (/home/kikun/.moon/lib/core/async/io/text_reader.mbt:128)
+    at @moonbitlang/core/async/io.read_all_binary.inner.*async_driver[@moonbitlang/core/async/websocket.Message].anon (/home/kikun/.moon/lib/core/async/io/binary_reader.mbt:309)
+    at impl @moonbitlang/core/async/io.BinaryReaderImpl for @moonbitlang/core/async/websocket.Message with raw_read_impl.*async_driver.anon (/home/kikun/.moon/lib/core/async/websocket/conn.mbt:589)
+    at @moonbitlang/core/async/internal/event_loop.IoHandle::read.*async_driver.anon (/home/kikun/.moon/lib/core/async/internal/event_loop/io.mbt:290)
+    at @moonbitlang/core/async/internal/event_loop.IoHandle::read_via_event_bus_unix.anon (/home/kikun/.moon/lib/core/async/internal/event_loop/io_unix.mbt:79)
+    at @moonbitlang/core/async/internal/coroutine.pause_nocancel.cont (/home/kikun/.moon/lib/core/async/internal/coroutine/coroutine.mbt:122)
+    at @moonbitlang/core/async/internal/coroutine.reschedule (/home/kikun/.moon/lib/core/async/internal/coroutine/scheduler.mbt:62)
+    at @moonbitlang/core/async/internal/event_loop.EventLoop::run_forever (/home/kikun/.moon/lib/core/async/internal/event_loop/event_loop.mbt:393)
+    at @moonbitlang/core/async/internal/event_loop.with_event_loop.inner (/home/kikun/.moon/lib/core/async/internal/event_loop/event_loop.mbt:171)
+    ...
+Error: failed to run test for target Native
+
+Caused by:
+    Failed to run the test: /home/kikun/Competition/moonbit-crdt/_build/native/debug/test/cmd/relay/core/core.blackbox_test.exe
+    The test executable exited with signal: 6 (SIGABRT) (core dumped)
+    Active tests at executable exit:
+      - /home/kikun/Competition/moonbit-crdt/cmd/relay/core/integration_test.mbt:263 "S2-2 integration: broadcast, targeted and no-echo delivery"
+      - /home/kikun/Competition/moonbit-crdt/cmd/relay/core/integration_test.mbt:324 "S2-2 integration: three members answer one requester at once"
+
+real	0m9.475s
+user	0m2.734s
+sys	0m1.275s

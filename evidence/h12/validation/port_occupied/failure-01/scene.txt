@@ -1,0 +1,53 @@
+# what failed
+scenario: converge
+page.waitForFunction: Timeout 60000ms exceeded.
+    at joined (\\wsl.localhost\Ubuntu-22.04\home\kikun\Competition\moonbit-crdt\tools\web_relay_smoke.cjs:489:15)
+    at Object.converge (\\wsl.localhost\Ubuntu-22.04\home\kikun\Competition\moonbit-crdt\tools\web_relay_smoke.cjs:515:9)
+    at runOnce (\\wsl.localhost\Ubuntu-22.04\home\kikun\Competition\moonbit-crdt\tools\web_relay_smoke.cjs:686:26)
+    at async \\wsl.localhost\Ubuntu-22.04\home\kikun\Competition\moonbit-crdt\tools\web_relay_smoke.cjs:859:22
+
+# the scene
+relay port open when the scene was taken: true
+run started 2026-12-25T03:09:35.205Z; scene taken 2026-12-25T03:10:36.537Z (61.3 s later)
+
+operations (what the test did):
+
+=== page relay-a  http://127.0.0.1:8765/?writer=relay-a&relay=ws://127.0.0.1:18091/ws&relaytoken=smoke-relay
+  status       : "not saved yet (writer relay-a, clock 0)"
+  transport    : "relay connecting"   online switch: true
+  applied      : {"relay-a":"0"}   (changes applied per writer, by moonSyncSeen)
+  sync report  : ""
+  rendered     : 0 card(s) []
+  stored record: 0 card(s) []
+                 tombstones []  clock null  history 0 chars
+  progress     : ""
+  status trail : 1 change(s)
+       1.227s  [relay connecting] "not saved yet (writer relay-a, clock 0)"
+  page errors  : 0
+  console      : 1 line(s)
+       1.229s  [error] Failed to load resource: the server responded with a status of 404 (File not found) (http://127.0.0.1:8765/favicon.ico)
+  sockets      : 1 opened by the page
+    ws://127.0.0.1:18091/ws  CONNECTING for 60.1 s
+  socket frames: 1
+     1.227s  connecting ws://127.0.0.1:18091/ws
+
+=== page relay-b  http://127.0.0.1:8765/?writer=relay-b&relay=ws://127.0.0.1:18091/ws&relaytoken=smoke-relay
+  status       : "not saved yet (writer relay-b, clock 0)"
+  transport    : "relay connecting"   online switch: true
+  applied      : {"relay-b":"0"}   (changes applied per writer, by moonSyncSeen)
+  sync report  : ""
+  rendered     : 0 card(s) []
+  stored record: 0 card(s) []
+                 tombstones []  clock null  history 0 chars
+  progress     : ""
+  status trail : 1 change(s)
+       1.274s  [relay connecting] "not saved yet (writer relay-b, clock 0)"
+  page errors  : 0
+  console      : 0 line(s)
+  sockets      : 1 opened by the page
+    ws://127.0.0.1:18091/ws  CONNECTING for 60.1 s
+  socket frames: 1
+     1.274s  connecting ws://127.0.0.1:18091/ws
+
+# relay log (tail)
+@socket.TcpServer::new(): Address already in use

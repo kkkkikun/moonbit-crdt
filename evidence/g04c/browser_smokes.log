@@ -1,0 +1,67 @@
+# G04-C — the five Playwright smokes against the working tree's bundles, 2026-12-25 09:24:11 +0800.
+# Windows Node v22.21.0 + Chrome (headless), served from WSL: web/ on 127.0.0.1:8765, sdk/ on 127.0.0.1:8766
+# (python3 -m http.server, started by hand).  Each smoke was run as
+#   node tools/<name> http://127.0.0.1:<port> "<chrome>"
+# through the \wsl.localhost UNC path; web_relay_smoke.cjs starts and kills its own relay.
+# [ok] lines: web_smoke 7, sdk_smoke 2, web_relay_smoke 5, cross_device_smoke 2, web_cli_interop_smoke 3 — 19 in all; every rc=0.
+
+=== web_smoke.cjs (127.0.0.1:8765)
+[ok] web smoke: isolated writers; atomic two-tab times; failed tx rolled back; offline add
+[ok] transport smoke: disconnect / restart / reconnect / duplicate sync / stale re-delivery converged
+[ok] trace smoke: browser download, CLI and Python reference agree
+[ok] recovery smoke: browser download equals the fixed sample; preview records reason, dropped count and fields
+[ok] incremental smoke: incremental reply / duplicate / out-of-order / history-gap fallback / incremental again
+[ok] certify smoke: refusal without a confirmation / v1 reply for unknown requesters / stale vs complete certification / a device that joined since the preview makes Compact and Trim refuse without changing a stored byte / old backup resets once without resurrecting the deleted card / incremental again
+[ok] integer smoke: the largest clock reads after a restart and refuses Add, Rename and Move by name; a stored clock beyond Int64 is reported and never written over
+     ids online : ["web-a@1","web-a@2","web-a@3"]
+     ids offline: ["web-a@1","web-a@2","web-a@3","web-a@4"]
+
+=== sdk_smoke.cjs (127.0.0.1:8766)
+[ok] sdk browser smoke: example page converges, no page errors, raw API works
+     board: todo	alice@1	Seen in the browser	
+[ok] sdk compaction smoke: browser example refuses, reclaims and recovers the old backup
+     before: tombstones=1 history=2
+     missing confirmation: refused (no confirmation from writer bob: the confirmed writer set is not closed)
+     unknown capability: refused (adapter capability unknown for member bob)
+     v1 adapter: refused (member bob runs a v1 adapter that cannot apply compaction barriers); v1 reply header=moonboard-sync-reply-v1
+     stale confirmation: barrier alice=1; bob=2; carol=3 -> tombstones=0
+     complete confirmation: barrier alice=4; bob=2; carol=3
+     compact: tombstones=1 logEntries=1
+     stale preview: refused (no confirmation from writer sam: the confirmed writer set is not closed)
+     with the new device's report: barrier pia=2 -> tombstones=1
+     old backup on a new device: fallback=true regressed=true dropped=1
+     view after reconnect: done	bob@2	Y2	 | todo	carol@3	W
+     after recovery: second reply incremental, dana@6 reaches both devices, views equal
+     [ok] certified compaction: refused when unconfirmed, reclaimed when complete, old backup recovers without resurrecting the deleted card
+     [ok] certify and compact in one call: a preview is never applied as shown — a device that joined since makes the same call refuse and change nothing
+     
+     names: __proto__, constructor, toString, hasOwnProperty, 小林-①, Ünïcödé-.writer — each keeps its key; the barrier object and text compact alike
+     numbers: safe integers stay Numbers (up to 9007199254740991); 9007199254740992 and above throw instead of rounding
+             a bigint or a digit string goes in exactly; the raw text API reads every digit back
+     [ok] special names and number boundaries: every writer keeps its key, object and text agree, nothing is rounded silently
+     
+     largest clock 9223372036854775807: reads, renders, exports and receives; every own write throws "clock exhausted"
+             and the stored state stays exactly as it was saved; one below issues the largest time once, then the same
+     clock outside Int64 (9223372036854775808, 18446744073709551617, -1, a 40-digit number): the record does not decode,
+             every write throws "undecodable record"; before G04-C the same path answered "alice@-9223372036854775808" and "alice@2"
+     [ok] clock boundaries: a writer out of numbers refuses by name and keeps its state; a clock outside Int64 is not a clock
+
+=== web_relay_smoke.cjs (127.0.0.1:8765)
+[ok] relay smoke: two writers converged through the relay
+[ok] relay smoke: offline edit invisible, reconnect converged
+[ok] relay smoke: SIGKILL restart, backoff reconnect, converged again
+[ok] relay smoke: passive reader converged, exchange settled
+[ok] relay smoke: a writer called __proto__ converges in both directions
+     ids: ["__proto__@5","relay-a@1","relay-a@3","relay-a@4","relay-b@2","relay-b@3","relay-plain@6"]
+
+=== cross_device_smoke.cjs (127.0.0.1:8765)
+[ok] cross-device smoke: relay outage, both sides edited, converged
+[ok] cross-device smoke: duplicate syncs and restart re-broadcast changed nothing
+     rows: [{"column":"todo","id":"cli-dev@2","title":"Card 2"},{"column":"todo","id":"cli-dev@3","title":"Card 3"},{"column":"todo","id":"web-dev@1","title":"Card 1"},{"column":"todo","id":"web-dev@3","title":"Card 3"}]
+
+=== web_cli_interop_smoke.cjs (127.0.0.1:8765)
+[ok] interop smoke: page card reached the CLI
+[ok] interop smoke: CLI add/rename/move reached the page
+[ok] interop smoke: browser and CLI converged to the same rows
+     rows: [{"column":"doing","id":"cli-x@2","title":"Renamed"},{"column":"todo","id":"web-x@1","title":"Card 1"}]
+

@@ -1,13 +1,19 @@
 #!/usr/bin/env python3
 """Prove the compaction tests fail when the S3 compaction invariants break.
 
-Two real defects are applied to a scratch copy of the tree and `moon test`
+Three real defects are applied to a scratch copy of the tree and `moon test`
 must go red *and name every test that covers the broken path*:
 
   * reclaim-too-early — `reclaim_tombstones` drops the barrier-cover check, so
     a tombstone whose writer is not covered by the barrier is reclaimed
     anyway.  The S3-2 test "a barrier that does not cover a delete keeps the
     tombstone" must fail.
+  * reclaim before the creation is covered — `reclaim_tombstones` drops the
+    creation-cover check (G05).  A member that received a card by snapshot
+    push or import holds no progress for its creator, so the barrier can sit
+    below the creation; once the tombstone is gone, an old backup resurrects
+    the card.  The G05 test "a tombstone whose card creation the barrier does
+    not cover is kept" must fail.
   * reset removal — `apply_sync_reply` no longer resets a regressed replica
     before merging a fallback snapshot.  The S3-3 tests I2 (post-barrier
     edits survive) and I3 (edits on deleted cards are dropped and counted)
@@ -37,16 +43,25 @@ MUTANTS = [
     {
         "name": "reclaim-too-early",
         "file": "board.mbt",
-        "old": (
-            "    let covered = match barrier.get(tomb.writer) {\n"
-            "      Some(s) => s >= tomb.seq\n"
-            "      None => false\n"
-            "    }\n"
-            "    if covered && tomb.seq > 0L {"
+        "old": "    if covered && created && tomb.seq > 0L {",
+        "new": (
+            "    let _ = covered\n"
+            "    if created && tomb.seq > 0L {"
         ),
-        "new": "    if tomb.seq > 0L {",
         "tests": [
             "S3-2: a barrier that does not cover a delete keeps the tombstone",
+        ],
+    },
+    {
+        "name": "reclaim-before-creation-covered",
+        "file": "board.mbt",
+        "old": "    if covered && created && tomb.seq > 0L {",
+        "new": (
+            "    let _ = created\n"
+            "    if covered && tomb.seq > 0L {"
+        ),
+        "tests": [
+            "G05: a tombstone whose card creation the barrier does not cover is kept",
         ],
     },
     {

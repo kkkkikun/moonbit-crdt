@@ -80,10 +80,15 @@ jobs:
           export PATH="$HOME/.moon/bin:$PATH"
           moon build --target js cmd/web
 
-      - name: moon test --target js cmd/web/entry
+      # G04: the browser host's certified-compaction contract lives in this
+      # package (cmd/web/entry/compact.mbt).  As with the root suite, a green
+      # exit code is not evidence that the suite ran, so the count is asserted
+      # explicitly — update it together with the entry test suite.
+      - name: moon test --target js cmd/web/entry (count asserted)
         run: |
           export PATH="$HOME/.moon/bin:$PATH"
-          moon test --target js cmd/web/entry
+          moon test --target js cmd/web/entry 2>&1 | tee "$RUNNER_TEMP/entry_test.log" || true
+          grep -q "Total tests: 20, passed: 20, failed: 0." "$RUNNER_TEMP/entry_test.log"
 
       - name: Build browser bundle for headless smoke
         run: |
@@ -125,7 +130,38 @@ jobs:
         run: |
           export PATH="$HOME/.moon/bin:$PATH"
           moon test --target js cmd/sdk/core 2>&1 | tee "$RUNNER_TEMP/sdk_test.log" || true
-          grep -q "Total tests: 6, passed: 6, failed: 0." "$RUNNER_TEMP/sdk_test.log"
+          grep -q "Total tests: 21, passed: 21, failed: 0." "$RUNNER_TEMP/sdk_test.log"
+
+      # G04: the SDK examples call the public `Session` wrapper the way a
+      # JavaScript caller does.  `compact.mjs` asserts the certified-compaction
+      # story on concrete values (refusal, reclamation, old-backup recovery)
+      # and would also fail on the 0.2.0 registration defect — `raw.delete`
+      # was registered as `deleteCard` only, so `Session.deleteCard` threw.
+      - name: SDK bundle + Node examples (minimal, certified compaction)
+        run: |
+          export PATH="$HOME/.moon/bin:$PATH"
+          bash tools/build_sdk.sh
+          node sdk/examples/minimal.mjs
+          node sdk/examples/compact.mjs
+
+      - name: "SDK browser smoke (headless Chrome: minimal + compaction pages)"
+        run: |
+          export CHROME_PATH="${CHROME_PATH:-$(command -v google-chrome || command -v google-chrome-stable || command -v chromium || command -v chromium-browser || true)}"
+          if [ -z "$CHROME_PATH" ]; then
+            echo "no Chrome/Chromium found for browser smoke" >&2
+            exit 1
+          fi
+          python3 -m http.server 8766 --bind 127.0.0.1 --directory sdk > "$RUNNER_TEMP/sdk_server.log" 2>&1 &
+          SERVER_PID=$!
+          trap 'kill "$SERVER_PID" 2>/dev/null || true' EXIT
+          for attempt in $(seq 1 30); do
+            if curl -fsS http://127.0.0.1:8766/examples/compact.html >/dev/null; then
+              break
+            fi
+            sleep 0.5
+          done
+          curl -fsS http://127.0.0.1:8766/examples/compact.html >/dev/null
+          NODE_PATH=node_modules node tools/sdk_smoke.cjs http://127.0.0.1:8766 "$CHROME_PATH"
 
       - name: moon check --target native
         run: |
@@ -140,6 +176,24 @@ jobs:
         run: |
           export PATH="$HOME/.moon/bin:$PATH"
           python3 tools/check_relay_tests.py
+
+      # G05: the joint-fault trace engine is native-only for the same reason;
+      # its ten tests are gated the same way (golden trace byte for byte,
+      # every refusal code, restart versus crash, certification refusals,
+      # v1 messages, trimming, dropped saves and backups, and the rollback
+      # boundaries).
+      - name: moon test --target native cmd/stress/core (joint-fault engine suite)
+        run: |
+          export PATH="$HOME/.moon/bin:$PATH"
+          python3 tools/check_relay_tests.py --suite stress
+
+      # G04-C: the relay client's state model — the record file it refuses to
+      # start from, the write it refuses by name, and the numbers it will not
+      # read with wrap-around.  Native-only for the same reason; same gate.
+      - name: moon test --target native cmd/relayclient/core (relay client suite)
+        run: |
+          export PATH="$HOME/.moon/bin:$PATH"
+          python3 tools/check_relay_tests.py --suite relayclient
 
       # Measured facts about `moon test` (MoonBit 0.1.20261119): removing
       # `moon.pkg` makes both `moon test` and `moon check` exit **255**; only
@@ -240,6 +294,50 @@ jobs:
         run: |
           export PATH="$HOME/.moon/bin:$PATH"
           python3 tools/v2_fault_injection.py
+
+      # G05: the joint-fault stress harness.  The fixed `moonboard-trace-v3`
+      # traces pin the G05 fixes and the documented rollback boundaries with
+      # concrete card fields; the seeded fast layer generates 3, 5 and 10
+      # replicas through offline periods, delayed / duplicated / lost
+      # messages, restarts, crashes, rollbacks, backup imports, trimming and
+      # certified reclaim, computes every checkpoint with the independent
+      # Python model and compares the engine's whole output byte for byte.
+      # The medium and long layers are local runs recorded in evidence/g05/.
+      - name: Joint-fault stress harness (fixed samples + fast layer)
+        run: |
+          export PATH="$HOME/.moon/bin:$PATH"
+          moon build --release --target native cmd/stress
+          python3 tools/joint_diff.py --no-build \
+            --trace samples/joint_v3_recovery.txt \
+            --trace samples/joint_v3_rollback_reacquire.txt \
+            --trace samples/joint_v3_reclaim_import.txt \
+            --trace samples/joint_v3_rollback_stale_backup.txt \
+            --trace samples/joint_v3_roster_after_crash.txt \
+            --trace samples/joint_v3_ghost_save.txt \
+            --trace samples/joint_v3_ghost_save_diverged.txt \
+            --trace samples/joint_v3_tombstone_returns.txt \
+            --trace samples/joint_v3_rollback_progress.txt \
+            --trace samples/joint_v3_rollback_reuse_seq.txt \
+            --trace samples/joint_v3_rollback_pull_only.txt
+          python3 tools/joint_diff.py --no-build --layer ci
+
+      # G05: a seed must give the same trace in any process.  Python walks a
+      # set of names in an order that changes from process to process; the
+      # fast layer's traces and a short campaign-schedule trace with 3 and
+      # with 10 replicas are generated under five hash seeds and compared,
+      # and a known regression — devices waiting for their resync taken in
+      # set order — must make them differ.  About a minute.
+      - name: Joint generator gives one trace per seed in any process
+        run: |
+          python3 tools/joint_hash_order.py
+
+      # G05: prove the joint harness catches a premature reclaim, delete
+      # metadata loss and valid-edit loss behind the trace replay, and passes
+      # again after restoring.
+      - name: Joint fault injection (the joint harness must catch known defects)
+        run: |
+          export PATH="$HOME/.moon/bin:$PATH"
+          python3 tools/joint_fault_injection.py
 
       # How much of the interesting behaviour does that harness reach?
       # A run that reports zero node-decided conflicts means the tie-break

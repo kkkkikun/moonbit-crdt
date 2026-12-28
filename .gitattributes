@@ -1,1 +1,8 @@
 docs/*.log whitespace=-trailing-space
+# Board render lines end with a tab (empty tags column); keep evidence logs verbatim.
+evidence/g04/*.log whitespace=-trailing-space
+# G04-C transcripts: same, and the capture writes a blank line after each step.
+evidence/g04c/*.log whitespace=-trailing-space,-blank-at-eof
+# H12 transcripts: compiler output and captured failure scenes are kept
+# verbatim (some lines end in spaces).
+evidence/h12/** whitespace=-trailing-space,-blank-at-eof

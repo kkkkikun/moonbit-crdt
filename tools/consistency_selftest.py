@@ -69,11 +69,15 @@
 用法：
     python3 tools/consistency_selftest.py
 退出码：0 = 全部符合预期；1 = 有用例不符合预期（**在没修的树上也会是 1**）。
+
+G05 证据判据（`check_g05_evidence`）的负向回归在文件后半（`g05_selftest`）：
+在一棵临时副本上先造出完全一致的基线，再逐个施加缺陷型变异体。
 """
 from __future__ import annotations
 
 import argparse
 import ast
+import contextlib
 import importlib.util
 import io
 import os
@@ -86,23 +90,44 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.abspath(os.path.join(HERE, ".."))
 README = os.path.join(ROOT, "README.md")
 
-BREAKDOWN_LINE = ("Concrete semantics of every operation, pinned down one by one — "
-                  "**101 tests in\ntotal** (43 unit, 10 property, 48 regression).")
+def load_gate(path: str | None = None):
+    """加载门禁模块（默认是本目录下的 tools/check_consistency.py）。"""
+    target = path or os.path.join(HERE, "check_consistency.py")
+    spec = importlib.util.spec_from_file_location("cc_selftest", target)
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    return mod
 
-# 诱饵：**合法**的白名单三元组，和 = 101（= 项目声明的测试数）。
+
+# 项目声明的测试数只有一个来源：门禁源码里的 `EXPECTED_TESTS`。README 的声明与
+# 本自测里每一个「和 = 声明数」的诱饵都跟随它；改动测试数时只需改那一处常量、
+# README 与下面的 `BREAKDOWN`。
+DECLARED = load_gate().EXPECTED_TESTS
+
+# README 分解锚点句里的三个类别数（必须与 README 那一句逐字一致，见
+# `BREAKDOWN_LINE`）。`main()` 先核对三者之和等于声明数。
+BREAKDOWN = (46, 10, 76)
+
+BREAKDOWN_LINE = ("Concrete semantics of every operation, pinned down one by one — "
+                  f"**{DECLARED} tests in\ntotal** ({BREAKDOWN[0]} unit, "
+                  f"{BREAKDOWN[1]} property, {BREAKDOWN[2]} regression).")
+
+# 诱饵：**合法**的白名单三元组，和 = 声明数。
 # 它必须合法：诱饵一旦自己就不合法，它报的「分解问题」就与被测判据无关，
 # 自检也就失去了鉴别力（第十二轮 M-2 的原样）。
-DECOY = ("For reference, the harness itself counts 56 unit, 10 property, 35 regression "
+DECOY = ("For reference, the harness itself counts 56 unit, 10 property, "
+         f"{DECLARED - 66} regression "
          "fixtures for its own self-checks.\n")
 
 # 第十四轮 m-2 的反例：一句**完全合规**的非白名单分解。
-# 和值 = 101 = 项目声明的测试数，类别名只是把「tests」写成「suites」。
+# 和值 = 声明数，类别名只是把「tests」写成「suites」。
 # 旧判据只看「所在句子有没有声明测试数」，于是把这一句判错（门禁 exit 3）——
 # 那是**误报**，不是缺陷检出。
-COMPLIANT_TRIPLE = ("The 101 tests are organised as 56 unit suites, 10 property suites "
-                    "and 35 regression suites.\n")
+COMPLIANT_TRIPLE = (f"The {DECLARED} tests are organised as 56 unit suites, "
+                    "10 property suites "
+                    f"and {DECLARED - 66} regression suites.\n")
 
-# 第十四轮 m-5 的反例（沿用）：纯散文里的三元组，和值 ≠ 101，且同一句里没有
+# 第十四轮 m-5 的反例（沿用）：纯散文里的三元组，和值 ≠ 声明数，且同一句里没有
 # 「N tests」—— 它们**不是**分解，不阻断。
 PROSE_TRIPLE = ("We ran 5 benchmarks, 3 suites and 2 oracles during development.\n")
 PROSE_TRIPLE2 = ("The deployment uses 3 shards, 5 replicas and 2 zones.\n")
@@ -125,8 +150,8 @@ PROSE_TEST_BATCH = ("We ran 3 test cases, 2 test suites and 1 test batch "
 # 第十六轮 m-5 的**对照**：不是分解的三元组，但同一句里**在三元组之外**声明了
 # 测试数 ⇒ 那一句自相矛盾 ⇒ 必须报（`declared-sum`）。
 # 这一只保证「误报面收窄」不是把判据整体放松。
-DECLARED_SUM_TRIPLE = ("The suite has 101 tests: 28 benchmarks, 10 suites "
-                        "and 12 oracles.\n")
+DECLARED_SUM_TRIPLE = (f"The suite has {DECLARED} tests: 28 benchmarks, "
+                        "10 suites and 12 oracles.\n")
 
 # 第十六轮 m-6 的反例：**分隔符**决定三元组能不能被看见。
 # 旧分隔符集合（`,` `+` `;` `、` `，` `and`）不含 `/`、`&`、破折号（– — ~），
@@ -151,14 +176,6 @@ RULE_CATEGORY_SUM = "category-sum"
 RULE_DECLARED_SUM = "declared-sum"
 
 
-def load_gate(path: str | None = None):
-    """加载门禁模块（默认是本目录下的 tools/check_consistency.py）。"""
-    target = path or os.path.join(HERE, "check_consistency.py")
-    spec = importlib.util.spec_from_file_location("cc_selftest", target)
-    mod = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(mod)
-    return mod
-
 
 def cases(text: str):
     """(名称, 变异后的 README, 期望, 期望的机器码)
@@ -175,11 +192,12 @@ def cases(text: str):
 
     # --- 合规侧：这些改动**不许**产生任何问题 ---
     add("C0 未改动的 README", text, "none")
-    add("C1 未改动 + 合法诱饵（和 = 101）", text + "\n" + DECOY, "none")
-    # 第十四轮 m-2：合规的非白名单分解（和 = 101，同一句声明了测试数）
-    add("C2 合规的非白名单分解（和 = 101）", text + "\n" + COMPLIANT_TRIPLE, "none")
+    add(f"C1 未改动 + 合法诱饵（和 = {DECLARED}）", text + "\n" + DECOY, "none")
+    # 第十四轮 m-2：合规的非白名单分解（和 = 声明数，同一句声明了测试数）
+    add(f"C2 合规的非白名单分解（和 = {DECLARED}）", text + "\n" + COMPLIANT_TRIPLE, "none")
     # 第十四轮 m-5（沿用）：纯散文里的三元组不是分解
-    add("C3 纯散文三元组（和 ≠ 101，同一句未声明测试数）", text + "\n" + PROSE_TRIPLE, "none")
+    add("C3 纯散文三元组（和 ≠ 声明数，同一句未声明测试数）",
+        text + "\n" + PROSE_TRIPLE, "none")
     add("C4 纯散文三元组（分片/副本/可用区）", text + "\n" + PROSE_TRIPLE2, "none")
 
     # --- 缺陷侧：这些改动**必须**被抓住 ---
@@ -187,7 +205,8 @@ def cases(text: str):
         m = text.replace(
             BREAKDOWN_LINE,
             "Concrete semantics of every operation, pinned down one by one — "
-            "**101 tests in\ntotal** (28 unit" + sep + "10 property" + sep + "12 regression).")
+            f"**{DECLARED} tests in\ntotal** (28 unit" + sep + "10 property" + sep
+            + "12 regression).")
         assert m != text, label + " 变异未生效"
         add(f"M{label} 改句式({label}) + 数字错 + 合法诱饵", m + "\n" + DECOY,
             "at_least_one", RULE_ANCHOR_SUM)
@@ -200,7 +219,7 @@ def cases(text: str):
     m5 = text.replace(
         BREAKDOWN_LINE,
         "Concrete semantics of every operation, pinned down one by one — "
-        "**101 tests in\ntotal** (28 unit, 10 property, 12 regression).")
+        f"**{DECLARED} tests in\ntotal** (28 unit, 10 property, 12 regression).")
     assert m5 != text, "M5 变异未生效"
     add("M5 逗号句式 + 数字错", m5, "at_least_one", RULE_ANCHOR_SUM)
 
@@ -228,7 +247,7 @@ def cases(text: str):
     # 对照组：与 X8 相同的三元组，但**同一句里声明了测试数** ——
     # 旧判据能抓住它（证明 X4/X7/X8 逃逸的唯一变量就是「句子里有没有 N tests」）。
     add("X9 对照组：X8 三元组 + 同一句声明了测试数",
-        text + "\nThe 101 tests were once organised as 28 units, 10 properties "
+        text + f"\nThe {DECLARED} tests were once organised as 28 units, 10 properties "
                "and 12 regressions.\n",
         "at_least_one", RULE_CATEGORY_SUM)
 
@@ -245,7 +264,7 @@ def cases(text: str):
         ("G5 散文三元组（test cases / test suites / test batch）",
          PROSE_TEST_BATCH),
     ):
-        add(f"{name}（和值 ≠ 101，同一句未声明测试数）", text + "\n" + tail, "none")
+        add(f"{name}（和值 ≠ 声明数，同一句未声明测试数）", text + "\n" + tail, "none")
 
     # 第十六轮 m-5 的对照：非分解的三元组 + 句子里在三元组之外声明了测试数。
     add("G6 非分解三元组 + 同句在三元组之外声明测试数",
@@ -480,19 +499,159 @@ def structural_probe(gate, all_cases, ev_dir: Path, mutator, label: str,
     return "PASS", ""
 
 
+# --------------------------------------------------------------------------
+# G05 证据判据（evidence/g05）：完整、指纹是当前树的、清单对得上、每个固定
+# 样本都被 CI 回放且在记录里一致、文档的七张结果表等于证据。
+#
+# 做法与 README 判据相同，但**不依赖当前树是否一致**：先把判据用到的文件
+# 复制进一棵临时副本，并在副本里造出「完全一致」的基线（PROVENANCE.txt 写
+# 入副本自己的指纹、SHA256SUMS 重算、文档表格按副本的 JSON 重填）。基线
+# 必须**零问题**；然后逐个施加缺陷型变异体，断言「至少一条问题，且含指定
+# 的机器码」，每个变异体之后恢复原状。
+# --------------------------------------------------------------------------
+
+def _sha256(path: Path) -> str:
+    import hashlib
+    return hashlib.sha256(path.read_bytes()).hexdigest()
+
+
+def _refresh_sums(directory: Path) -> None:
+    names = sorted(p.name for p in directory.iterdir()
+                   if p.is_file() and p.name != "SHA256SUMS")
+    directory.joinpath("SHA256SUMS").write_text(
+        "".join(f"{_sha256(directory / name)}  {name}\n" for name in names),
+        encoding="utf-8")
+
+
+def g05_copy(gate, tmp: Path) -> Path:
+    """一棵 G05 证据完全一致的临时副本（见上面的说明）。"""
+    import shutil
+    import provenance
+    import joint_fill_doc
+
+    root = Path(ROOT)
+    copy = tmp / "g05-root"
+    copy.mkdir()
+    # 指纹覆盖的全部文件，加上判据读的其余几样。
+    names = list(provenance.file_hashes(root)) + [
+        ".github/workflows/ci.yml", "docs/G05_JOINT_RELIABILITY.md"]
+    names += [f"evidence/g05/{p.name}" for p in (root / "evidence" / "g05").iterdir()
+              if p.is_file()]
+    names += [f"samples/{p.name}" for p in (root / "samples").glob("joint_v3_*.txt")]
+    for name in names:
+        target = copy / name
+        target.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copy2(root / name, target)
+    evidence = copy / "evidence" / "g05"
+    fingerprint = gate.current_fingerprint(copy)
+    assert fingerprint, "the temporary copy has no fingerprint"
+    evidence.joinpath("PROVENANCE.txt").write_text(
+        f"# written by the selftest\ncode-fp     : {fingerprint}\n", encoding="utf-8")
+    with contextlib.redirect_stdout(io.StringIO()):
+        refilled = joint_fill_doc.refill(copy)
+    assert refilled == 0, "the temporary copy's tables cannot be refilled"
+    _refresh_sums(evidence)
+    return copy
+
+
+def g05_selftest(gate) -> bool:
+    ok = True
+    print("=== G05 证据判据 · 负向回归（临时副本先做成完全一致）===")
+    with tempfile.TemporaryDirectory() as tmp:
+        copy = g05_copy(gate, Path(tmp))
+        evidence = copy / "evidence" / "g05"
+        problems = gate.check_g05_evidence(copy)
+        if problems:
+            ok = False
+            print(f"  基线（一致的副本）→ {len(problems)} 条问题（期望 0 条）→ FAIL")
+            for p in problems[:3]:
+                print("        └ " + str(p)[:150])
+        else:
+            print("  基线（一致的副本）→ 0 条问题 → PASS")
+
+        def mutate(code: str, what: str, change, restore) -> None:
+            nonlocal ok
+            change()
+            try:
+                found = gate.check_g05_evidence(copy)
+            finally:
+                restore()
+            codes = sorted({getattr(p, "code", None) for p in found} - {None})
+            good = bool(found) and code in codes
+            print(f"  {what} → {len(found)} 条，机器码 {codes or ['<none>']}"
+                  f"（期望含「{code}」）→ {'PASS' if good else 'FAIL'}")
+            if not good:
+                ok = False
+                for p in found[:3]:
+                    print("        └ " + str(p)[:150])
+
+        # 每个变异体：改动 → 判定 → 恢复。
+        log = evidence / "ci.log"
+        original = log.read_bytes()
+        mutate("g05-manifest", "改 ci.log 一个字节",
+               lambda: log.write_bytes(original + b"x"),
+               lambda: log.write_bytes(original))
+
+        sums = evidence / "SHA256SUMS"
+        lines = sums.read_text(encoding="utf-8").splitlines(keepends=True)
+        mutate("g05-manifest", "SHA256SUMS 漏列一个文件",
+               lambda: sums.write_text("".join(lines[1:]), encoding="utf-8"),
+               lambda: sums.write_text("".join(lines), encoding="utf-8"))
+
+        prov = evidence / "PROVENANCE.txt"
+        text = prov.read_text(encoding="utf-8")
+        mutate("g05-missing", "删去 PROVENANCE.txt",
+               lambda: prov.unlink(), lambda: prov.write_text(text, encoding="utf-8"))
+
+        missing = evidence / "long_n5.json"
+        data = missing.read_bytes()
+        mutate("g05-missing", "删去 long_n5.json",
+               lambda: missing.unlink(), lambda: missing.write_bytes(data))
+
+        source = copy / "tools" / "joint_diff.py"
+        code = source.read_text(encoding="utf-8")
+        mutate("g05-stale", "源码改一行（tools/joint_diff.py 追加注释）",
+               lambda: source.write_text(code + "\n# one more line\n", encoding="utf-8"),
+               lambda: source.write_text(code, encoding="utf-8"))
+
+        sample = copy / "samples" / "joint_v3_zz_selftest.txt"
+        mutate("g05-sample", "新增一个固定样本但没有接入 CI",
+               lambda: sample.write_text("moonboard-trace-v3\n", encoding="utf-8"),
+               lambda: sample.unlink())
+
+        doc = copy / "docs" / "G05_JOINT_RELIABILITY.md"
+        table = doc.read_text(encoding="utf-8")
+
+        def bend(text: str) -> str:
+            rows = [line for line in text.split("\n") if line.startswith("| ci.json 3 replicas |")]
+            assert rows, "the fast layer's row is missing from the document"
+            return text.replace(rows[0], rows[0][:-1] + "0 |", 1)
+
+        mutate("g05-doc-table", "文档结果表改一个格",
+               lambda: doc.write_text(bend(table), encoding="utf-8"),
+               lambda: doc.write_text(table, encoding="utf-8"))
+    print("合计（G05）：%s" % ("全部符合预期" if ok else "有用例不符合预期"))
+    return ok
+
+
 def main() -> int:
     ap = argparse.ArgumentParser()
     ap.parse_args()
     gate = load_gate()
     text = open(README, encoding="utf-8").read()
     ev_dir = Path(ROOT) / "evidence"
+    if sum(BREAKDOWN) != DECLARED:
+        print(f"BREAKDOWN {BREAKDOWN} 之和为 {sum(BREAKDOWN)}，与门禁声明的 "
+              f"EXPECTED_TESTS={DECLARED} 不一致：改测试数时漏改了自测的分解常量。",
+              file=sys.stderr)
+        return 1
     all_cases = cases(text)
     baseline = baseline_problems(gate, text, ev_dir)
     ok = True
     print("=== C05 一致性门禁 · 分解判据负向回归"
           "（第十一轮 m-8 / 第十二轮 m-2 / 第十四轮 m-1·m-2·m-3 / "
           "第十六轮 m-5·m-6·m-7）===")
-    print(f"诱饵（合法白名单三元组，和 = 101）：{DECOY.strip()}")
+    print(f"诱饵（合法白名单三元组，和 = {DECLARED}）：{DECOY.strip()}")
     print("断言口径：**问题条数 + 机器码**（不核对报错措辞）")
     if baseline:
         print(f"基线（未改动的 README 本身的问题，已从每个用例里减掉）：{len(baseline)} 条")
@@ -528,6 +687,10 @@ def main() -> int:
             ok = False
         elif reason:
             print(f"        └ {reason}")
+
+    # --- G05 证据判据（evidence/g05）：完整、指纹、清单、样本、文档表格 ---
+    if not g05_selftest(gate):
+        ok = False
 
     print("合计：%s" % ("全部符合预期" if ok else "有用例不符合预期"))
     if ok:

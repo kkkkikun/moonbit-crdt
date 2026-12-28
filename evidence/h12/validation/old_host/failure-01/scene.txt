@@ -1,0 +1,224 @@
+# what failed
+scenario: proto
+page.waitForFunction: Timeout 30000ms exceeded.
+    at waitCards (\\wsl.localhost\Ubuntu-22.04\home\kikun\Competition\moonbit-crdt\tools\web_relay_smoke.cjs:497:15)
+    at Object.proto (\\wsl.localhost\Ubuntu-22.04\home\kikun\Competition\moonbit-crdt\tools\web_relay_smoke.cjs:640:9)
+    at async runOnce (\\wsl.localhost\Ubuntu-22.04\home\kikun\Competition\moonbit-crdt\tools\web_relay_smoke.cjs:686:9)
+    at async \\wsl.localhost\Ubuntu-22.04\home\kikun\Competition\moonbit-crdt\tools\web_relay_smoke.cjs:859:22
+
+# the scene
+relay port open when the scene was taken: true
+run started 2026-12-25T03:08:51.400Z; scene taken 2026-12-25T03:09:32.764Z (41.4 s later)
+
+operations (what the test did):
+     1.593s  relay-a: click #add
+     1.880s  relay-b: click #add
+     2.926s  relay-b: uncheck #online
+     2.944s  relay-a: click #add
+     4.954s  relay-b: click #add
+     4.973s  relay-b: check #online
+     5.984s  relay-a: click #add
+     8.390s  __proto__: click #add
+
+=== page relay-a  http://127.0.0.1:8768/?writer=relay-a&relay=ws://127.0.0.1:18091/ws&relaytoken=smoke-relay
+  status       : "saved locally (writer relay-a, clock 5)"
+  transport    : "relay joined"   online switch: true
+  applied      : {"relay-a":"5","relay-b":"3"}   (changes applied per writer, by moonSyncSeen)
+  sync report  : "last sync: fallback=1 regressed=0 dropped=0 total=0"
+  rendered     : 6 card(s) [{"column":"todo","id":"__proto__@5","title":"Card 6"},{"column":"todo","id":"relay-a@1","title":"Card 1"},{"column":"todo","id":"relay-a@3","title":"Card 3"},{"column":"todo","id":"relay-a@4","title":"Card 5"},{"column":"todo","id":"relay-b@2","title":"Card 2"},{"column":"todo","id":"relay-b@3","title":"Card 3"}]
+  stored record: 6 card(s) ["__proto__@5","relay-a@1","relay-a@3","relay-a@4","relay-b@2","relay-b@3"]
+                 tombstones []  clock 5  history 780 chars
+  progress     : "progress __proto__ 5\nprogress relay-a 4\nprogress relay-b 3\n"
+  status trail : 10 change(s)
+       1.510s  [transport online] "not saved yet (writer relay-a, clock 0)"
+       1.521s  [relay joined] "relay joined ws://127.0.0.1:18091/ws"
+       1.855s  [relay joined] "saving…"
+       1.863s  [relay joined] "saved locally (writer relay-a, clock 1)"
+       1.928s  [relay joined] "saved locally (writer relay-a, clock 2)"
+       3.955s  [relay joined] "saving…"
+       4.023s  [relay joined] "saved locally (writer relay-a, clock 3)"
+       7.985s  [relay joined] "saving…"
+       8.052s  [relay joined] "saved locally (writer relay-a, clock 4)"
+      10.391s  [relay joined] "saved locally (writer relay-a, clock 5)"
+  page errors  : 0
+  console      : 1 line(s)
+       1.514s  [error] Failed to load resource: the server responded with a status of 404 (File not found) (http://127.0.0.1:8768/favicon.ico)
+  sockets      : 1 opened by the page
+    ws://127.0.0.1:18091/ws  OPEN for 39.8 s
+  socket frames: 37
+     1.510s  connecting ws://127.0.0.1:18091/ws
+     1.520s  open
+     1.520s  sent join
+     1.521s  recv ok
+     1.521s  sent hello → everyone
+     1.522s  sent sync-request → everyone
+     1.565s  recv hello ← relay-b
+     1.565s  recv sync-request ← relay-b
+     1.567s  sent sync-reply → relay-b v2 fallback=1 clock=0 snapshot 80 chars
+     1.864s  sent sync-request → everyone relay-a=1
+     1.870s  recv sync-reply ← relay-b v2 fallback=1 clock=0 snapshot 80 chars
+     1.870s  recv pull ← relay-b     relay-b=0
+     1.876s  sent sync-reply → relay-b v2 fallback=1 clock=1 snapshot 172 chars
+     1.916s  recv sync-request ← relay-b relay-a=1,relay-b=2
+     1.918s  sent sync-reply → relay-b v2 fallback=0 clock=1
+     1.919s  sent pull → relay-b     relay-a=1
+     1.925s  recv sync-reply ← relay-b v2 fallback=1 clock=2 snapshot 264 chars
+     4.024s  sent sync-request → everyone relay-a=3,relay-b=2
+     5.001s  recv hello ← relay-b
+     5.002s  recv sync-request ← relay-b relay-a=1,relay-b=3
+     5.003s  sent sync-reply → relay-b v2 fallback=0 clock=3
+     5.004s  sent pull → relay-b     relay-a=3,relay-b=2
+     5.010s  recv sync-reply ← relay-b v2 fallback=0 clock=3
+     8.053s  sent sync-request → everyone relay-a=4,relay-b=3
+     8.056s  recv sync-reply ← relay-b v2 fallback=0 clock=3
+     8.057s  recv pull ← relay-b     relay-a=3,relay-b=3
+     8.059s  sent sync-reply → relay-b v2 fallback=0 clock=4
+     8.296s  recv hello ← __proto__
+     8.299s  recv sync-request ← __proto__
+     8.301s  sent sync-reply → __proto__ v2 fallback=1 clock=4 snapshot 540 chars
+     8.344s  recv hello ← relay-plain
+     8.345s  recv sync-request ← relay-plain
+     8.347s  sent sync-reply → relay-plain v2 fallback=1 clock=4 snapshot 540 chars
+    10.377s  recv sync-request ← __proto__ __proto__=5,relay-a=4,relay-b=4
+    10.379s  sent sync-reply → __proto__ v2 fallback=0 clock=4
+    10.380s  sent pull → __proto__   relay-a=4,relay-b=3
+    10.388s  recv sync-reply ← __proto__ v2 fallback=1 clock=5 snapshot 638 chars
+
+=== page relay-b  http://127.0.0.1:8768/?writer=relay-b&relay=ws://127.0.0.1:18091/ws&relaytoken=smoke-relay
+  status       : "saved locally (writer relay-b, clock 4)"
+  transport    : "relay joined"   online switch: true
+  applied      : {"relay-b":"4","relay-a":"4"}   (changes applied per writer, by moonSyncSeen)
+  sync report  : "last sync: fallback=0 regressed=0 dropped=0 total=0"
+  rendered     : 5 card(s) [{"column":"todo","id":"relay-a@1","title":"Card 1"},{"column":"todo","id":"relay-a@3","title":"Card 3"},{"column":"todo","id":"relay-a@4","title":"Card 5"},{"column":"todo","id":"relay-b@2","title":"Card 2"},{"column":"todo","id":"relay-b@3","title":"Card 3"}]
+  stored record: 5 card(s) ["relay-a@1","relay-a@3","relay-a@4","relay-b@2","relay-b@3"]
+                 tombstones []  clock 4  history 549 chars
+  progress     : "progress relay-a 4\nprogress relay-b 3\n"
+  status trail : 13 change(s)
+       1.555s  [transport online] "not saved yet (writer relay-b, clock 0)"
+       1.560s  [relay joined] "relay joined ws://127.0.0.1:18091/ws"
+       1.573s  [relay joined] "saved locally (writer relay-b, clock 0)"
+       1.879s  [relay joined] "saved locally (writer relay-b, clock 1)"
+       1.907s  [relay joined] "saving…"
+       1.912s  [relay joined] "saved locally (writer relay-b, clock 2)"
+       2.940s  [transport offline] "saved locally (writer relay-b, clock 2)"
+       4.965s  [transport offline] "saving…"
+       4.968s  [transport offline] "saved locally (writer relay-b, clock 3)"
+       4.994s  [relay connecting] "saved locally (writer relay-b, clock 3)"
+       5.000s  [relay joined] "relay joined ws://127.0.0.1:18091/ws"
+       5.007s  [relay joined] "saved locally (writer relay-b, clock 3)"
+       8.062s  [relay joined] "saved locally (writer relay-b, clock 4)"
+  page errors  : 0
+  console      : 0 line(s)
+  sockets      : 2 opened by the page
+    ws://127.0.0.1:18091/ws  CLOSED for 39.8 s
+    ws://127.0.0.1:18091/ws  OPEN for 36.3 s
+  socket frames: 38
+     1.555s  connecting ws://127.0.0.1:18091/ws
+     1.559s  open
+     1.559s  sent join
+     1.560s  recv ok
+     1.560s  sent hello → everyone
+     1.562s  sent sync-request → everyone
+     1.568s  recv sync-reply ← relay-a v2 fallback=1 clock=0 snapshot 80 chars
+     1.865s  recv sync-request ← relay-a relay-a=1
+     1.868s  sent sync-reply → relay-a v2 fallback=1 clock=0 snapshot 80 chars
+     1.868s  sent pull → relay-a     relay-b=0
+     1.877s  recv sync-reply ← relay-a v2 fallback=1 clock=1 snapshot 172 chars
+     1.915s  sent sync-request → everyone relay-a=1,relay-b=2
+     1.920s  recv sync-reply ← relay-a v2 fallback=0 clock=1
+     1.920s  recv pull ← relay-a     relay-a=1
+     1.924s  sent sync-reply → relay-a v2 fallback=1 clock=2 snapshot 264 chars
+     2.940s  sent bye
+     2.941s  close (code 1006)
+     4.994s  connecting ws://127.0.0.1:18091/ws
+     4.999s  open
+     4.999s  sent join
+     5.000s  recv ok
+     5.000s  sent hello → everyone
+     5.001s  sent sync-request → everyone relay-a=1,relay-b=3
+     5.004s  recv sync-reply ← relay-a v2 fallback=0 clock=3
+     5.005s  recv pull ← relay-a     relay-a=3,relay-b=2
+     5.009s  sent sync-reply → relay-a v2 fallback=0 clock=3
+     8.054s  recv sync-request ← relay-a relay-a=4,relay-b=3
+     8.056s  sent sync-reply → relay-a v2 fallback=0 clock=3
+     8.056s  sent pull → relay-a     relay-a=3,relay-b=3
+     8.060s  recv sync-reply ← relay-a v2 fallback=0 clock=4
+     8.296s  recv hello ← __proto__
+     8.299s  recv sync-request ← __proto__
+     8.301s  sent sync-reply → __proto__ v2 fallback=1 clock=4 snapshot 540 chars
+     8.344s  recv hello ← relay-plain
+     8.345s  recv sync-request ← relay-plain
+     8.347s  sent sync-reply → relay-plain v2 fallback=1 clock=4 snapshot 540 chars
+    10.377s  recv sync-request ← __proto__ __proto__=5,relay-a=4,relay-b=4
+    10.379s  sent sync-reply → __proto__ v2 fallback=0 clock=4
+
+=== page __proto__  http://127.0.0.1:8768/?writer=__proto__&relay=ws://127.0.0.1:18091/ws&relaytoken=smoke-relay
+  status       : "saved locally (writer __proto__, clock 5)"
+  transport    : "relay joined"   online switch: true
+  applied      : {"relay-a":"4","relay-b":"4"}   (changes applied per writer, by moonSyncSeen)
+  sync report  : "last sync: fallback=1 regressed=0 dropped=0 total=0"
+  rendered     : 6 card(s) [{"column":"todo","id":"__proto__@5","title":"Card 6"},{"column":"todo","id":"relay-a@1","title":"Card 1"},{"column":"todo","id":"relay-a@3","title":"Card 3"},{"column":"todo","id":"relay-a@4","title":"Card 5"},{"column":"todo","id":"relay-b@2","title":"Card 2"},{"column":"todo","id":"relay-b@3","title":"Card 3"}]
+  stored record: 6 card(s) ["__proto__@5","relay-a@1","relay-a@3","relay-a@4","relay-b@2","relay-b@3"]
+                 tombstones []  clock 5  history 317 chars
+  progress     : "progress __proto__ 5\nprogress relay-a 4\nprogress relay-b 4\nprogress relay-plain 4\n"
+  status trail : 5 change(s)
+       8.289s  [transport online] "not saved yet (writer __proto__, clock 0)"
+       8.295s  [relay joined] "relay joined ws://127.0.0.1:18091/ws"
+       8.312s  [relay joined] "saved locally (writer __proto__, clock 4)"
+      10.320s  [relay joined] "saving…"
+      10.375s  [relay joined] "saved locally (writer __proto__, clock 5)"
+  page errors  : 0
+  console      : 0 line(s)
+  sockets      : 1 opened by the page
+    ws://127.0.0.1:18091/ws  OPEN for 33.1 s
+  socket frames: 17
+     8.289s  connecting ws://127.0.0.1:18091/ws
+     8.294s  open
+     8.294s  sent join
+     8.295s  recv ok
+     8.295s  sent hello → everyone
+     8.297s  sent sync-request → everyone
+     8.302s  recv sync-reply ← relay-b v2 fallback=1 clock=4 snapshot 540 chars
+     8.302s  recv sync-reply ← relay-a v2 fallback=1 clock=4 snapshot 540 chars
+     8.350s  recv hello ← relay-plain
+     8.350s  recv sync-request ← relay-plain
+     8.352s  sent sync-reply → relay-plain v2 fallback=1 clock=4 snapshot 540 chars
+    10.376s  sent sync-request → everyone __proto__=5,relay-a=4,relay-b=4
+    10.380s  recv sync-reply ← relay-b v2 fallback=0 clock=4
+    10.380s  recv sync-reply ← relay-a v2 fallback=0 clock=4
+    10.381s  recv pull ← relay-a     relay-a=4,relay-b=3
+    10.381s  recv sync-reply ← relay-plain v2 fallback=1 clock=4 snapshot 540 chars
+    10.385s  sent sync-reply → relay-a v2 fallback=1 clock=5 snapshot 638 chars
+
+=== page relay-plain  http://127.0.0.1:8768/?writer=relay-plain&relay=ws://127.0.0.1:18091/ws&relaytoken=smoke-relay
+  status       : "saved locally (writer relay-plain, clock 4)"
+  transport    : "relay joined"   online switch: true
+  applied      : {"relay-plain":"4","relay-a":"4","relay-b":"4"}   (changes applied per writer, by moonSyncSeen)
+  sync report  : "last sync: fallback=1 regressed=0 dropped=0 total=0"
+  rendered     : 5 card(s) [{"column":"todo","id":"relay-a@1","title":"Card 1"},{"column":"todo","id":"relay-a@3","title":"Card 3"},{"column":"todo","id":"relay-a@4","title":"Card 5"},{"column":"todo","id":"relay-b@2","title":"Card 2"},{"column":"todo","id":"relay-b@3","title":"Card 3"}]
+  stored record: 5 card(s) ["relay-a@1","relay-a@3","relay-a@4","relay-b@2","relay-b@3"]
+                 tombstones []  clock 4  history 0 chars
+  progress     : "progress __proto__ 4\nprogress relay-a 4\nprogress relay-b 4\nprogress relay-plain 4\n"
+  status trail : 3 change(s)
+       8.337s  [transport online] "not saved yet (writer relay-plain, clock 0)"
+       8.343s  [relay joined] "relay joined ws://127.0.0.1:18091/ws"
+       8.357s  [relay joined] "saved locally (writer relay-plain, clock 4)"
+  page errors  : 0
+  console      : 0 line(s)
+  sockets      : 1 opened by the page
+    ws://127.0.0.1:18091/ws  OPEN for 33.0 s
+  socket frames: 11
+     8.337s  connecting ws://127.0.0.1:18091/ws
+     8.342s  open
+     8.342s  sent join
+     8.343s  recv ok
+     8.343s  sent hello → everyone
+     8.345s  sent sync-request → everyone
+     8.348s  recv sync-reply ← relay-b v2 fallback=1 clock=4 snapshot 540 chars
+     8.348s  recv sync-reply ← relay-a v2 fallback=1 clock=4 snapshot 540 chars
+     8.355s  recv sync-reply ← __proto__ v2 fallback=1 clock=4 snapshot 540 chars
+    10.377s  recv sync-request ← __proto__ __proto__=5,relay-a=4,relay-b=4
+    10.380s  sent sync-reply → __proto__ v2 fallback=1 clock=4 snapshot 540 chars
+
+# relay log (tail)
+

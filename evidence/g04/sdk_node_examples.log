@@ -1,0 +1,24 @@
+# G04 SDK Node examples (Windows node v22.21.0)
+$ bash tools/build_sdk.sh && node sdk/examples/minimal.mjs && node sdk/examples/compact.mjs
+bob after bootstrap:
+todo	alice@1	Write the SDK example	doc
+[ok] converged after bidirectional sync
+doing	bob@4	Review by Carol	
+todo	alice@1	SDK example done	doc
+[ok] restart keeps identity + history; the next sync is incremental
+doing	bob@4	Review by Carol	
+todo	alice@1	SDK example merged	doc
+[ok] minimal Node example finished
+# exit: 0
+before: tombstones=1 history=2
+missing confirmation: refused (no confirmation from writer bob: the confirmed writer set is not closed)
+unknown capability: refused (adapter capability unknown for member bob)
+v1 adapter: refused (member bob runs a v1 adapter that cannot apply compaction barriers); v1 reply header=moonboard-sync-reply-v1
+stale confirmation: barrier alice 1; bob 2; carol 3 -> tombstones=0
+complete confirmation: barrier alice 4; bob 2; carol 3
+compact: tombstones=1 logEntries=1
+old backup on a new device: fallback=true regressed=true dropped=1
+view after reconnect: done	bob@2	Y2	 | todo	carol@3	W
+after recovery: second reply incremental, dana@6 reaches both devices, views equal
+[ok] certified compaction: refused when unconfirmed, reclaimed when complete, old backup recovers without resurrecting the deleted card
+# exit: 0

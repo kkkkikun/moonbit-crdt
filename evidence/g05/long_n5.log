@@ -1,0 +1,4 @@
+engine: /home/kikun/Competition/moonbit-crdt/_build/native/release/build/cmd/stress/stress.exe
+compaction campaigns: after every 1 convergence phase
+[ok] nodes=5 seed=20266221 steps=72829 engine=83.06s/35.5MB model=369.41s exchanges=4867 fallback=3596 incremental=2021 snapshot_bytes=114094624 reply_bytes=1505566 fallback_bytes=120577576 regressed=962 restarts=1729 crashes=1043 rollbacks=353 compactions=3899 campaigns=33 max_tombstones=1075 phases=33 imports=1 trims=840 history=0 tombstones=185 [backup=1926us crash=4442us import=3894us restart=4494us rollback=2560us save=2211us]
+[summary] 1 joint traces, 72829 steps in all: MoonBit and the Python joint model agree

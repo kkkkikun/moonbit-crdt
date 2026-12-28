@@ -1,8 +1,8 @@
 # differential coverage report
-# code fingerprint: 274740dacd6af6e873703c1476233583905a13da0d1319182b4ac3d8ca6d0d4e
+# code fingerprint: 00fcff1469adc1950b797e009d5a73ac45474d3de9520485cea1351c472eb03b
 # how much of the interesting behaviour the generated traffic actually reaches
 $ python3 tools/coverage_report.py --cases 2500 --seed 20261124 --max-ops 12
-# code fingerprint: 274740dacd6af6e873703c1476233583905a13da0d1319182b4ac3d8ca6d0d4e
+# code fingerprint: 00fcff1469adc1950b797e009d5a73ac45474d3de9520485cea1351c472eb03b
 == differential coverage report ==
 seed=20261124 cases/family=2500 max-ops=12
 (the stream below is the one the harness compares — both call fuzz_diff.generate_cases())

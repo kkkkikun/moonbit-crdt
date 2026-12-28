@@ -1,0 +1,16 @@
+[baseline] the fixed joint samples and the fast seeded layer agree with the independent model
+[ok] premature-reclaim: detected (a barrier that does not cover a delete reclaims it anyway)
+    samples: class=error:expect-tombstones-mismatch
+      [FAIL] samples/joint_v3_reclaim_import.txt class=error:expect-tombstones-mismatch:none
+    layer: class=compact:tombstones
+      [FAIL] nodes=3 steps=400 seed=20264221 class=error:expect-tombstones-mismatch:none
+[restored] premature-reclaim: correct implementation passes again
+[ok] delete-metadata-loss: detected (v2 incremental changes forget the deleting writer and sequence)
+    layer: class=compact:tombstones
+      [FAIL] nodes=3 steps=400 seed=20264221 class=compact:tombstones
+[restored] delete-metadata-loss: correct implementation passes again
+[ok] valid-edit-loss: detected (the regression reset discards post-barrier edits on live cards)
+    samples: class=error:expect-card-missing
+      [FAIL] samples/joint_v3_recovery.txt class=error:expect-card-missing:none
+[restored] valid-edit-loss: correct implementation passes again
+[verdict] 3/3 injected joint faults detected and restored

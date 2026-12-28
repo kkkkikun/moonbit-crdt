@@ -1,0 +1,12 @@
+engine: /home/kikun/Competition/moonbit-crdt/_build/native/release/build/cmd/stress/stress.exe
+[ok] samples/joint_v3_ghost_save.txt: MoonBit and the Python joint model agree (49 lines)
+[ok] samples/joint_v3_ghost_save_diverged.txt: MoonBit and the Python joint model agree (52 lines)
+[ok] samples/joint_v3_reclaim_import.txt: MoonBit and the Python joint model agree (33 lines)
+[ok] samples/joint_v3_recovery.txt: MoonBit and the Python joint model agree (118 lines)
+[ok] samples/joint_v3_rollback_progress.txt: MoonBit and the Python joint model agree (50 lines)
+[ok] samples/joint_v3_rollback_pull_only.txt: MoonBit and the Python joint model agree (29 lines)
+[ok] samples/joint_v3_rollback_reacquire.txt: MoonBit and the Python joint model agree (35 lines)
+[ok] samples/joint_v3_rollback_reuse_seq.txt: MoonBit and the Python joint model agree (23 lines)
+[ok] samples/joint_v3_rollback_stale_backup.txt: MoonBit and the Python joint model agree (27 lines)
+[ok] samples/joint_v3_roster_after_crash.txt: MoonBit and the Python joint model agree (41 lines)
+[ok] samples/joint_v3_tombstone_returns.txt: MoonBit and the Python joint model agree (29 lines)

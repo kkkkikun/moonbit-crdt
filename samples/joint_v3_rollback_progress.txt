@@ -1,0 +1,44 @@
+moonboard-trace-v3
+doc	rollback-progress
+start	A	0
+start	B	0
+start	C	0
+create	A	P	todo
+pull	C	A	m0
+answer	m0
+apply	C	m0
+save	C	s1
+create	C	X	todo
+pull	B	C	m1
+answer	m1
+apply	B	m1
+expect-card	B	todo	C@2	X	-
+create	A	Q	doing
+create	A	R	done
+pull	C	A	m2
+answer	m2
+apply	C	m2
+rollback	C	s1
+expect-gone	C	C@2
+pull	C	A	m3
+answer	m3
+apply	C	m3
+pull	B	A	m4
+answer	m4
+apply	B	m4
+crash	A
+pull	A	C	m5
+answer	m5
+apply	A	m5
+push	B	m6
+apply	C	m6
+expect-card	C	todo	C@2	X	-
+certify	A	B	C
+compact	A
+crash	C
+pull	C	A	m7
+answer	m7
+apply	C	m7
+expect-card	B	todo	C@2	X	-
+expect-tombstones	C	0
+expect-gone	C	C@2

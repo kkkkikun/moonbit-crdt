@@ -108,9 +108,12 @@ fn replay_trace_v1(lines : Array[String]) -> String {
       }
       match sessions.get(parts[1]) {
         None => return trace_error(index, "unknown-node")
-        Some(session) => {
-          let _ = session.create_card(parts[2], parts[3])
-        }
+        Some(session) =>
+          // G04-C: a writer with no number left refuses the write; an empty
+          // id is that refusal, not a card.
+          if session.create_card(parts[2], parts[3]) == "" {
+            return trace_error(index, "op-rejected")
+          }
       }
     } else if verb == "rename" {
       if parts.length() != 4 {
@@ -368,9 +371,12 @@ pub fn replay_recovery_trace(text : String) -> String {
       }
       match sessions.get(parts[1]) {
         None => return trace_error(index, "unknown-node")
-        Some(session) => {
-          let _ = session.create_card(parts[2], parts[3])
-        }
+        Some(session) =>
+          // G04-C: a writer with no number left refuses the write; an empty
+          // id is that refusal, not a card.
+          if session.create_card(parts[2], parts[3]) == "" {
+            return trace_error(index, "op-rejected")
+          }
       }
     } else if verb == "rename" {
       if parts.length() != 4 {
@@ -663,32 +669,26 @@ fn split_tab(line : String) -> Array[String] {
 }
 
 ///|
+/// A non-negative decimal integer that fits an `Int64`, or `None` for
+/// anything else.  A `start` clock used to wrap around the way the persisted
+/// formats did (G04-C); now such a clock is `bad-clock`.
 fn parse_trace_i64(text : String) -> Int64? {
   let units = text.code_units()
   if units.length() == 0 {
     return None
   }
   let mut i = 0
-  let mut negative = false
-  if units[0] == 45 {
-    negative = true
-    i = 1
-  }
-  if i >= units.length() {
-    return None
-  }
   let mut value = 0L
   while i < units.length() {
     let d = units[i]
     if d < 48 || d > 57 {
       return None
     }
+    if value > (9223372036854775807L - (d.to_int64() - 48L)) / 10L {
+      return None
+    }
     value = value * 10L + (d.to_int64() - 48L)
     i = i + 1
   }
-  if negative {
-    Some(-value)
-  } else {
-    Some(value)
-  }
+  Some(value)
 }
