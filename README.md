@@ -18,6 +18,7 @@
 
 | What to inspect | Command / Link |
 |---|---|
+| Online Docs & Live Demo | [Documentation Site](https://kkkkikun.github.io/moonbit-crdt/) · [Offline Board Demo (`?compact=1`)](https://kkkkikun.github.io/moonbit-crdt/demo/?compact=1) |
 | Install from `mooncakes.io` | `moon add kkkkikun/moonbit-crdt@0.2.1` ([Release v0.2.1](https://github.com/kkkkikun/moonbit-crdt/releases/tag/v0.2.1)) |
 | Check & run core test suite | `moon check && moon test` (wasm-gc / JS / native suites in [CI](.github/workflows/ci.yml)) |
 | Run end-to-end demos | `moon run cmd/main`, `moon run cmd/board`, `moon run cmd/sync`, `moon run cmd/certify`, `moon run cmd/examples` |
