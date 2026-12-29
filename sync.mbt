@@ -64,6 +64,7 @@ pub enum SyncError {
   BadRequest
   BadReply
   WrongDocument(String)
+  Recovering
 }
 
 ///|
@@ -72,6 +73,7 @@ pub fn SyncError::message(self : SyncError) -> String {
     SyncError::BadRequest => "bad sync request"
     SyncError::BadReply => "bad sync reply"
     SyncError::WrongDocument(doc) => "sync belongs to another document: " + doc
+    SyncError::Recovering => "responder is recovering and cannot serve state"
   }
 }
 
@@ -111,6 +113,7 @@ pub enum SyncDecision {
   SyncHistoryGap
   SyncInvalid
   SyncForeignDocument
+  SyncRecovering
 }
 
 ///|
@@ -122,6 +125,7 @@ pub fn SyncDecision::label(self : SyncDecision) -> String {
     SyncDecision::SyncHistoryGap => "history-gap"
     SyncDecision::SyncInvalid => "invalid"
     SyncDecision::SyncForeignDocument => "wrong-document"
+    SyncDecision::SyncRecovering => "recovering"
   }
 }
 
@@ -134,6 +138,7 @@ pub fn SyncDecision::is_fallback(self : SyncDecision) -> Bool {
     SyncDecision::SyncHistoryGap => true
     SyncDecision::SyncInvalid => false
     SyncDecision::SyncForeignDocument => false
+    SyncDecision::SyncRecovering => false
   }
 }
 
@@ -142,6 +147,9 @@ pub fn SyncDecision::is_fallback(self : SyncDecision) -> Bool {
 /// changing any state (F02).  The reply itself stays the wire contract; this
 /// is the human-readable cause a host records next to a fallback.
 pub fn Session::sync_decision(self : Session, request : String) -> SyncDecision {
+  if self.recovering {
+    return SyncDecision::SyncRecovering
+  }
   let parsed = match parse_sync_request(request) {
     Some(v) => v
     None => return SyncDecision::SyncInvalid
@@ -510,6 +518,7 @@ fn sync_error_reply(error : SyncError) -> String {
     )
     SyncError::BadRequest => lines.push("error bad-request")
     SyncError::BadReply => lines.push("error bad-reply")
+    SyncError::Recovering => lines.push("error recovering")
   }
   lines.push("end")
   join_with(lines, "\n") + "\n"
@@ -585,17 +594,22 @@ fn parse_sync_request(text : String) -> SyncRequest? {
 }
 
 ///|
-/// Builds the progress report this replica sends to a peer.
+/// Builds the progress report this replica sends to a peer.  While recovering
+/// (G07-2 / RFC §9 D4), omits all `have` lines so every peer answers with a
+/// `no-progress` full-snapshot fallback, allowing pull-only hosts to complete
+/// full merges without changing the wire format.
 pub fn Session::sync_request(self : Session) -> String {
   let lines = [SYNC_REQUEST_HEADER]
   lines.push("doc " + escape_field(self.board.doc_id))
-  let writers = []
-  for (writer, _) in self.seen.iter() {
-    writers.push(writer)
-  }
-  for writer in sort_strings(writers).iter() {
-    let seq = self.synced_through_value(writer)
-    lines.push("have " + escape_field(writer) + " " + "\{seq}")
+  if !self.recovering {
+    let writers = []
+    for (writer, _) in self.seen.iter() {
+      writers.push(writer)
+    }
+    for writer in sort_strings(writers).iter() {
+      let seq = self.synced_through_value(writer)
+      lines.push("have " + escape_field(writer) + " " + "\{seq}")
+    }
   }
   lines.push("end")
   join_with(lines, "\n") + "\n"
@@ -695,6 +709,9 @@ fn Session::requester_below_barrier(
 }
 
 fn Session::answer_sync_impl(self : Session, request : String, v2 : Bool) -> String {
+  if self.recovering {
+    return sync_error_reply(SyncError::Recovering)
+  }
   let parsed = match parse_sync_request(request) {
     Some(v) => v
     None => return sync_error_reply(SyncError::BadRequest)
@@ -900,6 +917,8 @@ fn parse_sync_reply(text : String) -> ReplyParse {
     } else if fields.length() >= 2 && fields[0] == "error" {
       if fields[1] == "bad-request" {
         return ReplyFailed(SyncError::BadRequest)
+      } else if fields[1] == "recovering" {
+        return ReplyFailed(SyncError::Recovering)
       } else if fields[1] == "wrong-document" && fields.length() == 3 {
         let doc = match unescape_field(fields[2]) {
           Some(v) => v

@@ -88,6 +88,11 @@ pub struct Session {
   // keeps forcing it when a reset, a compaction or a trim later raises the
   // floor into the lost range.  Importing the stored log clears it.
   priv mut lost_through : Int64
+  // True while this session is recovering from an old backup or saturated
+  // clock under a new writer identity (G07-1/2/3/6, RFC §9 D1/D4/D8): local
+  // writes, compaction and outgoing sync replies are refused until the host
+  // completes full merges and calls `finish_recovery()`.
+  priv mut recovering : Bool
 }
 
 ///|
@@ -107,6 +112,7 @@ pub fn Session::start(board : Board, identity : ReplicaIdentity) -> Session {
     reset_dropped: 0,
     history_floor: 0L,
     lost_through: 0L,
+    recovering: false,
   }
 }
 
@@ -124,6 +130,93 @@ pub fn Session::restore(record : LocalRecord) -> Session {
   session.seen.set(record.writer, record.clock)
   session.lost_through = record.clock
   session
+}
+
+///|
+fn start_recovery_session(
+  board : Board,
+  old_writer : String,
+  old_clock : Int64,
+  new_writer : String,
+) -> Result[Session, String] {
+  if new_writer == "" {
+    return Err("recovery requires a non-empty new writer identity")
+  }
+  if new_writer == old_writer {
+    return Err(
+      "recovery requires a new writer identity distinct from " + old_writer,
+    )
+  }
+  if board.known_writers().contains(new_writer) {
+    return Err(
+      "recovery writer " + new_writer +
+      " is already present in the board; choose a fresh writer identity",
+    )
+  }
+  let actual_max = board.max_recorded_time()
+  if actual_max == INT64_MAX {
+    return Err(
+      "board already contains timestamps at Int64 max; start a new document to continue writing",
+    )
+  }
+  let (next_board, start_clock) = if old_clock == INT64_MAX ||
+    board.clock_hint == INT64_MAX {
+    (board.with_clock_hint(actual_max), actual_max)
+  } else {
+    let base = if old_clock > board.clock_hint {
+      old_clock
+    } else {
+      board.clock_hint
+    }
+    (board, base)
+  }
+  let session = Session::start(
+    next_board,
+    ReplicaIdentity::new(new_writer, start_clock),
+  )
+  session.recovering = true
+  Ok(session)
+}
+
+///|
+/// Restores an old local recovery record under a fresh writer identity and
+/// enters recovery mode (G07-1 / D1, G07-2 / D4, G07-3 / D8, G07-6).
+///
+/// Unlike `Session::restore` (normal restart keeping the same identity), this
+/// assigns `new_writer`, starts with empty `seen` so pull requests trigger
+/// `no-progress` full-snapshot merges from peers, blocks local writes and
+/// refuses outgoing sync replies until the host calls `finish_recovery()`.
+pub fn Session::restore_as_recovery(
+  record : LocalRecord,
+  new_writer : String,
+) -> Result[Session, String] {
+  start_recovery_session(record.board, record.writer, record.clock, new_writer)
+}
+
+///|
+/// Transitions an existing session (for example one whose logical clock was
+/// saturated at `Int64` max by a peer reply, G07-6) to a fresh writer
+/// identity in recovery mode.  Shares the same safety rules as
+/// `Session::restore_as_recovery`.
+pub fn Session::recover_with_new_writer(
+  self : Session,
+  new_writer : String,
+) -> Result[Session, String] {
+  start_recovery_session(self.board, self.writer, self.clock, new_writer)
+}
+
+///|
+/// True while this session is in recovery mode (writes, compaction and
+/// outgoing sync replies are blocked until `finish_recovery()`).
+pub fn Session::is_recovering(self : Session) -> Bool {
+  self.recovering
+}
+
+///|
+/// Exits recovery mode after the host has completed full merges with peers
+/// that may hold operations from the previous identity (G07-2 / D4).
+pub fn Session::finish_recovery(self : Session) -> Unit {
+  self.recovering = false
 }
 
 ///|
@@ -167,6 +260,10 @@ pub(all) enum WriteRefusal {
   MissingCard
   /// The card is deleted; a deleted card does not come back.
   DeletedCard
+  /// The session is recovering from an old backup or saturated clock under a
+  /// new writer identity; writes are blocked until full merges complete and
+  /// `finish_recovery()` is called (G07-2 / RFC §9 D4).
+  Recovering
 }
 
 ///|
@@ -180,6 +277,8 @@ pub fn WriteRefusal::message(self : WriteRefusal) -> String {
       "tag counter exhausted: this writer's tag counter is at the largest Int64"
     MissingCard => "no such card"
     DeletedCard => "the card is deleted"
+    Recovering =>
+      "session is recovering: complete full merges and call finish_recovery before writing or serving state"
   }
 }
 
@@ -241,6 +340,9 @@ pub fn Session::try_create_card(
   title : String,
   column : String,
 ) -> Result[String, WriteRefusal] {
+  if self.recovering {
+    return Err(WriteRefusal::Recovering)
+  }
   let time = match self.reserve_time() {
     Ok(t) => t
     Err(refusal) => return Err(refusal)
@@ -267,6 +369,9 @@ pub fn Session::try_rename_card(
   id : String,
   title : String,
 ) -> Result[Unit, WriteRefusal] {
+  if self.recovering {
+    return Err(WriteRefusal::Recovering)
+  }
   if self.board.is_deleted(id) {
     return Err(WriteRefusal::DeletedCard)
   }
@@ -299,6 +404,9 @@ pub fn Session::try_move_card(
   id : String,
   column : String,
 ) -> Result[Unit, WriteRefusal] {
+  if self.recovering {
+    return Err(WriteRefusal::Recovering)
+  }
   if self.board.is_deleted(id) {
     return Err(WriteRefusal::DeletedCard)
   }
@@ -332,6 +440,9 @@ pub fn Session::try_add_tag(
   id : String,
   tag : String,
 ) -> Result[Unit, WriteRefusal] {
+  if self.recovering {
+    return Err(WriteRefusal::Recovering)
+  }
   if self.board.is_deleted(id) {
     return Err(WriteRefusal::DeletedCard)
   }
@@ -370,6 +481,9 @@ pub fn Session::try_remove_tag(
   id : String,
   tag : String,
 ) -> Result[Unit, WriteRefusal] {
+  if self.recovering {
+    return Err(WriteRefusal::Recovering)
+  }
   if self.board.is_deleted(id) {
     return Err(WriteRefusal::DeletedCard)
   }
@@ -403,6 +517,9 @@ pub fn Session::try_delete_card(
   self : Session,
   id : String,
 ) -> Result[Unit, WriteRefusal] {
+  if self.recovering {
+    return Err(WriteRefusal::Recovering)
+  }
   if self.board.is_deleted(id) {
     return Ok(())
   }
@@ -480,6 +597,11 @@ pub fn CompactResult::refusal_reason(self : CompactResult) -> String {
 /// tombstones `(writer, seq)` with `barrier[writer] >= seq` are reclaimed
 /// together with the hidden card data.
 pub fn Session::compact(self : Session, barrier : Map[String, Int64]) -> CompactResult {
+  if self.recovering {
+    return CompactResult::Refused(
+      "session is recovering: finish recovery before compacting",
+    )
+  }
   for (writer, seq) in barrier.iter() {
     // A negative entry would be written into the v2 snapshot, where no
     // reader accepts it (G04-C): refuse it before anything changes.
@@ -529,6 +651,30 @@ pub fn Session::view(self : Session) -> BoardView {
 ///|
 pub fn Session::export_snapshot(self : Session) -> String {
   self.board.encode_snapshot()
+}
+
+///|
+/// Exports an exchangeable v1 snapshot only when the session is not in
+/// recovery mode (G07-3 / RFC §9 D8).
+pub fn Session::try_export_snapshot(
+  self : Session,
+) -> Result[String, WriteRefusal] {
+  if self.recovering {
+    return Err(WriteRefusal::Recovering)
+  }
+  Ok(self.board.encode_snapshot())
+}
+
+///|
+/// Exports an exchangeable v2 snapshot only when the session is not in
+/// recovery mode (G07-3 / RFC §9 D8).
+pub fn Session::try_export_snapshot_v2(
+  self : Session,
+) -> Result[String, WriteRefusal] {
+  if self.recovering {
+    return Err(WriteRefusal::Recovering)
+  }
+  Ok(self.board.encode_snapshot_v2())
 }
 
 ///|

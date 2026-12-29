@@ -365,6 +365,41 @@ pub fn Board::known_writers(self : Board) -> Array[String] {
 }
 
 ///|
+/// The largest logical timestamp actually recorded on any card or tombstone
+/// in this board (0 when the board is empty).  Used by recovery (G07-6) to
+/// distinguish an inflated `clock_hint` from a board whose own card or
+/// tombstone timestamps have reached `Int64` max.
+pub fn Board::max_recorded_time(self : Board) -> Int64 {
+  let mut max_t = 0L
+  for (id, card) in self.cards.iter() {
+    match Board::card_created(id) {
+      Some((_, t)) => if t > max_t { max_t = t }
+      None => ()
+    }
+    for (_, ts) in card.title.entries.iter() {
+      if ts.0 > max_t {
+        max_t = ts.0
+      }
+    }
+    for (_, ts) in card.column.entries.iter() {
+      if ts.0 > max_t {
+        max_t = ts.0
+      }
+    }
+  }
+  for (id, tomb) in self.deleted.iter() {
+    match Board::card_created(id) {
+      Some((_, t)) => if t > max_t { max_t = t }
+      None => ()
+    }
+    if tomb.seq > max_t {
+      max_t = tomb.seq
+    }
+  }
+  max_t
+}
+
+///|
 /// Merges a certified barrier into the board's barrier (per-writer max;
 /// barriers are monotonic knowledge).
 pub fn Board::with_compact_barrier(self : Board, barrier : Map[String, Int64]) -> Board {

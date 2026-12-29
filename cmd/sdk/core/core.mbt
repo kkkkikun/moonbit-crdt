@@ -36,7 +36,7 @@ pub fn restore(record : String) -> @moonbit-crdt.Session? {
 /// missing or deleted — which keeps the `ok` envelope the 0.2.0 SDK returned.
 fn write_error(refusal : @moonbit-crdt.WriteRefusal) -> String? {
   match refusal {
-    ClockExhausted | ClockInvalid | CounterExhausted =>
+    ClockExhausted | ClockInvalid | CounterExhausted | Recovering =>
       Some("error " + refusal.message() + "\n")
     MissingCard | DeletedCard => None
   }

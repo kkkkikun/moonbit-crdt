@@ -45,6 +45,7 @@ fn refusal_text(refusal : @moonbit-crdt.WriteRefusal) -> String {
     CounterExhausted => "CounterExhausted"
     MissingCard => "MissingCard"
     DeletedCard => "DeletedCard"
+    Recovering => "Recovering"
   }
   name + ": " + refusal.message()
 }

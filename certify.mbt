@@ -166,6 +166,11 @@ pub fn Session::certify_compaction(
   self : Session,
   members : Array[MemberConfirmation],
 ) -> CompactionCertification {
+  if self.recovering {
+    return CompactionRefused(
+      "session is recovering: finish recovery before certifying compaction",
+    )
+  }
   if members.length() == 0 {
     return CompactionRefused(
       "no member confirmation: the host must report every device in the room",
