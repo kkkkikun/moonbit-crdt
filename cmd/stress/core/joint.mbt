@@ -778,10 +778,11 @@ fn joint_certify(joint : Joint, parts : Array[String]) -> String {
         k = k + 1
       }
     } else {
-      // The writer set is the node's own progress plus the barrier it
-      // inherited; every writer other than the node itself needs a report.
+      // G07-4 (RFC §9 D5): the known writer set includes the node's own
+      // progress plus every historical writer provably present in its board
+      // (cards, LWW timestamps, tag dot counters/dots, v2 tombstones, barriers).
       let known = session.progress_writers()
-      for (writer, _) in session.board().compact_barrier().iter() {
+      for writer in session.board().known_writers().iter() {
         if !known.contains(writer) {
           known.push(writer)
         }

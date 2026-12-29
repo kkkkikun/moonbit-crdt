@@ -509,3 +509,98 @@ test "G04-A: a writer learned after a certification was shown makes the next cal
     "todo\t" + world.y + "\tY\t\ntodo\t" + world.w + "\tW\t\ntodo\t" + z + "\tZ\t",
   )
 }
+
+///|
+/// G07-4 (RFC §9 D5): after a crash (record-only restore) or snapshot import,
+/// the progress map no longer mentions writers whose cards, field edits, tags
+/// or v2 tombstones are still provably in the board.  Certification must refuse
+/// when the roster omits any of them and leave the session untouched.
+test "G07-4: certification refuses when a writer provably in the board is omitted from the roster" {
+  let capable = @moonbit-crdt.CompactionCapable
+  // 1. Card creator present only in the board after a crash (record-only restore).
+  let world = f01_shared_world()
+  assert_true(@moonbit-crdt.sync_pair(world.a, world.b))
+  assert_true(@moonbit-crdt.sync_pair(world.a, world.c))
+  let a_rec = match @moonbit-crdt.decode_local(world.a.save_local()).record() {
+    Some(r) => r
+    None => panic()
+  }
+  let a_crashed = @moonbit-crdt.Session::restore(a_rec)
+  // After crash, A only has progress for itself; B and C are provably in the board.
+  assert_eq(a_crashed.progress_writers(), ["A"])
+  assert_eq(a_crashed.board().known_writers(), ["A", "B", "C"])
+  let before = g04a_state(a_crashed)
+  let refused_b = a_crashed.certify_and_compact([
+    confirm(world.a, capable),
+    confirm(world.c, capable),
+  ])
+  assert_false(refused_b.is_compacted())
+  assert_eq(
+    refused_b.refusal_reason(),
+    "no confirmation from writer B: the confirmed writer set is not closed",
+  )
+  g04a_unchanged(a_crashed, before)
+
+  // 2. Field editor (LWW title writer), tag writer (OR-Set), and v2 tombstone writer
+  //    learned solely via snapshot import (never added to `seen`).
+  let a = @moonbit-crdt.Session::start(
+    @moonbit-crdt.Board::new("g07-4"),
+    @moonbit-crdt.ReplicaIdentity::new("A", 0L),
+  )
+  let b = @moonbit-crdt.Session::start(
+    @moonbit-crdt.Board::new("g07-4"),
+    @moonbit-crdt.ReplicaIdentity::new("B", 0L),
+  )
+  let c = @moonbit-crdt.Session::start(
+    @moonbit-crdt.Board::new("g07-4"),
+    @moonbit-crdt.ReplicaIdentity::new("C", 0L),
+  )
+  let d = @moonbit-crdt.Session::start(
+    @moonbit-crdt.Board::new("g07-4"),
+    @moonbit-crdt.ReplicaIdentity::new("D", 0L),
+  )
+  let x = a.create_card("X", "todo")
+  let y = a.create_card("Y", "todo")
+  assert_true(b.receive_snapshot(a.export_snapshot_v2()).is_ok())
+  assert_true(b.rename_card(y, "Y-by-B"))
+  assert_true(c.receive_snapshot(b.export_snapshot_v2()).is_ok())
+  assert_true(c.add_tag(y, "urgent"))
+  assert_true(d.receive_snapshot(c.export_snapshot_v2()).is_ok())
+  assert_true(d.delete_card(x))
+  // A imports D's v2 snapshot directly: A has progress only for A, yet B (title),
+  // C (tag) and D (tombstone) are provably present in A's board.
+  assert_true(a.receive_snapshot(d.export_snapshot_v2()).is_ok())
+  assert_eq(a.progress_writers(), ["A"])
+  assert_eq(a.board().known_writers(), ["A", "B", "C", "D"])
+  let snap_before = a.export_snapshot_v2()
+  let miss_b = a.certify_compaction([
+    confirm(a, capable),
+    confirm(c, capable),
+    confirm(d, capable),
+  ])
+  assert_false(miss_b.is_authorized())
+  assert_true(miss_b.refusal_reason().contains("writer B"))
+  let miss_c = a.certify_compaction([
+    confirm(a, capable),
+    confirm(b, capable),
+    confirm(d, capable),
+  ])
+  assert_false(miss_c.is_authorized())
+  assert_true(miss_c.refusal_reason().contains("writer C"))
+  let miss_d = a.certify_compaction([
+    confirm(a, capable),
+    confirm(b, capable),
+    confirm(c, capable),
+  ])
+  assert_false(miss_d.is_authorized())
+  assert_true(miss_d.refusal_reason().contains("writer D"))
+  assert_eq(a.export_snapshot_v2(), snap_before)
+  // Providing all four reports authorizes certification cleanly.
+  let ok = a.certify_compaction([
+    confirm(a, capable),
+    confirm(b, capable),
+    confirm(c, capable),
+    confirm(d, capable),
+  ])
+  assert_true(ok.is_authorized())
+}

@@ -277,6 +277,94 @@ pub fn Board::compact_barrier(self : Board) -> Map[String, Int64] {
 }
 
 ///|
+fn dot_writer(dot : String) -> String? {
+  let parts = []
+  for part in dot.split("#").iter() {
+    parts.push(part.to_owned())
+  }
+  if parts.length() < 2 {
+    return None
+  }
+  match parse_i64(parts[parts.length() - 1]) {
+    Some(_) => {
+      let prefix = []
+      for i = 0; i < parts.length() - 1; i = i + 1 {
+        prefix.push(parts[i])
+      }
+      let writer = join_with(prefix, "#")
+      if writer != "" {
+        Some(writer)
+      } else {
+        None
+      }
+    }
+    None => None
+  }
+}
+
+///|
+fn record_known_writer(writers : Map[String, Bool], writer : String) -> Unit {
+  if writer != "" {
+    writers.set(writer, true)
+  }
+}
+
+///|
+/// Every historical writer provably present in this board (G07-4, RFC §9 D5):
+/// card creators (`writer@time`), LWW title/column timestamp writers, OR-Set
+/// tag dot counters and dots/tombstones, v2 deletion tombstone writers, and
+/// inherited compaction barrier entries.  Returned in lexical order.
+pub fn Board::known_writers(self : Board) -> Array[String] {
+  let found : Map[String, Bool] = Map([])
+  for (id, card) in self.cards.iter() {
+    match Board::card_created(id) {
+      Some((writer, _)) => record_known_writer(found, writer)
+      None => ()
+    }
+    for (_, ts) in card.title.entries.iter() {
+      record_known_writer(found, ts.2)
+    }
+    for (_, ts) in card.column.entries.iter() {
+      record_known_writer(found, ts.2)
+    }
+    for (writer, _) in card.tags.counters.iter() {
+      record_known_writer(found, writer)
+    }
+    for (_, dots) in card.tags.elems.iter() {
+      for dot in dots.iter() {
+        match dot_writer(dot) {
+          Some(writer) => record_known_writer(found, writer)
+          None => ()
+        }
+      }
+    }
+    for (_, dots) in card.tags.tombstones.iter() {
+      for dot in dots.iter() {
+        match dot_writer(dot) {
+          Some(writer) => record_known_writer(found, writer)
+          None => ()
+        }
+      }
+    }
+  }
+  for (id, tomb) in self.deleted.iter() {
+    match Board::card_created(id) {
+      Some((writer, _)) => record_known_writer(found, writer)
+      None => ()
+    }
+    record_known_writer(found, tomb.writer)
+  }
+  for (writer, _) in self.compact.iter() {
+    record_known_writer(found, writer)
+  }
+  let out = []
+  for (writer, _) in found.iter() {
+    out.push(writer)
+  }
+  sort_strings(out)
+}
+
+///|
 /// Merges a certified barrier into the board's barrier (per-writer max;
 /// barriers are monotonic knowledge).
 pub fn Board::with_compact_barrier(self : Board, barrier : Map[String, Int64]) -> Board {

@@ -177,12 +177,16 @@ def check_g01():
     check(reclaimed_b == 2,
           f"G01 B should reclaim 2 tombstones, got {reclaimed_b}")
     # A tombstone that arrived via a v1 snapshot has unknown source and is
-    # never reclaimable, even after its own writer compacts.
+    # never reclaimable, even after its own writer compacts.  Under G07-4 (D5)
+    # E's board provably contains C's card Z, so certifying without C refuses.
     e = Session(doc, "E")
     e.receive_snapshot(a.board.v1_snapshot_view())
     w = e.create_card("W", "todo")
-    barrier_e = e.certify([confirm(e)])
-    check(barrier_e is not None, "G01 certify E")
+    check(e.certify([confirm(e)]) is None,
+          "G07-4 certify E without C must refuse")
+    c_report = ("C", "v2", {"C": c.synced_through("C"), "E": e.clock})
+    barrier_e = e.certify([confirm(e), c_report])
+    check(barrier_e is not None, "G01 certify E with C")
     reclaimed_e, log_e = e.compact(barrier_e)
     check(reclaimed_e == 0,
           f"G01 unknown-source tombstones reclaim must be 0, got {reclaimed_e}")

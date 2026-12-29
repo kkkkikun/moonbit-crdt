@@ -199,6 +199,44 @@ class Board:
     def with_hint(self, hint: int) -> "Board":
         return Board(self.doc, hint, self.cards, self.deleted, self.compact)
 
+    def known_writers(self) -> list:
+        """Every writer provably present in this board (G07-4 / RFC §9 D5)."""
+        found = set()
+
+        def add(writer: str) -> None:
+            if writer:
+                found.add(writer)
+
+        def add_dot(dot: str) -> None:
+            pos = dot.rfind("#")
+            if pos > 0 and is_count(dot[pos + 1:]):
+                add(dot[:pos])
+
+        for card_id, card in self.cards.items():
+            created = card_created(card_id)
+            if created is not None:
+                add(created[0])
+            for _k, ts in card.title.entries.items():
+                add(ts[2])
+            for _k, ts in card.column.entries.items():
+                add(ts[2])
+            for writer in card.tags.counters:
+                add(writer)
+            for dots in card.tags.elems.values():
+                for dot in dots:
+                    add_dot(dot)
+            for dots in card.tags.seen.values():
+                for dot in dots:
+                    add_dot(dot)
+        for card_id, tomb in self.deleted.items():
+            created = card_created(card_id)
+            if created is not None:
+                add(created[0])
+            add(tomb.writer)
+        for writer in self.compact:
+            add(writer)
+        return sorted(found, key=sort_key)
+
     def merge(self, other: "Board") -> "Board":
         if self.doc != other.doc:
             return self
@@ -525,10 +563,11 @@ class Session:
                     sorted({w for w, cap, _a in members if cap == blocking},
                            key=sort_key))
         reported = {member[0] for member in members}
-        known = self.progress_writers()
-        for writer in self.board.compact:
+        known = list(self.progress_writers())
+        for writer in self.board.known_writers():
             if writer not in known:
                 known.append(writer)
+        known.sort(key=sort_key)
         missing = sorted({writer for writer in known
                           if writer != self.writer and writer not in reported},
                          key=sort_key)
@@ -543,10 +582,11 @@ class Session:
         for _writer, capability, _applied in members:
             if capability != "v2":
                 return None
-        known = self.progress_writers()
-        for writer in self.board.compact:
+        known = list(self.progress_writers())
+        for writer in self.board.known_writers():
             if writer not in known:
                 known.append(writer)
+        known.sort(key=sort_key)
         for writer in known:
             if writer != self.writer:
                 if not any(report[0] == writer for report in members):

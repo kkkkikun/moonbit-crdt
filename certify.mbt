@@ -196,12 +196,16 @@ pub fn Session::certify_compaction(
       }
     }
   }
+  // G07-4 (RFC §9 D5): every writer provably present in the progress map or
+  // anywhere in the board (card ids, LWW timestamps, tag dot counters/dots,
+  // v2 deletion tombstones, inherited barriers) must have a member report.
   let known = self.progress_writers()
-  for (writer, _) in self.board.compact_barrier().iter() {
+  for writer in self.board.known_writers().iter() {
     if !known.contains(writer) {
       known.push(writer)
     }
   }
+  let known = sort_strings(known)
   for writer in known.iter() {
     if writer != self.writer {
       match member_report(members, writer) {

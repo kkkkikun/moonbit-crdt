@@ -18,7 +18,7 @@ compact	A
 certify	B	B	A
 compact	B
 create	E	W	todo
-certify	E	E
+certify	E	E	A	B
 compact	E
 expect-card	A	todo	A@2	Z	-
 expect-card	B	todo	A@2	Z	-
