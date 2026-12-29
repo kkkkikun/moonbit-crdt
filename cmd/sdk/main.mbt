@@ -57,11 +57,12 @@ extern "js" fn register_sdk_compaction(
   import_snapshot : (String, String, String, String) -> String,
   sync_answer_for : (String, String, String, String, String) -> String,
   sync_apply_report : (String, String, String, String) -> String,
+  restore_as_recovery : (String, String) -> String,
 ) -> Unit =
-  #| function(snapshotV2, diagnostics, compactionCandidate, deviceReport, certify, certifyAndCompact, compact, trimHistory, importSnapshot, syncAnswerFor, syncApplyReport) {
+  #| function(snapshotV2, diagnostics, compactionCandidate, deviceReport, certify, certifyAndCompact, compact, trimHistory, importSnapshot, syncAnswerFor, syncApplyReport, restoreAsRecovery) {
   #|   Object.assign(globalThis.moonbitCrdtSDK, {
   #|     snapshotV2, diagnostics, compactionCandidate, deviceReport,
-  #|     certify, certifyAndCompact, compact, trimHistory, importSnapshot, syncAnswerFor, syncApplyReport,
+  #|     certify, certifyAndCompact, compact, trimHistory, importSnapshot, syncAnswerFor, syncApplyReport, restoreAsRecovery,
   #|   });
   #| }
 
@@ -94,5 +95,6 @@ fn main {
     @sdkcore.import_snapshot,
     @sdkcore.sync_answer_for,
     @sdkcore.sync_apply_report,
+    @sdkcore.restore_as_recovery,
   )
 }

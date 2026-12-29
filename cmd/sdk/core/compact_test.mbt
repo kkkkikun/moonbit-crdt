@@ -853,3 +853,40 @@ test "regression: sync_apply_report returns the updated history after a regressi
     @core.diagnostics(b_old.record, b_old.progress, b_old.history).contains("history 0"),
   )
 }
+
+///|
+test "G07: restore_as_recovery assigns a fresh writer, clears progress, and refuses invalid writers" {
+  let a = dev_new("g07-sdk", "A")
+  let c1 = dev_create(a, "X")
+  assert_eq(c1, "A@1")
+  assert_true(@core.restore_as_recovery(a.record, "").has_prefix("error "))
+  assert_true(@core.restore_as_recovery(a.record, "A").has_prefix("error "))
+  assert_true(@core.restore_as_recovery("not a record", "A2").has_prefix("error "))
+  let rec = g04_parse(@core.restore_as_recovery(a.record, "A2"))
+  assert_true(rec.ok)
+  assert_eq(rec.progress, "")
+  assert_true(
+    @core.diagnostics(rec.record, rec.progress, rec.history).contains("writer A2"),
+  )
+  assert_true(@core.render(rec.record).contains("A@1\tX"))
+}
+
+///|
+test "G07: restore_as_recovery recovers a saturated-clock record when card timestamps are below Int64 max" {
+  let a = dev_new("g07-sdk-sat", "A")
+  let _ = dev_create(a, "X")
+  let peer_reply = "moonboard-sync-reply-v2\ndoc g07-sdk-sat\nwriter P\nclock 9223372036854775807\nfallback 0\nend\n"
+  let applied = g04_parse(
+    @core.sync_apply_report(a.record, a.progress, a.history, peer_reply),
+  )
+  assert_true(applied.ok)
+  dev_take(a, applied)
+  assert_true(
+    @core.create(a.record, a.progress, a.history, "Blocked", "todo").has_prefix("error "),
+  )
+  let rec = g04_parse(@core.restore_as_recovery(a.record, "A2"))
+  assert_true(rec.ok)
+  let next = g04_parse(@core.create(rec.record, rec.progress, rec.history, "Y", "doing"))
+  assert_true(next.ok)
+  assert_true(@core.render(next.record).contains("A2@2\tY"))
+}

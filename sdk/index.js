@@ -317,6 +317,18 @@ export class Session {
     this.droppedEdits = 0;
     /** The report of the last `applySync`/`applySyncReport` (G04). */
     this.lastApply = null;
+    /** True while recovering from an old backup or saturated clock (G07). */
+    this.recovering = false;
+    /** Retained backups kept in isolation, never auto-synced or deleted (G07-5). */
+    this.quarantinedBackups = [];
+  }
+
+  _assertNotRecovering() {
+    if (this.recovering) {
+      throw new Error(
+        "moonbit-crdt SDK operation failed: error session is recovering: complete full merges and call finishRecovery before writing or serving state",
+      );
+    }
   }
 
   _take(parsed) {
@@ -338,26 +350,32 @@ export class Session {
   // anything is taken over, so `toJSON()` still returns what the session had.
 
   createCard(title, column = "todo") {
+    this._assertNotRecovering();
     return this._mutate(sdk.create(this.record, this.progress, this.history, title, column));
   }
 
   renameCard(id, title) {
+    this._assertNotRecovering();
     this._mutate(sdk.rename(this.record, this.progress, this.history, id, title));
   }
 
   deleteCard(id) {
+    this._assertNotRecovering();
     this._mutate(sdk.delete(this.record, this.progress, this.history, id));
   }
 
   moveCard(id, column) {
+    this._assertNotRecovering();
     this._mutate(sdk.moveCard(this.record, this.progress, this.history, id, column));
   }
 
   addTag(id, tag) {
+    this._assertNotRecovering();
     this._mutate(sdk.addTag(this.record, this.progress, this.history, id, tag));
   }
 
   removeTag(id, tag) {
+    this._assertNotRecovering();
     this._mutate(sdk.removeTag(this.record, this.progress, this.history, id, tag));
   }
 
@@ -374,7 +392,14 @@ export class Session {
   }
 
   syncRequest() {
-    return sdk.syncRequest(this.record, this.progress);
+    // G07-2 (D4): while recovering, omit all `have` watermarks so every peer
+    // responds with a `no-progress` full snapshot, matching Session::sync_request.
+    const req = sdk.syncRequest(this.record, this.recovering ? "" : this.progress);
+    if (!this.recovering || !req) return req;
+    return req
+      .split("\n")
+      .filter((line) => !line.startsWith("have "))
+      .join("\n");
   }
 
   /**
@@ -383,8 +408,13 @@ export class Session {
    * v2 reply (the 0.2.0 behaviour and the default), `"v1"` or `"unknown"`
    * gets the v1 reply a legacy adapter can apply.  Omit it only when every
    * peer is known to run 0.2.0 or later.
+   *
+   * While recovering (G07-3 / D8), refuses to serve state (`error recovering`).
    */
   answerSync(request, peerCapability = "v2") {
+    if (this.recovering) {
+      return "moonboard-sync-reply-v1\nerror recovering\nend\n";
+    }
     if (peerCapability === "v2") {
       return sdk.syncAnswer(this.record, this.progress, this.history, request);
     }
@@ -489,6 +519,7 @@ export class Session {
    * @returns {{ authorized: boolean, reason: string, barrier: object, barrierText: string }}
    */
   certifyCompaction(members) {
+    this._assertNotRecovering();
     const reply = sdk.certify(this.record, this.progress, rosterText(members));
     if (reply.startsWith("refused ")) {
       return { authorized: false, reason: reply.slice("refused ".length).trimEnd(), barrier: writerMap(), barrierText: "" };
@@ -518,6 +549,7 @@ export class Session {
    * @returns {{ compacted: boolean, reason: string, barrier: object, barrierText: string, tombstones: number, logEntries: number }}
    */
   certifyAndCompact(members) {
+    this._assertNotRecovering();
     const reply = sdk.certifyAndCompact(
       this.record, this.progress, this.history, rosterText(members),
     );
@@ -555,6 +587,7 @@ export class Session {
    * @returns {{ tombstones: number, logEntries: number }}
    */
   compact(barrier) {
+    this._assertNotRecovering();
     const parsed = parseOk(
       sdk.compact(this.record, this.progress, this.history, barrierText(barrier)),
     );
@@ -570,6 +603,7 @@ export class Session {
    * @returns {{ tombstones: number, logEntries: number }}
    */
   trimHistory(floor) {
+    this._assertNotRecovering();
     const parsed = parseOk(
       sdk.trimHistory(this.record, this.progress, this.history, numberToText(floor, "the history floor")),
     );
@@ -616,7 +650,115 @@ export class Session {
     // The dropped-edit counter is per session lifetime and is not persisted.
     session.droppedEdits = 0;
     session.lastApply = null;
+    session.recovering = false;
+    session.quarantinedBackups = [];
     return session;
+  }
+
+  // --- G07: recovery safety & backup quarantine ----------------------------
+
+  /**
+   * Restores an old backup or saturated-clock record under a fresh writer
+   * identity in recovery mode (G07-1/2/3/6, RFC §9 D1/D4/D8).  Local writes,
+   * compaction and outgoing sync replies are blocked until `finishRecovery()`
+   * is called after full merges complete.  Optional `options.quarantine`
+   * retains post-rollback backups in isolation without deleting or applying
+   * them automatically (G07-5 / D6).
+   */
+  static restoreFromBackup(storedOrRecord, newWriter, options = {}) {
+    const oldRecord =
+      typeof storedOrRecord === "string"
+        ? storedOrRecord
+        : storedOrRecord && typeof storedOrRecord.record === "string"
+          ? storedOrRecord.record
+          : "";
+    const parsed = parseOk(sdk.restoreAsRecovery(oldRecord, writerName(newWriter)));
+    const session = Object.create(Session.prototype);
+    session.record = parsed.record;
+    session.progress = parsed.progress;
+    session.history = parsed.history;
+    session.droppedEdits = 0;
+    session.lastApply = null;
+    session.recovering = true;
+    session.quarantinedBackups = [];
+    if (options && Array.isArray(options.quarantine)) {
+      for (const item of options.quarantine) {
+        if (!item || typeof item.label !== "string" || item.label === "") {
+          throw new TypeError("each quarantined backup needs a non-empty label");
+        }
+        const payload = typeof item.snapshot === "string" ? item.snapshot : item.record;
+        session.quarantineBackup(item.label, payload);
+      }
+    }
+    return session;
+  }
+
+  /** Exits recovery mode once full merges with peers have completed (G07-2). */
+  finishRecovery() {
+    this.recovering = false;
+  }
+
+  /**
+   * Stores a backup (exchangeable snapshot or local recovery record) in an
+   * isolated quarantine list (G07-5 / D6).  Quarantined backups are never
+   * auto-synced, never auto-imported and never deleted on rollback.
+   */
+  quarantineBackup(label, backupText) {
+    if (typeof label !== "string" || label === "") {
+      throw new TypeError("quarantined backup label must be a non-empty string");
+    }
+    if (typeof backupText !== "string" || backupText === "") {
+      throw new TypeError("quarantined backup payload must be a non-empty string");
+    }
+    const kind = backupText.startsWith("moonbit-crdt-board-local") ? "record" : "snapshot";
+    const existing = this.quarantinedBackups.find((entry) => entry.label === label);
+    if (existing) {
+      throw new Error(`quarantined backup label already exists: ${label}`);
+    }
+    this.quarantinedBackups.push({ label, kind, backup: backupText, mergedCount: 0 });
+  }
+
+  /** Lists all retained quarantined backups without modifying them (G07-5). */
+  listQuarantinedBackups() {
+    return this.quarantinedBackups.map((entry) => ({
+      label: entry.label,
+      kind: entry.kind,
+      backup: entry.backup,
+      mergedCount: entry.mergedCount,
+    }));
+  }
+
+  /**
+   * Explicitly merges one named quarantined backup into the current session
+   * under the engine's CRDT delete-wins rules (G07-5 / D6).  The original
+   * quarantined backup entry stays intact and is never deleted.
+   */
+  mergeQuarantinedBackup(label) {
+    const entry = this.quarantinedBackups.find((item) => item.label === label);
+    if (!entry) {
+      throw new Error(`no quarantined backup named ${JSON.stringify(label)}`);
+    }
+    const snap =
+      entry.kind === "record" ? sdk.snapshotV2(entry.backup) : entry.backup;
+    if (!snap) {
+      throw new Error(
+        `moonbit-crdt SDK operation failed: quarantined backup ${JSON.stringify(label)} could not be decoded`,
+      );
+    }
+    const before = this.diagnostics();
+    const cardsBefore = this.cardCount();
+    const { droppedEdits } = this.importSnapshot(snap);
+    const after = this.diagnostics();
+    const cardsAfter = this.cardCount();
+    entry.mergedCount += 1;
+    return {
+      label: entry.label,
+      droppedEdits,
+      cardsBefore,
+      cardsAfter,
+      tombstonesBefore: before.tombstones,
+      tombstonesAfter: after.tombstones,
+    };
   }
 }
 

@@ -76,6 +76,17 @@
       <textarea id="backup-text" rows="4" cols="82"></textarea>
     </p>
     <p><button id="import-backup">Import snapshot</button></p>
+    <h3>Backup quarantine (G07-5)</h3>
+    <p>
+      Quarantined backups stay isolated on this device — never auto-synced, never auto-imported,
+      and never deleted on rollback.  Merge one explicitly when you want its state applied.
+    </p>
+    <p>
+      <button id="quarantine-save">Quarantine current snapshot</button>
+      <select id="quarantine-list"></select>
+      <button id="quarantine-merge" disabled>Explicitly merge selected backup</button>
+    </p>
+    <pre id="quarantine-status"></pre>
     <p id="sync-report"></p>
   </section>
   <script src="./app.js"></script>

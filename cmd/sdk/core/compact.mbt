@@ -287,3 +287,21 @@ pub fn sync_apply_report(
     None => "error undecodable record\n"
   }
 }
+
+///|
+/// Restores an old local recovery record under a fresh writer identity for
+/// safe recovery (G07-1 / D1, G07-6).  Returns the standard mutation envelope
+/// with the new writer identity, empty progress and empty history, or
+/// `error <reason>` when the record does not decode, the new writer is empty,
+/// matches the old writer or already appears in the board, or existing card
+/// timestamps have already reached Int64 max.
+pub fn restore_as_recovery(record : String, new_writer : String) -> String {
+  match @moonbit-crdt.decode_local(record).record() {
+    Some(local_rec) =>
+      match @moonbit-crdt.Session::restore_as_recovery(local_rec, new_writer) {
+        Ok(session) => envelope("ok\n", session)
+        Err(reason) => "error " + reason + "\n"
+      }
+    None => "error undecodable record\n"
+  }
+}

@@ -70,6 +70,7 @@
   const HISTORY_KEY = "history";
   const WRITER_KEY = "moonbit-crdt.web.writer";
   const DROPPED_KEY = "moonbit-crdt.web.dropped.";
+  const QUARANTINE_KEY = "moonbit-crdt.web.quarantine.";
   const CHANNEL = "moonbit-crdt-transport-v1";
   // G04: the relay body of a capability announcement.  0.2.0 relay clients
   // match request / pull / reply prefixes only, so they drop it silently.
@@ -793,6 +794,92 @@
     await refreshDiagnostics();
   }
 
+  // G07-5 (D6): retain, isolate and explicitly merge backups without ever
+  // deleting user backup files or auto-syncing them.
+  function readQuarantine() {
+    try {
+      const raw = localStorage.getItem(QUARANTINE_KEY + myWriter);
+      const parsed = raw ? JSON.parse(raw) : [];
+      return Array.isArray(parsed) ? parsed : [];
+    } catch (e) {
+      return [];
+    }
+  }
+
+  function writeQuarantine(items) {
+    try {
+      localStorage.setItem(QUARANTINE_KEY + myWriter, JSON.stringify(items));
+    } catch (e) {}
+  }
+
+  function renderQuarantine(note) {
+    const select = compactElement("quarantine-list");
+    const mergeBtn = compactElement("quarantine-merge");
+    const statusEl = compactElement("quarantine-status");
+    if (!select || !mergeBtn || !statusEl) return;
+    const items = readQuarantine();
+    select.innerHTML = "";
+    for (const item of items) {
+      const opt = document.createElement("option");
+      opt.value = item.label;
+      opt.textContent = item.label + " (merged " + (item.mergedCount || 0) + "x)";
+      select.appendChild(opt);
+    }
+    mergeBtn.disabled = items.length === 0;
+    if (note) {
+      statusEl.textContent = note;
+    } else {
+      statusEl.textContent =
+        items.length === 0
+          ? "quarantine: empty (no backups retained yet)"
+          : "quarantine: " + items.length + " backup(s) retained in isolation";
+    }
+  }
+
+  async function quarantineCurrentSnapshot() {
+    const state = await readState();
+    const snap = globalThis.moonSnapshotV2
+      ? globalThis.moonSnapshotV2(state.record, fallback)
+      : globalThis.moonSnapshot(state.record, fallback);
+    if (!snap) {
+      renderQuarantine("quarantine refused: stored record cannot be read");
+      return;
+    }
+    const items = readQuarantine();
+    const label = myWriter + "-backup-" + (items.length + 1);
+    items.push({ label: label, snapshot: snap, mergedCount: 0 });
+    writeQuarantine(items);
+    renderQuarantine(
+      "quarantined " + label + " (" + snap.length + " bytes); isolated, never auto-synced"
+    );
+  }
+
+  async function mergeQuarantinedSelected() {
+    const select = compactElement("quarantine-list");
+    if (!select || !select.value) return;
+    const label = select.value;
+    const items = readQuarantine();
+    const entry = items.find(function (item) { return item.label === label; });
+    if (!entry) return;
+    const report = await runReportOperation("quarantine-merge", function (previous) {
+      return globalThis.moonImportSnapshot(
+        previous.record, fallback, previous.progress, previous.history, entry.snapshot
+      );
+    });
+    if (!report) return;
+    entry.mergedCount = (entry.mergedCount || 0) + 1;
+    writeQuarantine(items);
+    if (report.dropped > 0) {
+      droppedTotal += report.dropped;
+      try { localStorage.setItem(DROPPED_KEY + myWriter, String(droppedTotal)); } catch (e) {}
+    }
+    renderQuarantine(
+      "explicitly merged " + label + " (dropped edits: " + report.dropped +
+      "; original backup kept in quarantine)"
+    );
+    await refreshDiagnostics();
+  }
+
   function setupCompaction() {
     const panel = compactElement("compact-panel");
     if (!panel) return;
@@ -816,6 +903,19 @@
     compactElement("import-backup").addEventListener("click", function () {
       importBackup().catch(function (error) { status("import error: " + error); });
     });
+    const qSave = compactElement("quarantine-save");
+    if (qSave) {
+      qSave.addEventListener("click", function () {
+        quarantineCurrentSnapshot().catch(function (error) { status("quarantine error: " + error); });
+      });
+    }
+    const qMerge = compactElement("quarantine-merge");
+    if (qMerge) {
+      qMerge.addEventListener("click", function () {
+        mergeQuarantinedSelected().catch(function (error) { status("quarantine merge error: " + error); });
+      });
+    }
+    renderQuarantine();
     refreshDiagnostics().catch(function () {});
   }
 

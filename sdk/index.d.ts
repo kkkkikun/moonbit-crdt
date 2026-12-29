@@ -129,6 +129,34 @@ export interface Diagnostics {
   barrier: Barrier;
 }
 
+/** One backup retained in isolation (G07-5 / RFC §9 D6). */
+export interface QuarantinedBackup {
+  label: string;
+  kind: "record" | "snapshot";
+  backup: string;
+  mergedCount: number;
+}
+
+/** Input entry passed to `Session.restoreFromBackup(..., { quarantine })`. */
+export type QuarantineInput =
+  | { label: string; snapshot: string }
+  | { label: string; record: string };
+
+/** Options for `Session.restoreFromBackup`. */
+export interface RestoreBackupOptions {
+  quarantine?: QuarantineInput[];
+}
+
+/** Result of explicitly merging one quarantined backup (G07-5). */
+export interface QuarantineMergeReport {
+  label: string;
+  droppedEdits: number;
+  cardsBefore: number;
+  cardsAfter: number;
+  tombstonesBefore: number;
+  tombstonesAfter: number;
+}
+
 /**
  * A stateful handle on one board document.  Every mutation and sync call
  * updates the stored triple in place; persist it with `toJSON` whenever
@@ -153,6 +181,8 @@ export declare class Session {
   droppedEdits: number;
   /** The report of the last `applySync`/`applySyncReport`, or null. */
   lastApply: ApplyReport | null;
+  /** True while recovering under a new writer identity (G07). */
+  recovering: boolean;
 
   /** Creates a card and returns its stable id (`writer@time`). */
   createCard(title: string, column?: string): string;
@@ -254,6 +284,24 @@ export declare class Session {
    * record at the largest clock decodes and exports; its writes throw.
    */
   static fromJSON(stored: StoredSession): Session;
+  /**
+   * Restores an old backup or saturated-clock record under a fresh writer
+   * identity in recovery mode (G07-1/2/3/6).  Writes, compaction and outgoing
+   * sync replies are blocked until `finishRecovery()`.
+   */
+  static restoreFromBackup(
+    storedOrRecord: StoredSession | string,
+    newWriter: string,
+    options?: RestoreBackupOptions,
+  ): Session;
+  /** Exits recovery mode after full merges with peers have completed. */
+  finishRecovery(): void;
+  /** Stores a backup in isolation without applying or syncing it (G07-5). */
+  quarantineBackup(label: string, backupText: string): void;
+  /** Lists all retained quarantined backups (never auto-deleted). */
+  listQuarantinedBackups(): QuarantinedBackup[];
+  /** Explicitly merges one named quarantined backup, keeping the original intact. */
+  mergeQuarantinedBackup(label: string): QuarantineMergeReport;
 }
 
 /** Adapter capability labels a device report may name. */
@@ -404,4 +452,9 @@ export declare const raw: {
     history: string,
     reply: string,
   ): string;
+  /**
+   * Restores an old local recovery record under a fresh writer identity
+   * (G07-1/6).  Returns the mutation envelope or `error <reason>`.
+   */
+  restoreAsRecovery(record: string, newWriter: string): string;
 };
