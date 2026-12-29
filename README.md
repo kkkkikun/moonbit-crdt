@@ -11,7 +11,18 @@
 [![license](https://img.shields.io/badge/license-Apache--2.0-blue)](LICENSE)
 [![moon](https://img.shields.io/badge/moon-0.1.20261218-informational)](https://www.moonbitlang.com/download/)
 [![moonc](https://img.shields.io/badge/moonc-1.0.0--rc3-informational)](https://www.moonbitlang.com/download/)
+[![release](https://img.shields.io/badge/mooncakes.io-0.2.1-brightgreen)](https://github.com/kkkkikun/moonbit-crdt/releases/tag/v0.2.1)
 [![author](https://img.shields.io/badge/author-kkkkikun-8250df)](https://github.com/kkkkikun)
+
+### Quick Navigation (3-Minute Verification)
+
+| What to inspect | Command / Link |
+|---|---|
+| Install from `mooncakes.io` | `moon add kkkkikun/moonbit-crdt@0.2.1` ([Release v0.2.1](https://github.com/kkkkikun/moonbit-crdt/releases/tag/v0.2.1)) |
+| Check & run core test suite | `moon check && moon test` (wasm-gc / JS / native suites in [CI](.github/workflows/ci.yml)) |
+| Run end-to-end demos | `moon run cmd/main`, `moon run cmd/board`, `moon run cmd/sync`, `moon run cmd/certify`, `moon run cmd/examples` |
+| Run JS/TS SDK examples | `bash tools/build_sdk.sh && node sdk/examples/minimal.mjs && node sdk/examples/compact.mjs` |
+| Verify evidence & claims | `python3 tools/check_consistency.py` · [Proposal Alignment](docs/PROPOSAL_ALIGNMENT.md) · [Quickstart](docs/QUICKSTART.md) · [Changelog](CHANGELOG.md) |
 
 ---
 

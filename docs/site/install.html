@@ -34,15 +34,15 @@ println(@moonbit-crdt.GCounter::merge(counter, other).value()) // 2</code></pre>
 <h2>JS/TS SDK</h2>
 <p>
   SDK 在本仓库的 <code>sdk/</code> 目录：<code>index.js</code>（封装）、
-  <code>index.d.ts</code>（类型）、<code>dist/sdk.js</code>（MoonBit 构建产物）。
-  构建产物已入库，示例无需 MoonBit 工具链即可运行；改动 <code>cmd/sdk</code>
-  后用一条命令重建：
+  <code>index.d.ts</code>（类型），MoonBit 编译产物 <code>dist/sdk.js</code>
+  按需构建（未入库）。先运行构建脚本，再运行示例：
 </p>
 <pre><code>bash tools/build_sdk.sh
-node sdk/examples/minimal.mjs</code></pre>
+node sdk/examples/minimal.mjs
+node sdk/examples/compact.mjs</code></pre>
 <p>
-  需要 Node ≥ 18。浏览器直接加载 <code>sdk/examples/minimal.html</code>
-  或按同款方式引入 <code>index.js</code>。
+  需要 MoonBit 工具链（构建时）与 Node ≥ 18。浏览器直接用静态服务打开
+  <code>sdk/examples/minimal.html</code> 或 <code>sdk/examples/compact.html</code>。
 </p>
 
 <h2>离线 / 镜像环境</h2>
