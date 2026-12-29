@@ -15,7 +15,7 @@
 | 仅依赖标准库、不绑定传输/存储/前端 | 核心库仍无第三方依赖；同步协议与浏览器宿主为适配层与示例 | `moon.mod` 无第三方 import |
 | 多后端（wasm-gc / JS / native） | 实测通过 | `moon build`、`moon build --target js cmd/web`、`moon check --target native` |
 | GitHub Actions CI | 覆盖 check、build、test、bench、差分、故障注入 | `.github/workflows/ci.yml` |
-| 发布到 mooncakes.io | `kkkkikun/moonbit-crdt@0.1.0` 与 `@0.2.0` 均已发布 | registry 构建 `success`；GitHub Release `v0.2.0` |
+| 发布到 mooncakes.io | `kkkkikun/moonbit-crdt@0.1.0`、`@0.2.0` 与 `@0.2.1` 均已发布 | registry 空目录安装实测通过；GitHub Release `v0.2.1` |
 
 ## 二、三个预期使用场景的可运行证据
 

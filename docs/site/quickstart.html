@@ -23,19 +23,23 @@
 <pre><code>moon run cmd/main      # 四种原语
 moon run cmd/board     # 看板：编辑、保存、重启、交换快照
 moon run cmd/sync      # 增量同步 → 断档回退 → 恢复增量
+moon run cmd/certify   # 宿主认证压缩、旧备份恢复与整数边界
 moon run cmd/examples  # 三个申报场景（见示例集页）</code></pre>
 
 <h2>2. SDK：Node</h2>
-<pre><code>node sdk/examples/minimal.mjs</code></pre>
+<pre><code>bash tools/build_sdk.sh
+node sdk/examples/minimal.mjs
+node sdk/examples/compact.mjs</code></pre>
 <p>
   示例断言了双向收敛（渲染与快照逐字节相同）、重启后身份与日志保留、
-  以及重启后下一次同步仍是增量（<code>fallback 0</code> + 单卡变更）。
+  以及重启后下一次同步仍是增量（<code>fallback 0</code> + 单卡变更）；
+  <code>compact.mjs</code> 另覆盖认证压缩、特殊写者名与时钟上限边界。
 </p>
 
 <h2>3. SDK：浏览器</h2>
-<p>静态服务 <code>sdk/</code> 目录后打开 <code>examples/minimal.html</code>：</p>
+<p>先执行 <code>bash tools/build_sdk.sh</code> 生成 <code>sdk/dist/sdk.js</code>，再静态服务 <code>sdk/</code> 目录：</p>
 <pre><code>python3 -m http.server 8766 --directory sdk
-# 浏览器访问 http://localhost:8766/examples/minimal.html</code></pre>
+# 浏览器访问 http://localhost:8766/examples/minimal.html 或 compact.html</code></pre>
 
 <h2>4. 浏览器看板（完整宿主）</h2>
 <pre><code>bash tools/build_web.sh
